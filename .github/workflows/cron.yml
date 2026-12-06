@@ -2,11 +2,11 @@ name: Netatmo
 
 on:
   schedule:
-    - cron: "0-59/15 * * * *"   # toutes les 15 min (:00, :15, :30, :45), heure UTC
+    - cron: "7,22,37,52 * * * *"   # toutes les 15 min, heure UTC
   workflow_dispatch:
     inputs:
       start:
-        description: "Date de début (YYYY-MM-DD), vide = aujourd'hui"
+        description: "Date de début (YYYY-MM-DD), vide = veille de la date de fin"
         required: false
       end:
         description: "Date de fin (YYYY-MM-DD), vide = aujourd'hui"
@@ -37,15 +37,16 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      # Par défaut : de hier à aujourd'hui (lancement programmé ou manuel)
+      # Par défaut : fin = aujourd'hui, début = fin - 1 jour (heure de Paris)
       # Lancement manuel : on peut saisir d'autres dates dans le formulaire
       - name: Télécharger les données Netatmo
         env:
           START: ${{ inputs.start }}
           END: ${{ inputs.end }}
+          TZ: Europe/Paris                    # dates calculées en heure de Paris
         run: |
-          END="${END:-$(date -u +%Y-%m-%d)}"
-          START="${START:-$(date -u -d "$END -1 day" +%Y-%m-%d)}"
+          END="${END:-$(date +%Y-%m-%d)}"
+          START="${START:-$(date -d "$END -1 day" +%Y-%m-%d)}"
           echo "Période : $START → $END"
           python main.py "$START" "$END"
 
@@ -68,6 +69,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           git diff --cached --quiet && echo "rien de nouveau" && exit 0
-          git commit -m "Données Netatmo du $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git commit -m "Données Netatmo du $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M') (heure de Paris)"
           git pull --rebase
           git push
