@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       start:
-        description: "Date de début (YYYY-MM-DD)"
-        required: true
+        description: "Date de début (YYYY-MM-DD), vide = hier"
+        required: false
       end:
-        description: "Date de fin (YYYY-MM-DD)"
-        required: true
+        description: "Date de fin (YYYY-MM-DD), vide = aujourd'hui"
+        required: false
 
 permissions:                                  # autorise le workflow à pousser des fichiers
   contents: write
@@ -37,8 +37,8 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      # Lancement programmé : de hier à aujourd'hui
-      # Lancement manuel : dates saisies dans le formulaire
+      # Par défaut : de hier à aujourd'hui (lancement programmé ou manuel)
+      # Lancement manuel : on peut saisir d'autres dates dans le formulaire
       - name: Télécharger les données Netatmo
         env:
           START: ${{ inputs.start }}
