@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       start:
-        description: "Date de début (YYYY-MM-DD), vide = aujourd'hui"
-        required: false
+        description: "Date de début (YYYY-MM-DD)"
+        required: true
       end:
-        description: "Date de fin (YYYY-MM-DD), vide = aujourd'hui"
-        required: false
+        description: "Date de fin (YYYY-MM-DD)"
+        required: true
 
 permissions:                                  # autorise le workflow à pousser des fichiers
   contents: write
@@ -37,15 +37,15 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      # Dates calculées automatiquement (aujourd'hui par défaut),
-      # ou saisies à la main lors d'un lancement manuel
+      # Lancement programmé : de hier à aujourd'hui
+      # Lancement manuel : dates saisies dans le formulaire
       - name: Télécharger les données Netatmo
         env:
           START: ${{ inputs.start }}
           END: ${{ inputs.end }}
         run: |
           END="${END:-$(date -u +%Y-%m-%d)}"
-          START="${START:-$END}"
+          START="${START:-$(date -u -d "$END -1 day" +%Y-%m-%d)}"
           echo "Période : $START → $END"
           python main.py "$START" "$END"
 
