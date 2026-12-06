@@ -3,14 +3,6 @@ name: Netatmo
 on:
   schedule:
     - cron: "9,19,29,39,49,59 * * * *"   # toutes les 15 min, heure UTC
-  workflow_dispatch:
-    inputs:
-      start:
-        description: "Date de début (YYYY-MM-DD), vide = veille de la date de fin"
-        required: false
-      end:
-        description: "Date de fin (YYYY-MM-DD), vide = aujourd'hui"
-        required: false
 
 permissions:                                  # autorise le workflow à pousser des fichiers
   contents: write
