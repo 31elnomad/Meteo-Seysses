@@ -14,9 +14,6 @@ on:
 permissions:                                  # autorise le workflow à pousser des fichiers
   contents: write
 
-concurrency:                                  # jamais deux lancements en même temps
-  group: netatmo
-
 jobs:
   run:
     runs-on: ubuntu-latest
