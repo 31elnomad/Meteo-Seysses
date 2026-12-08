@@ -26,6 +26,7 @@ body {
     display: grid;
     place-items: center;
     background: conic-gradient(#00c2ff calc(var(--value) * 1%), #263544 0);
+    transition: background 0.5s;
 }
 
 .gauge-inner {
@@ -46,6 +47,12 @@ body {
     margin-top: 10px;
     font-size: 18px;
 }
+
+.update {
+    margin-top: 30px;
+    color: #8899aa;
+    font-size: 14px;
+}
 </style>
 </head>
 <body>
@@ -55,42 +62,113 @@ body {
 <div class="dashboard">
 
     <div>
-        <div class="gauge" style="--value: 99">
+        <div class="gauge" id="g-temp" style="--value: 0">
             <div class="gauge-inner">
-                <div class="value">32°C</div>
+                <div class="value" id="v-temp">--</div>
             </div>
         </div>
         <div class="label">Température</div>
     </div>
 
     <div>
-        <div class="gauge" style="--value: 25">
+        <div class="gauge" id="g-hum" style="--value: 0">
             <div class="gauge-inner">
-                <div class="value">25%</div>
+                <div class="value" id="v-hum">--</div>
             </div>
         </div>
         <div class="label">Humidité</div>
     </div>
 
     <div>
-        <div class="gauge" style="--value: 5">
+        <div class="gauge" id="g-wind" style="--value: 0">
             <div class="gauge-inner">
-                <div class="value">5</div>
+                <div class="value" id="v-wind">--</div>
             </div>
         </div>
         <div class="label">Vent km/h</div>
     </div>
 
     <div>
-        <div class="gauge" style="--value: 0">
+        <div class="gauge" id="g-rain" style="--value: 0">
             <div class="gauge-inner">
-                <div class="value">0</div>
+                <div class="value" id="v-rain">--</div>
             </div>
         </div>
         <div class="label">Pluie mm</div>
     </div>
 
 </div>
+
+<div class="update" id="update">Chargement…</div>
+
+<script>
+// ===== Réglages =====
+const CSV_FILE = "../data/2026/12/2026-12-08.csv";   // chemin du fichier CSV (à côté de la page)
+const SEPARATOR = ",";         // "," ou ";" selon ton fichier
+const REFRESH_MINUTES = 1;
+
+// Nom des colonnes du CSV pour chaque jauge (à adapter à ton en-tête)
+const COLUMNS = {
+    temp: "temperature",
+    hum:  "humidity",
+    wind: "wind",
+    rain: "rain"
+};
+
+// Bornes de chaque jauge (valeur min -> 0 %, valeur max -> 100 %)
+const SCALES = {
+    temp: [-10, 40],   // °C
+    hum:  [0, 100],    // %
+    wind: [0, 100],    // km/h
+    rain: [0, 20]      // mm
+};
+
+function toPercent(value, [min, max]) {
+    const p = (value - min) / (max - min) * 100;
+    return Math.max(0, Math.min(100, p));
+}
+
+function setGauge(key, value, text) {
+    document.getElementById("g-" + key).style.setProperty("--value", toPercent(value, SCALES[key]));
+    document.getElementById("v-" + key).textContent = text;
+}
+
+async function updateWeather() {
+    try {
+        // "?t=..." évite que le navigateur garde une ancienne version en cache
+        const response = await fetch(CSV_FILE + "?t=" + Date.now());
+        if (!response.ok) throw new Error("Fichier introuvable : " + CSV_FILE);
+        const text = await response.text();
+
+        // Lignes non vides ; la 1re est l'en-tête, la dernière la mesure la plus récente
+        const lines = text.trim().split(/\r?\n/).filter(l => l.trim() !== "");
+        const header = lines[0].split(SEPARATOR).map(h => h.trim());
+        const last = lines[lines.length - 1].split(SEPARATOR).map(v => v.trim());
+
+        const get = key => {
+            const i = header.indexOf(COLUMNS[key]);
+            if (i === -1) throw new Error("Colonne absente : " + COLUMNS[key]);
+            return parseFloat(last[i].replace(",", "."));
+        };
+
+        const temp = get("temp"), hum = get("hum"), wind = get("wind"), rain = get("rain");
+
+        setGauge("temp", temp, Math.round(temp) + "°C");
+        setGauge("hum",  hum,  Math.round(hum) + "%");
+        setGauge("wind", wind, Math.round(wind));
+        setGauge("rain", rain, rain.toFixed(1));
+
+        document.getElementById("update").textContent =
+            "Dernière mise à jour : " + new Date().toLocaleTimeString("fr-FR");
+    } catch (error) {
+        document.getElementById("update").textContent = "Erreur : " + error.message;
+        console.error(error);
+    }
+}
+
+updateWeather();
+setInterval(updateWeather, REFRESH_MINUTES * 60 * 1000);
+</script>
 
 </body>
 </html>
