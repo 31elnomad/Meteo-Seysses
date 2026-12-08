@@ -160,7 +160,7 @@ async function updateWeather() {
         setGauge("rain", rain, rain.toFixed(1));
 
         document.getElementById("update").textContent =
-            "Dernière mise à jour : " + heure;
+            "Dernière mise à jour : " + new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"})
     } catch (error) {
         document.getElementById("update").textContent = "Erreur : " + error.message;
         console.error(error);
