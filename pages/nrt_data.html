@@ -154,7 +154,7 @@ async function updateWeather() {
 
         const temp = get("temp"), hum = get("hum"), wind = get("wind"), rain = get("rain");
 
-        setGauge("temp", temp, Math.round(temp,1) + "°C");
+        setGauge("temp", temp, temp.toFixed(1) + "°C");
         setGauge("hum",  hum,  Math.round(hum) + "%");
         setGauge("wind", wind, Math.round(wind));
         setGauge("rain", rain, rain.toFixed(1));
