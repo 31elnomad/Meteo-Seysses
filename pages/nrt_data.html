@@ -109,6 +109,7 @@ const REFRESH_MINUTES = 1;
 
 // Nom des colonnes du CSV pour chaque jauge (à adapter à ton en-tête)
 const COLUMNS = {
+    heure: "heure",
     temp: "Temperature",
     hum:  "Humidity",
     wind: "GustStrength",
@@ -159,7 +160,7 @@ async function updateWeather() {
         setGauge("rain", rain, rain.toFixed(1));
 
         document.getElementById("update").textContent =
-            "Dernière mise à jour : " + new Date().toLocaleTimeString("fr-FR");
+            "Dernière mise à jour : " + heure;
     } catch (error) {
         document.getElementById("update").textContent = "Erreur : " + error.message;
         console.error(error);
