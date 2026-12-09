@@ -143,13 +143,42 @@ const LONGITUDE = 1.337;
 const ALTITUDE  = 161;      // m
 const REFRESH_MINUTES = 1;
 
-// Fichier du jour : ../data/AAAA/MM/AAAA-MM-JJ.csv
-function csvFileForToday() {
-    const d = new Date();
+// Fichier d'un jour : ../data/AAAA/MM/AAAA-MM-JJ.csv
+function csvFileFor(d) {
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, "0");
     const dd = String(d.getDate()).padStart(2, "0");
     return "../data/" + yyyy + "/" + mm + "/" + yyyy + "-" + mm + "-" + dd + ".csv";
+}
+const csvFileForToday = () => csvFileFor(new Date());
+
+// ===== Cumuls de pluie des jours passés (mis en cache : ces fichiers ne changent plus) =====
+const pastRain = new Map();   // "AAAA-MM-JJ" -> cumul du jour (mm)
+
+const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
+                  + "-" + String(d.getDate()).padStart(2, "0");
+
+async function loadPastRain() {
+    const today = new Date();
+    const jobs = [];
+    // Du 1er janvier à hier
+    for (let d = new Date(today.getFullYear(), 0, 1); dayKey(d) !== dayKey(today); d.setDate(d.getDate() + 1)) {
+        const key = dayKey(d);
+        if (pastRain.has(key)) continue;
+        jobs.push(fetch(csvFileFor(d))
+            .then(r => r.ok ? r.text() : null)
+            .then(text => pastRain.set(key, text ? rainTotal(parseCSV(text)) : 0))
+            .catch(() => pastRain.set(key, 0)));   // fichier manquant : compté 0
+    }
+    await Promise.all(jobs);
+}
+
+const rainTotal = rows => rows.reduce((s, r) => s + (typeof r.Rain === "number" ? r.Rain : 0), 0);
+
+function rainSince(prefix) {   // somme des jours passés dont la clé commence par "AAAA" ou "AAAA-MM"
+    let total = 0;
+    for (const [key, value] of pastRain) if (key.startsWith(prefix)) total += value;
+    return total;
 }
 
 // Directions abrégées (N, NNE, NE…, NO…) -> texte complet
@@ -166,7 +195,7 @@ const fmt = (v, n = 1) => (v === null || isNaN(v)) ? "--" : Number(v).toFixed(n)
 
 // ===== Lecture du CSV =====
 function parseCSV(text) {
-    const lines = text.replace(/^<feff>/, "").trim().split(/\r?\n/).filter(l => l.trim() !== "");
+    const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(l => l.trim() !== "");
     const sep = ["\t", ";", ","].find(s => lines[0].includes(s));
     const clean = v => v.trim().replace(/^"|"$/g, "");
     const header = lines[0].split(sep).map(clean);
@@ -255,14 +284,18 @@ async function update() {
         const old = rows[Math.max(0, rows.length - 1 - 36)];
         const dp = last.Pressure - old.Pressure;
         $("pres-trend").textContent = dp > 1 ? "↗" : dp < -1 ? "↘" : "=";
-        
+
         // Pluie : "Rain" = cumul sur 5 min -> intensité en mm/h
         const rate = last.Rain * 12;
         $("rain-rate").textContent = fmt(rate);
         $("rain-text").textContent = rate === 0 ? "Néant" : rate < 2 ? "Faible" : rate < 7.6 ? "Modérée" : "Forte";
-        const dayTotal = rows.reduce((s, r) => s + (r.Rain || 0), 0);
+        const dayTotal = rainTotal(rows);
+        await loadPastRain();
+        const today = dayKey(new Date());
+        const month = rainSince(today.slice(0, 7)) + dayTotal;
+        const year  = rainSince(today.slice(0, 4)) + dayTotal;
         $("rain-day").textContent = fmt(dayTotal);
-        $("rain-1h-24h").textContent = "1 h : " + fmt(last.Rain_1h) + " mm | 24 h : " + fmt(last.Rain_24h) + " mm";
+        $("rain-1h-24h").textContent = "Mois : " + fmt(month) + " mm | Année : " + fmt(year) + " mm";
 
         // Jour / nuit
         const now = new Date();
