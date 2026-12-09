@@ -158,12 +158,11 @@ const pastRain = new Map();   // "AAAA-MM-JJ" -> cumul du jour (mm)
 
 const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
                   + "-" + String(d.getDate()).padStart(2, "0");
-
 async function loadPastRain() {
     const today = new Date();
     const jobs = [];
-    // Du 1er janvier à hier
-    for (let d = new Date(today.getFullYear(), 0, 1); dayKey(d) !== dayKey(today); d.setDate(d.getDate() + 1)) {
+    // Du 1er du mois à hier
+    for (let d = new Date(today.getFullYear(), today.getMonth(), 1); dayKey(d) !== dayKey(today); d.setDate(d.getDate() + 1)) {
         const key = dayKey(d);
         if (pastRain.has(key)) continue;
         jobs.push(fetch(csvFileFor(d))
@@ -294,9 +293,8 @@ async function update() {
         await loadPastRain();
         const today = dayKey(new Date());
         const month = rainSince(today.slice(0, 7)) + dayTotal;
-        const year  = rainSince(today.slice(0, 4)) + dayTotal;
         $("rain-day").textContent = fmt(dayTotal);
-        $("rain-1h-24h").textContent = "Mois : " + fmt(month) + " mm | Année : " + fmt(year) + " mm";
+        $("rain-1h-24h").textContent = "Mois : " + fmt(month) + " mm ";
 
         // Jour / nuit
         const now = new Date();
