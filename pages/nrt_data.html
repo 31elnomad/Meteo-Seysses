@@ -62,13 +62,13 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
 <div class="grid">
 
     <div class="tile">
-        <div class="title">🌬️  Vent moyen</div>
+        <div class="title">🌬️ Vent moyen</div>
         <div class="main white"><span id="wind">--</span> <span class="unit">km/h</span></div>
         <div class="sub" id="wind-dir">--</div>
     </div>
 
     <div class="tile">
-        <div class="title">🌡️  Température</div>
+        <div class="title">🌡️ Température</div>
         <div class="main orange"><span id="temp">--</span> <span class="unit">°C</span></div>
         <div class="sub" id="temp-minmax">--</div>
     </div>
@@ -98,7 +98,7 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
     </div>
 
     <div class="tile">
-        <div class="title">🌪️  Plus forte rafale</div>
+        <div class="title">🌪️ Plus forte rafale</div>
         <div class="main white"><span id="gust-max">--</span> <span class="unit">km/h</span></div>
         <div class="sub" id="gust-max-time">--</div>
     </div>
@@ -122,10 +122,11 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
     </div>
 
     <div class="tile">
-        <div class="title">🌫️  Point de rosée</div>
+        <div class="title">🌫️ Point de rosée</div>
         <div class="main orange"><span id="dew">--</span> <span class="unit">°C</span></div>
         <div class="sub" id="dew-minmax">--</div>
     </div>
+
     <div class="tile">
         <div class="title">🕒 Dernière mesure</div>
         <div class="main white" id="last-time">--</div>
@@ -162,169 +163,4 @@ async function loadPastRain() {
     const today = new Date();
     const jobs = [];
     // Du 1er janvier à hier
-    for (let d = new Date(today.getFullYear(), 0, 1); dayKey(d) !== dayKey(today); d.setDate(d.getDate() + 1)) {
-        const key = dayKey(d);
-        if (pastRain.has(key)) continue;
-        jobs.push(fetch(csvFileFor(d))
-            .then(r => r.ok ? r.text() : null)
-            .then(text => pastRain.set(key, text ? rainTotal(parseCSV(text)) : 0))
-            .catch(() => pastRain.set(key, 0)));   // fichier manquant : compté 0
-    }
-    await Promise.all(jobs);
-}
-
-const rainTotal = rows => rows.reduce((s, r) => s + (typeof r.Rain === "number" ? r.Rain : 0), 0);
-
-function rainSince(prefix) {   // somme des jours passés dont la clé commence par "AAAA" ou "AAAA-MM"
-    let total = 0;
-    for (const [key, value] of pastRain) if (key.startsWith(prefix)) total += value;
-    return total;
-}
-
-// Directions abrégées (N, NNE, NE…, NO…) -> texte complet
-const DIRECTIONS = {
-    N: "Nord", NNE: "Nord-Nord-Est", NE: "Nord-Est", ENE: "Est-Nord-Est",
-    E: "Est", ESE: "Est-Sud-Est", SE: "Sud-Est", SSE: "Sud-Sud-Est",
-    S: "Sud", SSO: "Sud-Sud-Ouest", SO: "Sud-Ouest", OSO: "Ouest-Sud-Ouest",
-    O: "Ouest", ONO: "Ouest-Nord-Ouest", NO: "Nord-Ouest", NNO: "Nord-Nord-Ouest"
-};
-const dirName = d => DIRECTIONS[d] || d || "--";
-
-const $ = id => document.getElementById(id);
-const fmt = (v, n = 1) => (v === null || isNaN(v)) ? "--" : Number(v).toFixed(n);
-
-// ===== Lecture du CSV =====
-function parseCSV(text) {
-    const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(l => l.trim() !== "");
-    const sep = ["\t", ";", ","].find(s => lines[0].includes(s));
-    const clean = v => v.trim().replace(/^"|"$/g, "");
-    const header = lines[0].split(sep).map(clean);
-    return lines.slice(1).map(line => {
-        const values = line.split(sep).map(clean);
-        const row = {};
-        header.forEach((h, i) => {
-            const num = parseFloat((values[i] || "").replace(",", "."));
-            row[h] = isNaN(num) || h === "heure" ? values[i] : num;
-        });
-        return row;
-    });
-}
-
-function minMax(rows, key) {
-    const vals = rows.map(r => r[key]).filter(v => typeof v === "number");
-    return [Math.min(...vals), Math.max(...vals)];
-}
-
-// ===== Lever / coucher du soleil (formule NOAA simplifiée) =====
-function sunTimes(date, lat, lon) {
-    const rad = Math.PI / 180;
-    const start = new Date(date.getFullYear(), 0, 0);
-    const doy = Math.floor((date - start) / 86400000);
-    const g = 2 * Math.PI / 365 * (doy - 1);
-    const eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
-                 - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
-    const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g)
-               - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g)
-               - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
-    const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl))
-             - Math.tan(lat * rad) * Math.tan(decl)) / rad;
-    const toDate = minutesUTC => {
-        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-        d.setUTCMinutes(Math.round(minutesUTC));
-        return d;
-    };
-    return {
-        sunrise: toDate(720 - 4 * (lon + ha) - eqtime),
-        sunset:  toDate(720 - 4 * (lon - ha) - eqtime)
-    };
-}
-const hhmm = d => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-
-// ===== Mise à jour de la page =====
-async function update() {
-    try {
-        const file = csvFileForToday();
-        const response = await fetch(file + "?t=" + Date.now());
-        if (!response.ok) throw new Error("Fichier introuvable : " + file);
-        const rows = parseCSV(await response.text());
-        if (rows.length === 0) throw new Error("Aucune mesure dans " + file);
-        const last = rows[rows.length - 1];
-
-        // Vent
-        $("wind").textContent = fmt(last.WindStrength, 0);
-        $("wind-dir").textContent = dirName(last.WindAngle);
-        $("gust").textContent = fmt(last.GustStrength, 0);
-        $("gust-dir").textContent = dirName(last.GustAngle);
-
-        // Plus forte rafale du jour et son heure
-        const maxRow = rows.reduce((a, b) => (b.GustStrength > a.GustStrength ? b : a));
-        $("gust-max").textContent = fmt(maxRow.GustStrength, 0);
-        $("gust-max-time").textContent = "Aujourd'hui à " + maxRow.heure.slice(11, 16);
-
-        // Températures
-        const [tmin, tmax] = minMax(rows, "Temperature");
-        $("temp").textContent = fmt(last.Temperature);
-        $("temp-minmax").textContent = fmt(tmin) + " °C | " + fmt(tmax) + " °C";
-        const [cmin] = minMax(rows, "Windchill");
-        $("chill").textContent = fmt(last.Windchill);
-        $("chill-min").textContent = "Mini : " + fmt(cmin) + " °C";
-        const [dmin, dmax] = minMax(rows, "Dew_point");
-        $("dew").textContent = fmt(last.Dew_point);
-        $("dew-minmax").textContent = fmt(dmin) + " °C | " + fmt(dmax) + " °C";
-
-        // Humidité
-        const [hmin, hmax] = minMax(rows, "Humidity");
-        $("hum").textContent = fmt(last.Humidity, 0);
-        $("hum-minmax").textContent = fmt(hmin, 0) + " % | " + fmt(hmax, 0) + " %";
-
-        // Pression + tendance sur 3 h (36 mesures de 5 min)
-        const [pmin, pmax] = minMax(rows, "Pressure");
-        $("pres").textContent = fmt(last.Pressure);
-        $("pres-minmax").textContent = fmt(pmin) + " hPa | " + fmt(pmax) + " hPa";
-        const old = rows[Math.max(0, rows.length - 1 - 36)];
-        const dp = last.Pressure - old.Pressure;
-        $("pres-trend").textContent = dp > 1 ? "↗" : dp < -1 ? "↘" : "=";
-
-        // Pluie : "Rain" = cumul sur 5 min -> intensité en mm/h
-        const rate = last.Rain * 12;
-        $("rain-rate").textContent = fmt(rate);
-        $("rain-text").textContent = rate === 0 ? "Néant" : rate < 2 ? "Faible" : rate < 7.6 ? "Modérée" : "Forte";
-        const dayTotal = rainTotal(rows);
-        await loadPastRain();
-        const today = dayKey(new Date());
-        const month = rainSince(today.slice(0, 7)) + dayTotal;
-        const year  = rainSince(today.slice(0, 4)) + dayTotal;
-        $("rain-day").textContent = fmt(dayTotal);
-        $("rain-1h-24h").textContent = "Mois : " + fmt(month) + " mm | Année : " + fmt(year) + " mm";
-
-        // Jour / nuit
-        const now = new Date();
-        const { sunrise, sunset } = sunTimes(now, LATITUDE, LONGITUDE);
-        const isDay = now >= sunrise && now < sunset;
-        $("daynight-title").textContent = isDay ? "☀️ Jour" : "🌙 Nuit";
-        $("sun").className = "sun " + (isDay ? "day" : "night");
-        $("sun-times").textContent = isDay
-            ? hhmm(sunrise) + " - " + hhmm(sunset)
-            : hhmm(sunset) + " - " + hhmm(sunTimes(new Date(now.getTime() + 86400000), LATITUDE, LONGITUDE).sunrise);
-
-        // Dernière mesure
-        $("last-time").textContent = last.heure.slice(11, 16);
-        $("last-date").textContent = new Date(last.heure.slice(0, 10)).toLocaleDateString("fr-FR",
-            { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-
-        $("footer").textContent = "Mise à jour automatique toutes les " + REFRESH_MINUTES + " min";
-    } catch (error) {
-        $("footer").textContent = "Erreur : " + error.message;
-        console.error(error);
-    }
-}
-
-$("coords").textContent = "(" + LATITUDE.toFixed(3) + "°N, " + LONGITUDE.toFixed(3) + "°E, alt. " + ALTITUDE + " m)";
-update();
-setInterval(update, REFRESH_MINUTES * 60 * 1000);
-</script>
-</body>
-</html>
-
-
-
+    for (let d = new Date(today.getFullYear(),
