@@ -74,9 +74,9 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
     </div>
 
     <div class="tile">
-        <div class="title">💧 Intensité pluvieuse</div>
-        <div class="main green"><span id="rain-rate">--</span> <span class="unit">mm/h</span></div>
-        <div class="sub" id="rain-text">--</div>
+        <div class="title">☔ Cumul de pluie sur la dernière heure</div>
+        <div class="main green"><span id="rain-hour">--</span> <span class="unit">mm</span></div>
+        <div class="sub">Cumul glissant sur 60 minutes</div>
     </div>
 
     <div class="tile">
@@ -285,10 +285,8 @@ async function update() {
         const dp = last.Pressure - old.Pressure;
         $("pres-trend").textContent = dp > 1 ? "↗" : dp < -1 ? "↘" : dp < -3 ? "↘↘" : dp > 3 ? "↗↗" : "=";
 
-        // Pluie : "Rain" = cumul sur 5 min -> intensité en mm/h
-        const rate = last.Rain * 12;
-        $("rain-rate").textContent = fmt(rate);
-        $("rain-text").textContent = rate === 0 ? "Néant" : rate < 2 ? "Faible" : rate < 7.6 ? "Modérée" : "Forte";
+        // Pluie : cumul glissant sur la dernière heure, calculé dans le CSV
+        $("rain-hour").textContent = fmt(last.Rain_1h);
         const dayTotal = rainTotal(rows);
         await loadPastRain();
         const today = dayKey(new Date());
