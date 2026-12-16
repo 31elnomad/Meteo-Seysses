@@ -6,7 +6,6 @@ const PERIODS = ["quotidien", "mensuel", "annuel"];
 const SERIES = [
     { title: "Température", unit: "°C", color: "#ffa63d", key: "Temperature", aggregate: "average" },
     { title: "Vent et rafales", unit: "km/h", color: "#8ecbff", key: "WindStrength", secondKey: "GustStrength", aggregate: "average" },
-    { title: "Pluie", unit: "mm", color: "#62d6c6", key: "Rain", aggregate: "sum" },
     { title: "Humidité", unit: "%", color: "#c8f03c", key: "Humidity", aggregate: "average" },
     { title: "Pression", unit: "hPa", color: "#d4b5ff", key: "Pressure", aggregate: "average" }
 ];
@@ -156,6 +155,8 @@ function prevailingDirection(rows) {
 
 function aggregateDay(rows) {
     const values = {};
+    const rainSamples = finiteValues(rows, "Rain");
+    values.Rain = rainSamples.length ? rainSamples.reduce((sum, value) => sum + value, 0) : null;
     for (const series of SERIES) {
         for (const key of [series.key, series.secondKey].filter(Boolean)) {
             const samples = finiteValues(rows, key);
@@ -286,6 +287,120 @@ function createChart(series, points, period) {
     return card;
 }
 
+function createRainChart(points, period) {
+    const width = 900;
+    const height = 300;
+    const margin = { top: 20, right: 68, bottom: 42, left: 58 };
+    const plotWidth = width - margin.left - margin.right;
+    const plotHeight = height - margin.top - margin.bottom;
+    const rainValues = points.map(point => point.values.Rain).filter(Number.isFinite);
+    const card = document.createElement("article");
+    card.className = "chart-card";
+    const heading = document.createElement("h2");
+    heading.textContent = "Précipitations et cumul";
+    card.append(heading);
+    const legend = document.createElement("div");
+    legend.className = "legend";
+    for (const [label, color, shape] of [
+        ["Précipitations", "#62d6c6", "bar"],
+        ["Cumul", "#ffa63d", "line"]
+    ]) {
+        const item = document.createElement("span");
+        const swatch = document.createElement("i");
+        swatch.className = shape === "bar" ? "legend-bar" : "legend-line";
+        swatch.style.backgroundColor = color;
+        item.append(swatch, document.createTextNode(label));
+        legend.append(item);
+    }
+    card.append(legend);
+    if (!rainValues.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Aucun relevé de pluie disponible pour cette période.";
+        card.append(empty);
+        return card;
+    }
+
+    const maxRain = Math.max(...rainValues, 0);
+    const maxCumulative = rainValues.reduce((sum, value) => sum + value, 0);
+    const rainAxisMax = maxRain > 0 ? maxRain * 1.1 : 1;
+    const cumulativeAxisMax = maxCumulative > 0 ? maxCumulative * 1.1 : 1;
+    const rainY = value => margin.top + (1 - value / rainAxisMax) * plotHeight;
+    const cumulativeY = value => margin.top + (1 - value / cumulativeAxisMax) * plotHeight;
+    const x = index => margin.left + (index + 0.5) * plotWidth / points.length;
+    const barWidth = Math.max(1, (plotWidth / points.length) * 0.72);
+    const svg = element("svg", {
+        viewBox: `0 0 ${width} ${height}`,
+        role: "img",
+        "aria-label": "Précipitations en histogramme et cumul sur l’axe de droite"
+    });
+
+    for (let tick = 0; tick <= 4; tick++) {
+        const ratio = tick / 4;
+        const yPos = margin.top + ratio * plotHeight;
+        const rainTick = rainAxisMax * (1 - ratio);
+        const cumulativeTick = cumulativeAxisMax * (1 - ratio);
+        svg.append(element("line", {
+            x1: margin.left, y1: yPos, x2: width - margin.right, y2: yPos, class: "grid-line"
+        }));
+        svg.append(element("text", {
+            x: margin.left - 8, y: yPos + 4, "text-anchor": "end", class: "axis-label"
+        }, rainTick.toFixed(1)));
+        svg.append(element("text", {
+            x: width - margin.right + 8, y: yPos + 4, "text-anchor": "start", class: "axis-label"
+        }, cumulativeTick.toFixed(1)));
+    }
+    svg.append(element("text", {
+        x: 14, y: margin.top + plotHeight / 2, "text-anchor": "middle",
+        class: "axis-label", transform: `rotate(-90 14 ${margin.top + plotHeight / 2})`
+    }, "Pluie (mm)"));
+    svg.append(element("text", {
+        x: width - 8, y: margin.top + plotHeight / 2, "text-anchor": "middle",
+        class: "axis-label", transform: `rotate(90 ${width - 8} ${margin.top + plotHeight / 2})`
+    }, "Cumul (mm)"));
+
+    const labelEvery = Math.max(1, Math.ceil(points.length / (period === "quotidien" ? 6 : 8)));
+    let cumulative = 0;
+    const cumulativePoints = [];
+    points.forEach((point, index) => {
+        const rain = point.values.Rain;
+        if (Number.isFinite(rain)) {
+            cumulative += rain;
+            const barTop = rainY(rain);
+            const bar = element("rect", {
+                x: x(index) - barWidth / 2,
+                y: barTop,
+                width: barWidth,
+                height: margin.top + plotHeight - barTop,
+                fill: "#62d6c6",
+                class: "rain-bar"
+            });
+            bar.append(element("title", {}, `${point.label} — ${rain.toFixed(1)} mm de pluie`));
+            svg.append(bar);
+            cumulativePoints.push({ index, value: cumulative, label: point.label });
+        }
+        if (index % labelEvery === 0 || index === points.length - 1) {
+            svg.append(element("text", {
+                x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label"
+            }, point.label));
+        }
+    });
+
+    for (let index = 1; index < cumulativePoints.length; index++) {
+        const previous = cumulativePoints[index - 1];
+        const current = cumulativePoints[index];
+        const line = element("path", {
+            d: `M ${x(previous.index)} ${cumulativeY(previous.value)} L ${x(current.index)} ${cumulativeY(current.value)}`,
+            class: "series-line",
+            stroke: "#ffa63d"
+        });
+        line.append(element("title", {}, `Cumul — ${current.label} : ${current.value.toFixed(1)} mm`));
+        svg.append(line);
+    }
+    card.append(svg);
+    return card;
+}
+
 function createDirectionChart(points, period) {
     const width = 900;
     const height = 300;
@@ -378,6 +493,7 @@ async function render() {
         const measurementCount = dailyRows.reduce((total, rows) => total + (rows ? rows.length : 0), 0);
         charts.replaceChildren(
             ...SERIES.map(series => createChart(series, points, period)),
+            createRainChart(points, period),
             createDirectionChart(points, period)
         );
         status.textContent = measurementCount
