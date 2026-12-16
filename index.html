@@ -1,13 +1,424 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=./pages/nrt_data.html">
-  <title>Accueil | Météo Seysses</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station météo</title>
+<style>
+body {
+    margin: 0;
+    padding: 20px;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #1b1f24;
+    color: #e6e6e6;
+    text-align: center;
+}
+
+nav {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: -20px -20px 20px;
+    padding: 12px 16px;
+    background: #252b33;
+    border-bottom: 1px solid #3b4652;
+}
+nav a {
+    padding: 10px 16px;
+    border-radius: 6px;
+    color: #cbd5df;
+    text-decoration: none;
+}
+nav a:hover, nav a[aria-current="page"] {
+    background: #3a434d;
+    color: #8ecbff;
+}
+
+h1 { margin: 10px 0 4px; font-size: 26px; }
+.coords { color: #aab; font-style: italic; margin-bottom: 25px; }
+.last-measure { color: #99a; font-size: 13px; margin-top: 8px; }
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+@media (max-width: 800px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+    nav { gap: 2px; padding: 10px 6px; }
+    nav a { padding: 10px 8px; font-size: 14px; }
+}
+
+.tile {
+    background: #3a434d;
+    border: 1px solid #56606b;
+    border-radius: 6px;
+    padding: 14px 10px 16px;
+}
+
+.title { color: #8ecbff; font-size: 20px; }
+.main  { font-size: 42px; font-weight: bold; margin: 8px 0 4px; }
+.unit  { font-size: 20px; font-weight: normal; }
+.sub   { font-size: 17px; color: #ddd; }
+.detail { font-size: 13px; line-height: 1.4; }
+.rain-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    margin-top: 12px;
+    text-align: left;
+}
+.rain-item { display: flex; justify-content: space-between; gap: 8px; }
+
+.white  { color: #ffffff; }
+.orange { color: #ffa63d; }
+.green  { color: #c8f03c; }
+
+.sun {
+    width: 40px; height: 40px; border-radius: 50%;
+    margin: 10px auto 8px;
+}
+.sun.day   { background: #ffd23d; box-shadow: 0 0 15px #ffd23d; }
+.sun.night { background: #000; }
+
+.footer { margin-top: 25px; color: #99a; font-size: 14px; }
+</style>
 </head>
 <body>
-  <p>Redirection vers l'<a href="./pages/nrt_data.html">accueil météo</a>…</p>
-  <script>window.location.replace("./pages/nrt_data.html");</script>
+
+<nav aria-label="Navigation principale">
+    <a href="./index.html" aria-current="page">Accueil</a>
+    <a href="./pages/graphiques.html">Graphiques</a>
+    <a href="./pages/bilan.html">Bilan</a>
+    <a href="./pages/prevision.html">Prévision</a>
+</nav>
+
+<h1>Station météo de [lieu]</h1>
+<div class="coords" id="coords"></div>
+
+<div class="grid">
+
+    <div class="tile">
+        <div class="title">🌬️ Vent moyen</div>
+        <div class="main white"><span id="wind">--</span> <span class="unit">km/h</span></div>
+        <div class="sub" id="wind-dir">--</div>
+        <div class="sub detail" id="wind-max">Maxi du jour : --</div>
+    </div>
+
+    <div class="tile">
+        <div class="title">🌡️ Température</div>
+        <div class="main orange"><span id="temp">--</span> <span class="unit">°C</span></div>
+        <div class="sub detail" id="temp-minmax">--</div>
+    </div>
+
+    <div class="tile">
+        <div class="title">☔ Cumul de pluie</div>
+        <div class="rain-grid">
+            <div class="rain-item"><span>1 h</span><span><span id="rain-1h">--</span> mm</span></div>
+            <div class="rain-item"><span>3 h</span><span><span id="rain-3h">--</span> mm</span></div>
+            <div class="rain-item"><span>6 h</span><span><span id="rain-6h">--</span> mm</span></div>
+            <div class="rain-item"><span>12 h</span><span><span id="rain-12h">--</span> mm</span></div>
+            <div class="rain-item"><span>24 h</span><span><span id="rain-24h">--</span> mm</span></div>
+            <div class="rain-item"><span>Jour</span><span><span id="rain-day">--</span> mm</span></div>
+            <div class="rain-item"><span>Mois</span><span><span id="rain-month">--</span> mm</span></div>
+            <div class="rain-item"><span>Année</span><span><span id="rain-year">--</span> mm</span></div>
+        </div>
+    </div>
+
+    <div class="tile">
+        <div class="title">💨 Vent en rafale</div>
+        <div class="main white"><span id="gust">--</span> <span class="unit">km/h</span></div>
+        <div class="sub" id="gust-dir">--</div>
+        <div class="sub detail" id="gust-max">Maxi du jour : --</div>
+    </div>
+
+    <div class="tile">
+        <div class="title">🥶 Température ressentie</div>
+        <div class="main orange"><span id="chill">--</span> <span class="unit">°C</span></div>
+        <div class="sub detail" id="chill-min">--</div>
+    </div>
+
+    <div class="tile">
+        <div class="title">💦 Humidité relative</div>
+        <div class="main green"><span id="hum">--</span> <span class="unit">%</span></div>
+        <div class="sub detail" id="hum-minmax">--</div>
+    </div>
+
+    <div class="tile">
+        <div class="title">🧭 Pression</div>
+        <div class="main white"><span id="pres">--</span> <span class="unit">hPa</span> <span id="pres-trend"></span></div>
+        <div class="sub detail" id="pres-minmax">--</div>
+    </div>
+
+    <div class="tile">
+        <div class="title">🌫️ Point de rosée</div>
+        <div class="main orange"><span id="dew">--</span> <span class="unit">°C</span></div>
+        <div class="sub detail" id="dew-minmax">--</div>
+    </div>
+
+    <div class="tile">
+        <div class="title" id="daynight-title">Jour / Nuit</div>
+        <div class="sun" id="sun"></div>
+        <div class="sub" id="sun-times">--</div>
+        <div class="last-measure" id="last-measure">Dernière mesure : --</div>
+    </div>
+
+</div>
+
+<div class="footer" id="footer">Chargement…</div>
+
+<script>
+// ===== Réglages =====
+const LATITUDE  = 43.515;   // position de la station (degrés décimaux)
+const LONGITUDE = 1.337;
+const ALTITUDE  = 161;      // m
+const REFRESH_MINUTES = 1;
+
+// Fichier d'un jour : ./data/AAAA/MM/AAAA-MM-JJ.csv
+function csvFileFor(d) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return "./data/" + yyyy + "/" + mm + "/" + yyyy + "-" + mm + "-" + dd + ".csv";
+}
+const csvFileForToday = () => csvFileFor(new Date());
+
+// ===== Cumuls de pluie des jours passés (mis en cache : ces fichiers ne changent plus) =====
+const pastRain = new Map();   // "AAAA-MM-JJ" -> cumul du jour (mm)
+
+const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
+                  + "-" + String(d.getDate()).padStart(2, "0");
+async function loadPastRain() {
+    const today = new Date();
+    const jobs = [];
+    // Du 1er janvier à hier, par lots pour limiter les requêtes simultanées
+    for (let d = new Date(today.getFullYear(), 0, 1); dayKey(d) !== dayKey(today); d.setDate(d.getDate() + 1)) {
+        const key = dayKey(d);
+        if (pastRain.has(key)) continue;
+        jobs.push(fetch(csvFileFor(d))
+            .then(r => r.ok ? r.text() : null)
+            .then(text => pastRain.set(key, text ? rainTotal(parseCSV(text)) : 0))
+            .catch(() => pastRain.set(key, 0)));   // fichier manquant : compté 0
+        if (jobs.length === 20) {
+            await Promise.all(jobs);
+            jobs.length = 0;
+        }
+    }
+    await Promise.all(jobs);
+}
+
+const rainTotal = rows => rows.reduce((s, r) => s + (typeof r.Rain === "number" ? r.Rain : 0), 0);
+
+function rainSince(prefix) {   // somme des jours passés dont la clé commence par "AAAA" ou "AAAA-MM"
+    let total = 0;
+    for (const [key, value] of pastRain) if (key.startsWith(prefix)) total += value;
+    return total;
+}
+
+// Directions abrégées (N, NNE, NE…, NO…) -> texte complet
+const DIRECTIONS = {
+    N: "Nord", NNE: "Nord-Nord-Est", NE: "Nord-Est", ENE: "Est-Nord-Est",
+    E: "Est", ESE: "Est-Sud-Est", SE: "Sud-Est", SSE: "Sud-Sud-Est",
+    S: "Sud", SSO: "Sud-Sud-Ouest", SO: "Sud-Ouest", OSO: "Ouest-Sud-Ouest",
+    O: "Ouest", ONO: "Ouest-Nord-Ouest", NO: "Nord-Ouest", NNO: "Nord-Nord-Ouest"
+};
+const dirName = d => DIRECTIONS[d] || d || "--";
+
+const $ = id => document.getElementById(id);
+const fmt = (v, n = 1) => Number.isFinite(v) ? v.toFixed(n) : "--";
+
+// ===== Lecture du CSV =====
+function parseCSV(text) {
+    const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(l => l.trim() !== "");
+    const sep = ["\t", ";", ","].find(s => lines[0].includes(s));
+    const clean = v => v.trim().replace(/^"|"$/g, "");
+    const header = lines[0].split(sep).map(clean);
+    return lines.slice(1).map(line => {
+        const values = line.split(sep).map(clean);
+        const row = {};
+        header.forEach((h, i) => {
+            const num = parseFloat((values[i] || "").replace(",", "."));
+            row[h] = isNaN(num) || h === "heure" ? values[i] : num;
+        });
+        return row;
+    });
+}
+
+function dailyExtremeRows(rows, key) {
+    let min = null;
+    let max = null;
+    for (const row of rows) {
+        if (!Number.isFinite(row[key])) continue;
+        if (!min || row[key] < min[key]) min = row;
+        if (!max || row[key] > max[key]) max = row;
+    }
+    return { min, max };
+}
+
+function latestMeasurementRow(rows, key) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+        if (Number.isFinite(rows[i][key])) return rows[i];
+    }
+    return null;
+}
+
+function formatExtreme(row, key, unit, precision = 1) {
+    return row ? `${fmt(row[key], precision)} ${unit} (${row.heure.slice(11, 16)})` : `-- ${unit} (--)`;
+}
+
+function renderDailyExtremes(rows, key, unit, precision = 1) {
+    const { min, max } = dailyExtremeRows(rows, key);
+    return `Mini : ${formatExtreme(min, key, unit, precision)} | Maxi : ${formatExtreme(max, key, unit, precision)}`;
+}
+
+function humidexFromDewPoint(temperature, dewPoint) {
+    if (![temperature, dewPoint].every(Number.isFinite) || dewPoint <= -273.15) return null;
+    const vaporPressure = 6.11 * Math.exp(5417.753 * (1 / 273.16 - 1 / (273.15 + dewPoint)));
+    return Math.max(temperature, temperature + 5 / 9 * (vaporPressure - 10));
+}
+
+function apparentTemperatureExtremes(rows) {
+    let min = null;
+    let max = null;
+    for (const row of rows) {
+        const { Temperature: temperature, Windchill: windchill, Dew_point: dewPoint } = row;
+        if (![temperature, windchill].every(Number.isFinite)) continue;
+        const humidex = humidexFromDewPoint(temperature, dewPoint);
+        if (humidex === null) continue;
+        const minimumValue = windchill < temperature ? windchill : humidex;
+        const maximumValue = humidex > temperature ? humidex : windchill;
+        if (!min || minimumValue < min.value) min = { value: minimumValue, heure: row.heure };
+        if (!max || maximumValue > max.value) max = { value: maximumValue, heure: row.heure };
+    }
+    return { min, max };
+}
+
+// ===== Lever / coucher du soleil (formule NOAA simplifiée) =====
+function sunTimes(date, lat, lon) {
+    const rad = Math.PI / 180;
+    const start = new Date(date.getFullYear(), 0, 0);
+    const doy = Math.floor((date - start) / 86400000);
+    const g = 2 * Math.PI / 365 * (doy - 1);
+    const eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
+                 - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g)
+               - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g)
+               - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl))
+             - Math.tan(lat * rad) * Math.tan(decl)) / rad;
+    const toDate = minutesUTC => {
+        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        d.setUTCMinutes(Math.round(minutesUTC));
+        return d;
+    };
+    return {
+        sunrise: toDate(720 - 4 * (lon + ha) - eqtime),
+        sunset:  toDate(720 - 4 * (lon - ha) - eqtime)
+    };
+}
+const hhmm = d => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+// ===== Mise à jour de la page =====
+async function update() {
+    try {
+        const file = csvFileForToday();
+        const response = await fetch(file + "?t=" + Date.now());
+        if (!response.ok) throw new Error("Fichier introuvable : " + file);
+        const rows = parseCSV(await response.text());
+        if (rows.length === 0) throw new Error("Aucune mesure dans " + file);
+        const last = rows[rows.length - 1];
+        const measureDate = new Date(last.heure.slice(0, 10) + "T12:00:00");
+
+        // Chaque module peut avoir une mesure plus récente que les autres
+        const wind = latestMeasurementRow(rows, "WindStrength");
+        const gust = latestMeasurementRow(rows, "GustStrength");
+        const temperature = latestMeasurementRow(rows, "Temperature");
+        const windchill = latestMeasurementRow(rows, "Windchill");
+        const dewPoint = latestMeasurementRow(rows, "Dew_point");
+        const humidity = latestMeasurementRow(rows, "Humidity");
+        const pressure = latestMeasurementRow(rows, "Pressure");
+
+        // Vent
+        $("wind").textContent = fmt(wind?.WindStrength, 0);
+        $("wind-dir").textContent = dirName(wind?.WindAngle);
+        const windMax = dailyExtremeRows(rows, "WindStrength").max;
+        $("wind-max").textContent = windMax
+            ? `Maxi du jour : ${fmt(windMax.WindStrength, 0)} km/h, ${dirName(windMax.WindAngle)} (${windMax.heure.slice(11, 16)})`
+            : "Maxi du jour : --";
+        $("gust").textContent = fmt(gust?.GustStrength, 0);
+        $("gust-dir").textContent = dirName(gust?.GustAngle);
+        const gustMax = dailyExtremeRows(rows, "GustStrength").max;
+        $("gust-max").textContent = gustMax
+            ? `Maxi du jour : ${fmt(gustMax.GustStrength, 0)} km/h, ${dirName(gustMax.GustAngle)} (${gustMax.heure.slice(11, 16)})`
+            : "Maxi du jour : --";
+
+        // Températures
+        $("temp").textContent = fmt(temperature?.Temperature);
+        $("temp-minmax").textContent = renderDailyExtremes(rows, "Temperature", "°C");
+        const { min: cmin, max: cmax } = apparentTemperatureExtremes(rows);
+        $("chill").textContent = fmt(windchill?.Windchill);
+        $("chill-min").textContent = cmin && cmax
+            ? `Mini : ${fmt(cmin.value)} °C (${cmin.heure.slice(11, 16)}) | Maxi : ${fmt(cmax.value)} °C (${cmax.heure.slice(11, 16)})`
+            : "Mini : -- °C (--) | Maxi : -- °C (--)";
+        $("dew").textContent = fmt(dewPoint?.Dew_point);
+        $("dew-minmax").textContent = renderDailyExtremes(rows, "Dew_point", "°C");
+
+        // Humidité
+        $("hum").textContent = fmt(humidity?.Humidity, 0);
+        $("hum-minmax").textContent = renderDailyExtremes(rows, "Humidity", "%", 0);
+
+        // Pression + tendance sur 3 h (36 mesures de 5 min)
+        $("pres").textContent = fmt(pressure?.Pressure);
+        $("pres-minmax").textContent = renderDailyExtremes(rows, "Pressure", "hPa");
+        const pressureRows = rows.filter(row => Number.isFinite(row.Pressure));
+        const old = pressureRows[Math.max(0, pressureRows.length - 1 - 36)];
+        const dp = pressure && old ? pressure.Pressure - old.Pressure : NaN;
+        $("pres-trend").textContent = dp > 1 ? "↗" : dp < -1 ? "↘" : dp < -3 ? "↘↘" : dp > 3 ? "↗↗" : "=";
+
+        // Pluie : cumul glissant sur la dernière heure, calculé dans le CSV
+        $("rain-1h").textContent = fmt(latestMeasurementRow(rows, "Rain_1h")?.Rain_1h);
+        $("rain-3h").textContent = fmt(latestMeasurementRow(rows, "Rain_3h")?.Rain_3h);
+        $("rain-6h").textContent = fmt(latestMeasurementRow(rows, "Rain_6h")?.Rain_6h);
+        $("rain-12h").textContent = fmt(latestMeasurementRow(rows, "Rain_12h")?.Rain_12h);
+        $("rain-24h").textContent = fmt(latestMeasurementRow(rows, "Rain_24h")?.Rain_24h);
+        const dayTotal = rainTotal(rows);
+        $("rain-day").textContent = fmt(dayTotal);
+        await loadPastRain();
+        const today = dayKey(new Date());
+        const month = rainSince(today.slice(0, 7)) + dayTotal;
+        const year = rainSince(today.slice(0, 4)) + dayTotal;
+        $("rain-month").textContent = fmt(month);
+        $("rain-year").textContent = fmt(year);
+
+        // Jour / nuit
+        const now = new Date();
+        const { sunrise, sunset } = sunTimes(now, LATITUDE, LONGITUDE);
+        const isDay = now >= sunrise && now < sunset;
+        $("daynight-title").textContent = isDay ? "☀️ Jour" : "🌙 Nuit";
+        $("sun").className = "sun " + (isDay ? "day" : "night");
+        $("sun-times").textContent = isDay
+            ? hhmm(sunrise) + " - " + hhmm(sunset)
+            : hhmm(sunset) + " - " + hhmm(sunTimes(new Date(now.getTime() + 86400000), LATITUDE, LONGITUDE).sunrise);
+        $("last-measure").textContent = "Dernière mesure : " +
+            measureDate.toLocaleDateString("fr-FR",
+                { weekday: "long", day: "numeric", month: "long" }) +
+            " à " + last.heure.slice(11, 16);
+
+        $("footer").textContent = "Mise à jour automatique toutes les " + REFRESH_MINUTES + " min";
+    } catch (error) {
+        $("footer").textContent = "Erreur : " + error.message;
+        console.error(error);
+    }
+}
+
+$("coords").textContent = "(" + LATITUDE.toFixed(3) + "°N, " + LONGITUDE.toFixed(3) + "°E, alt. " + ALTITUDE + " m)";
+update();
+setInterval(update, REFRESH_MINUTES * 60 * 1000);
+</script>
+
 </body>
 </html>
