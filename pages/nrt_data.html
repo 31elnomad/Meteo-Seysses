@@ -15,8 +15,8 @@ body {
 }
 
 h1 { margin: 10px 0 4px; font-size: 26px; }
-.coords { color: #aab; font-style: italic; margin-bottom: 4px; }
-.last-measure { color: #99a; font-size: 14px; margin-bottom: 25px; }
+.coords { color: #aab; font-style: italic; margin-bottom: 25px; }
+.last-measure { color: #99a; font-size: 13px; margin-top: 8px; }
 
 .grid {
     display: grid;
@@ -68,7 +68,6 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
 
 <h1>Station météo de [lieu]</h1>
 <div class="coords" id="coords"></div>
-<div class="last-measure" id="last-measure">Dernière mesure : --</div>
 
 <div class="grid">
 
@@ -113,12 +112,6 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
     </div>
 
     <div class="tile">
-        <div class="title" id="daynight-title">Jour / Nuit</div>
-        <div class="sun" id="sun"></div>
-        <div class="sub" id="sun-times">--</div>
-    </div>
-
-    <div class="tile">
         <div class="title">💦 Humidité relative</div>
         <div class="main green"><span id="hum">--</span> <span class="unit">%</span></div>
         <div class="sub detail" id="hum-minmax">--</div>
@@ -134,6 +127,13 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
         <div class="title">🌫️ Point de rosée</div>
         <div class="main orange"><span id="dew">--</span> <span class="unit">°C</span></div>
         <div class="sub detail" id="dew-minmax">--</div>
+    </div>
+
+    <div class="tile">
+        <div class="title" id="daynight-title">Jour / Nuit</div>
+        <div class="sun" id="sun"></div>
+        <div class="sub" id="sun-times">--</div>
+        <div class="last-measure" id="last-measure">Dernière mesure : --</div>
     </div>
 
 </div>
@@ -198,7 +198,7 @@ const DIRECTIONS = {
 const dirName = d => DIRECTIONS[d] || d || "--";
 
 const $ = id => document.getElementById(id);
-const fmt = (v, n = 1) => (v === null || isNaN(v)) ? "--" : Number(v).toFixed(n);
+const fmt = (v, n = 1) => Number.isFinite(v) ? v.toFixed(n) : "--";
 
 // ===== Lecture du CSV =====
 function parseCSV(text) {
@@ -226,6 +226,13 @@ function dailyExtremeRows(rows, key) {
         if (!max || row[key] > max[key]) max = row;
     }
     return { min, max };
+}
+
+function latestMeasurementRow(rows, key) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+        if (Number.isFinite(rows[i][key])) return rows[i];
+    }
+    return null;
 }
 
 function formatExtreme(row, key, unit, precision = 1) {
@@ -294,53 +301,59 @@ async function update() {
         if (rows.length === 0) throw new Error("Aucune mesure dans " + file);
         const last = rows[rows.length - 1];
         const measureDate = new Date(last.heure.slice(0, 10) + "T12:00:00");
-        $("last-measure").textContent = "Dernière mesure : " +
-            measureDate.toLocaleDateString("fr-FR",
-                { weekday: "long", day: "numeric", month: "long", year: "numeric" }) +
-            " à " + last.heure.slice(11, 16);
+
+        // Chaque module peut avoir une mesure plus récente que les autres
+        const wind = latestMeasurementRow(rows, "WindStrength");
+        const gust = latestMeasurementRow(rows, "GustStrength");
+        const temperature = latestMeasurementRow(rows, "Temperature");
+        const windchill = latestMeasurementRow(rows, "Windchill");
+        const dewPoint = latestMeasurementRow(rows, "Dew_point");
+        const humidity = latestMeasurementRow(rows, "Humidity");
+        const pressure = latestMeasurementRow(rows, "Pressure");
 
         // Vent
-        $("wind").textContent = fmt(last.WindStrength, 0);
-        $("wind-dir").textContent = dirName(last.WindAngle);
+        $("wind").textContent = fmt(wind?.WindStrength, 0);
+        $("wind-dir").textContent = dirName(wind?.WindAngle);
         const windMax = dailyExtremeRows(rows, "WindStrength").max;
         $("wind-max").textContent = windMax
             ? `Maxi du jour : ${fmt(windMax.WindStrength, 0)} km/h, ${dirName(windMax.WindAngle)} (${windMax.heure.slice(11, 16)})`
             : "Maxi du jour : --";
-        $("gust").textContent = fmt(last.GustStrength, 0);
-        $("gust-dir").textContent = dirName(last.GustAngle);
+        $("gust").textContent = fmt(gust?.GustStrength, 0);
+        $("gust-dir").textContent = dirName(gust?.GustAngle);
         const gustMax = dailyExtremeRows(rows, "GustStrength").max;
         $("gust-max").textContent = gustMax
             ? `Maxi du jour : ${fmt(gustMax.GustStrength, 0)} km/h, ${dirName(gustMax.GustAngle)} (${gustMax.heure.slice(11, 16)})`
             : "Maxi du jour : --";
 
         // Températures
-        $("temp").textContent = fmt(last.Temperature);
+        $("temp").textContent = fmt(temperature?.Temperature);
         $("temp-minmax").textContent = renderDailyExtremes(rows, "Temperature", "°C");
         const { min: cmin, max: cmax } = apparentTemperatureExtremes(rows);
-        $("chill").textContent = fmt(last.Windchill);
+        $("chill").textContent = fmt(windchill?.Windchill);
         $("chill-min").textContent = cmin && cmax
             ? `Mini : ${fmt(cmin.value)} °C (${cmin.heure.slice(11, 16)}) | Maxi : ${fmt(cmax.value)} °C (${cmax.heure.slice(11, 16)})`
             : "Mini : -- °C (--) | Maxi : -- °C (--)";
-        $("dew").textContent = fmt(last.Dew_point);
+        $("dew").textContent = fmt(dewPoint?.Dew_point);
         $("dew-minmax").textContent = renderDailyExtremes(rows, "Dew_point", "°C");
 
         // Humidité
-        $("hum").textContent = fmt(last.Humidity, 0);
+        $("hum").textContent = fmt(humidity?.Humidity, 0);
         $("hum-minmax").textContent = renderDailyExtremes(rows, "Humidity", "%", 0);
 
         // Pression + tendance sur 3 h (36 mesures de 5 min)
-        $("pres").textContent = fmt(last.Pressure);
+        $("pres").textContent = fmt(pressure?.Pressure);
         $("pres-minmax").textContent = renderDailyExtremes(rows, "Pressure", "hPa");
-        const old = rows[Math.max(0, rows.length - 1 - 36)];
-        const dp = last.Pressure - old.Pressure;
+        const pressureRows = rows.filter(row => Number.isFinite(row.Pressure));
+        const old = pressureRows[Math.max(0, pressureRows.length - 1 - 36)];
+        const dp = pressure && old ? pressure.Pressure - old.Pressure : NaN;
         $("pres-trend").textContent = dp > 1 ? "↗" : dp < -1 ? "↘" : dp < -3 ? "↘↘" : dp > 3 ? "↗↗" : "=";
 
         // Pluie : cumul glissant sur la dernière heure, calculé dans le CSV
-        $("rain-1h").textContent = fmt(last.Rain_1h);
-        $("rain-3h").textContent = fmt(last.Rain_3h);
-        $("rain-6h").textContent = fmt(last.Rain_6h);
-        $("rain-12h").textContent = fmt(last.Rain_12h);
-        $("rain-24h").textContent = fmt(last.Rain_24h);
+        $("rain-1h").textContent = fmt(latestMeasurementRow(rows, "Rain_1h")?.Rain_1h);
+        $("rain-3h").textContent = fmt(latestMeasurementRow(rows, "Rain_3h")?.Rain_3h);
+        $("rain-6h").textContent = fmt(latestMeasurementRow(rows, "Rain_6h")?.Rain_6h);
+        $("rain-12h").textContent = fmt(latestMeasurementRow(rows, "Rain_12h")?.Rain_12h);
+        $("rain-24h").textContent = fmt(latestMeasurementRow(rows, "Rain_24h")?.Rain_24h);
         const dayTotal = rainTotal(rows);
         $("rain-day").textContent = fmt(dayTotal);
         await loadPastRain();
@@ -359,6 +372,10 @@ async function update() {
         $("sun-times").textContent = isDay
             ? hhmm(sunrise) + " - " + hhmm(sunset)
             : hhmm(sunset) + " - " + hhmm(sunTimes(new Date(now.getTime() + 86400000), LATITUDE, LONGITUDE).sunrise);
+        $("last-measure").textContent = "Dernière mesure : " +
+            measureDate.toLocaleDateString("fr-FR",
+                { weekday: "long", day: "numeric", month: "long" }) +
+            " à " + last.heure.slice(11, 16);
 
         $("footer").textContent = "Mise à jour automatique toutes les " + REFRESH_MINUTES + " min";
     } catch (error) {
