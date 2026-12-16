@@ -10,6 +10,7 @@ const SERIES = [
     { title: "Humidité", unit: "%", color: "#c8f03c", key: "Humidity", aggregate: "average" },
     { title: "Pression", unit: "hPa", color: "#d4b5ff", key: "Pressure", aggregate: "average" }
 ];
+const DIRECTIONS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 const SVG_NS = "http://www.w3.org/2000/svg";
 const form = document.getElementById("period-form");
 const periodType = document.getElementById("period-type");
@@ -133,6 +134,26 @@ function finiteValues(rows, key) {
     return rows.map(row => row[key]).filter(Number.isFinite);
 }
 
+function prevailingDirection(rows) {
+    const counts = new Map();
+    for (const row of rows) {
+        const direction = row.WindAngle;
+        if (typeof direction === "string" && DIRECTIONS.includes(direction)) {
+            counts.set(direction, (counts.get(direction) || 0) + 1);
+        }
+    }
+    let prevailing = null;
+    let highestCount = 0;
+    for (const direction of DIRECTIONS) {
+        const count = counts.get(direction) || 0;
+        if (count > highestCount) {
+            prevailing = direction;
+            highestCount = count;
+        }
+    }
+    return prevailing;
+}
+
 function aggregateDay(rows) {
     const values = {};
     for (const series of SERIES) {
@@ -143,6 +164,7 @@ function aggregateDay(rows) {
                 : samples.length ? samples.reduce((sum, value) => sum + value, 0) / samples.length : null;
         }
     }
+    values.WindAngle = prevailingDirection(rows);
     return values;
 }
 
@@ -244,26 +266,85 @@ function createChart(series, points, period) {
         }
     });
     for (const [key, color] of [[series.key, series.color], [series.secondKey, "#ff7188"]].filter(item => item[0])) {
-        let segment = [];
-        const flush = () => {
-            if (segment.length > 1) {
-                svg.append(element("polyline", {
-                    points: segment.map(point => `${point.x},${point.y}`).join(" "),
-                    class: "series-line",
-                    stroke: color
-                }));
-            }
-            for (const point of segment) {
-                svg.append(element("circle", { cx: point.x, cy: point.y, r: points.length > 100 ? 1.8 : 3.2, fill: color, class: "series-point" }));
-            }
-            segment = [];
-        };
-        points.forEach((point, index) => {
-            const value = point.values[key];
-            if (Number.isFinite(value)) segment.push({ x: x(index), y: y(value) });
-            else flush();
+        for (let index = 1; index < points.length; index++) {
+            const previous = points[index - 1];
+            const current = points[index];
+            const previousValue = previous.values[key];
+            const currentValue = current.values[key];
+            if (!Number.isFinite(previousValue) || !Number.isFinite(currentValue)) continue;
+            const line = element("path", {
+                d: `M ${x(index - 1)} ${y(previousValue)} L ${x(index)} ${y(currentValue)}`,
+                class: "series-line",
+                stroke: color
+            });
+            const label = key === series.secondKey ? "Rafales" : series.title;
+            line.append(element("title", {}, `${label} — ${previous.label} : ${previousValue.toFixed(1)} ${series.unit}; ${current.label} : ${currentValue.toFixed(1)} ${series.unit}`));
+            svg.append(line);
+        }
+    }
+    card.append(svg);
+    return card;
+}
+
+function createDirectionChart(points, period) {
+    const width = 900;
+    const height = 300;
+    const margin = { top: 20, right: 24, bottom: 42, left: 58 };
+    const plotWidth = width - margin.left - margin.right;
+    const plotHeight = height - margin.top - margin.bottom;
+    const card = document.createElement("article");
+    card.className = "chart-card";
+    const heading = document.createElement("h2");
+    heading.textContent = "Direction du vent";
+    card.append(heading);
+    if (!points.some(point => DIRECTIONS.includes(point.values.WindAngle))) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Aucune direction de vent disponible pour cette période.";
+        card.append(empty);
+        return card;
+    }
+
+    const svg = element("svg", {
+        viewBox: `0 0 ${width} ${height}`,
+        role: "img",
+        "aria-label": `Direction du vent ${period === "quotidien" ? "à chaque relevé" : "dominante par période"}`
+    });
+    const x = index => margin.left + (points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
+    const y = direction => margin.top + (DIRECTIONS.indexOf(direction) + 0.5) * plotHeight / DIRECTIONS.length;
+
+    DIRECTIONS.forEach((direction, index) => {
+        const yPos = margin.top + (index + 0.5) * plotHeight / DIRECTIONS.length;
+        svg.append(element("line", {
+            x1: margin.left, y1: yPos, x2: width - margin.right, y2: yPos, class: "grid-line"
+        }));
+        svg.append(element("text", {
+            x: margin.left - 10, y: yPos + 4, "text-anchor": "end", class: "axis-label"
+        }, direction));
+    });
+
+    const labelEvery = Math.max(1, Math.ceil(points.length / (period === "quotidien" ? 6 : 8)));
+    points.forEach((point, index) => {
+        if (index % labelEvery === 0 || index === points.length - 1) {
+            svg.append(element("text", {
+                x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label"
+            }, point.label));
+        }
+    });
+
+    for (let index = 1; index < points.length; index++) {
+        const previous = points[index - 1];
+        const current = points[index];
+        const previousDirection = previous.values.WindAngle;
+        const currentDirection = current.values.WindAngle;
+        if (!DIRECTIONS.includes(previousDirection) || !DIRECTIONS.includes(currentDirection)) continue;
+        const line = element("path", {
+            d: `M ${x(index - 1)} ${y(previousDirection)} H ${x(index)} V ${y(currentDirection)}`,
+            class: "series-line",
+            stroke: "#62d6c6"
         });
-        flush();
+        line.append(element("title", {}, `${previous.label} : ${previousDirection}; ${current.label} : ${currentDirection}`));
+        svg.append(line);
     }
     card.append(svg);
     return card;
@@ -295,7 +376,10 @@ async function render() {
         const dailyRows = await loadPeriod(dates);
         const points = buildPoints(period, dates, dailyRows);
         const measurementCount = dailyRows.reduce((total, rows) => total + (rows ? rows.length : 0), 0);
-        charts.replaceChildren(...SERIES.map(series => createChart(series, points, period)));
+        charts.replaceChildren(
+            ...SERIES.map(series => createChart(series, points, period)),
+            createDirectionChart(points, period)
+        );
         status.textContent = measurementCount
             ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${formatPeriod(period, selected)}`
             : `Aucun relevé disponible pour ${formatPeriod(period, selected)}. Vous pouvez choisir une période ultérieure; les graphiques se rempliront lorsque les fichiers de mesures existeront.`;
