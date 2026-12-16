@@ -153,12 +153,6 @@ function prevailingDirection(rows) {
     return prevailing;
 }
 
-function humidexFromDewPoint(temperature, dewPoint) {
-    if (![temperature, dewPoint].every(Number.isFinite) || dewPoint <= -273.15) return null;
-    const vaporPressure = 6.11 * Math.exp(5417.753 * (1 / 273.16 - 1 / (273.15 + dewPoint)));
-    return Math.max(temperature, temperature + 5 / 9 * (vaporPressure - 10));
-}
-
 function aggregateDay(rows) {
     const values = {};
     const rainSamples = finiteValues(rows, "Rain");
@@ -217,31 +211,20 @@ function createChart(series, points, period) {
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const dailyTemperatureChart = series.key === "Temperature" && period === "quotidien";
-    const chartPoints = dailyTemperatureChart
-        ? points.map(point => ({
-            ...point,
-            values: {
-                ...point.values,
-                Humidex: humidexFromDewPoint(point.values.Temperature, point.values.Dew_point)
-            }
-        }))
-        : points;
     const lines = dailyTemperatureChart
         ? [
             { key: "Temperature", label: "Température", color: series.color },
-            { key: "Dew_point", label: "Point de rosée", color: "#62d6c6" },
-            { key: "Windchill", label: "Windchill", color: "#8ecbff" },
-            { key: "Humidex", label: "Humidex", color: "#ff7188", dashed: true }
+            { key: "Dew_point", label: "Point de rosée", color: "#62d6c6" }
         ]
         : [
             { key: series.key, label: series.title, color: series.color },
             ...(series.secondKey ? [{ key: series.secondKey, label: "Rafales", color: "#ff7188" }] : [])
         ];
-    const allValues = chartPoints.flatMap(point => lines.map(line => point.values[line.key]).filter(Number.isFinite));
+    const allValues = points.flatMap(point => lines.map(line => point.values[line.key]).filter(Number.isFinite));
     const card = document.createElement("article");
     card.className = "chart-card";
     const heading = document.createElement("h2");
-    heading.textContent = dailyTemperatureChart ? "Température et ressentis (°C)" : `${series.title} (${series.unit})`;
+    heading.textContent = dailyTemperatureChart ? "Température et point de rosée (°C)" : `${series.title} (${series.unit})`;
     card.append(heading);
     if (lines.length > 1) {
         const legend = document.createElement("div");
@@ -250,7 +233,6 @@ function createChart(series, points, period) {
             const item = document.createElement("span");
             const swatch = document.createElement("i");
             swatch.style.backgroundColor = line.color;
-            if (line.dashed) swatch.className = "legend-line legend-dashed";
             item.append(swatch, document.createTextNode(line.label));
             legend.append(item);
         }
@@ -275,7 +257,7 @@ function createChart(series, points, period) {
     maximum += padding;
     const y = value => margin.top + (maximum - value) / (maximum - minimum) * plotHeight;
     const x = index => margin.left + (points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
-    const chartTitle = dailyTemperatureChart ? "Température, point de rosée, windchill et humidex" : series.title;
+    const chartTitle = dailyTemperatureChart ? "Température et point de rosée" : series.title;
     const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${chartTitle} en fonction du temps` });
 
     for (let tick = 0; tick <= 4; tick++) {
@@ -286,15 +268,15 @@ function createChart(series, points, period) {
     }
 
     const labelEvery = Math.max(1, Math.ceil(points.length / (period === "quotidien" ? 6 : 8)));
-    chartPoints.forEach((point, index) => {
-        if (index % labelEvery === 0 || index === chartPoints.length - 1) {
+    points.forEach((point, index) => {
+        if (index % labelEvery === 0 || index === points.length - 1) {
             svg.append(element("text", { x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label" }, point.label));
         }
     });
     for (const lineSeries of lines) {
-        for (let index = 1; index < chartPoints.length; index++) {
-            const previous = chartPoints[index - 1];
-            const current = chartPoints[index];
+        for (let index = 1; index < points.length; index++) {
+            const previous = points[index - 1];
+            const current = points[index];
             const previousValue = previous.values[lineSeries.key];
             const currentValue = current.values[lineSeries.key];
             if (!Number.isFinite(previousValue) || !Number.isFinite(currentValue)) continue;
@@ -303,7 +285,6 @@ function createChart(series, points, period) {
                 class: "series-line",
                 stroke: lineSeries.color
             });
-            if (lineSeries.dashed) line.setAttribute("stroke-dasharray", "6 5");
             line.append(element("title", {}, `${lineSeries.label} — ${previous.label} : ${previousValue.toFixed(1)} ${series.unit}; ${current.label} : ${currentValue.toFixed(1)} ${series.unit}`));
             svg.append(line);
         }
