@@ -33,6 +33,33 @@ nav a:hover, nav a[aria-current="page"] {
     background: #3a434d;
     color: #8ecbff;
 }
+nav details { position: relative; }
+nav summary {
+    display: block;
+    padding: 10px 16px;
+    border-radius: 6px;
+    color: #cbd5df;
+    cursor: pointer;
+    list-style: none;
+}
+nav summary::-webkit-details-marker { display: none; }
+nav details[open] summary, nav summary:hover {
+    background: #3a434d;
+    color: #8ecbff;
+}
+nav details > div {
+    position: absolute;
+    z-index: 2;
+    top: 100%;
+    left: 0;
+    min-width: 180px;
+    padding: 6px;
+    border: 1px solid #3b4652;
+    border-radius: 6px;
+    background: #252b33;
+    text-align: left;
+}
+nav details > div a { display: block; white-space: nowrap; }
 
 h1 { margin: 10px 0 4px; font-size: 26px; }
 .coords { color: #aab; font-style: italic; margin-bottom: 25px; }
@@ -51,6 +78,8 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
 @media (max-width: 480px) {
     nav { gap: 2px; padding: 10px 6px; }
     nav a { padding: 10px 8px; font-size: 14px; }
+    nav summary { padding: 10px 8px; font-size: 14px; }
+    nav details > div { left: auto; right: 0; }
 }
 
 .tile {
@@ -92,7 +121,14 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
 
 <nav aria-label="Navigation principale">
     <a href="./index.html" aria-current="page">Accueil</a>
-    <a href="./pages/graphiques.html">Graphiques</a>
+    <details>
+        <summary>Graphiques ▾</summary>
+        <div>
+            <a href="./pages/graphiques.html?periode=quotidien">Quotidien</a>
+            <a href="./pages/graphiques.html?periode=mensuel">Mensuel</a>
+            <a href="./pages/graphiques.html?periode=annuel">Annuel</a>
+        </div>
+    </details>
     <a href="./pages/bilan.html">Bilan</a>
     <a href="./pages/prevision.html">Prévision</a>
 </nav>
