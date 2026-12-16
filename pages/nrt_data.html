@@ -74,10 +74,12 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
     </div>
 
     <div class="tile">
-        <div class="title">☔ Cumul de pluie sur la dernière heure</div>
+        <div class="title">☔ Cumul de pluie</div>
         <div class="main green"><span id="rain-hour">--</span> <span class="unit">mm</span></div>
-        <div class="sub" id="rain-hour-text">--</div>
-        <div class="sub" id="rain-period-totals">3 h : -- mm | 6 h : -- mm | 12 h : -- mm</div>
+        <div class="sub">1 h : <span id="rain-hour-text">--</span></div>
+        <div class="sub" id="rain-3-6-12">3 h : -- mm | 6 h : -- mm | 12 h : -- mm</div>
+        <div class="sub" id="rain-24-day">24 h : -- mm | Jour : -- mm</div>
+        <div class="sub" id="rain-month-year">Mois : -- mm | Année : -- mm</div>
     </div>
 
     <div class="tile">
@@ -90,12 +92,6 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
         <div class="title">🥶 Température ressentie</div>
         <div class="main orange"><span id="chill">--</span> <span class="unit">°C</span></div>
         <div class="sub" id="chill-min">--</div>
-    </div>
-
-    <div class="tile">
-        <div class="title">☔ Cumul de pluie du jour</div>
-        <div class="main green"><span id="rain-day">--</span> <span class="unit">mm</span></div>
-        <div class="sub" id="rain-1h-24h">--</div>
     </div>
 
     <div class="tile">
@@ -323,16 +319,17 @@ async function update() {
         const rainHour = last.Rain_1h;
         $("rain-hour").textContent = fmt(rainHour);
         $("rain-hour-text").textContent = rainHourLabel(rainHour);
-        $("rain-period-totals").textContent =
+        $("rain-3-6-12").textContent =
             "3 h : " + fmt(last.Rain_3h) + " mm | 6 h : " + fmt(last.Rain_6h) +
             " mm | 12 h : " + fmt(last.Rain_12h) + " mm";
         const dayTotal = rainTotal(rows);
+        $("rain-24-day").textContent =
+            "24 h : " + fmt(last.Rain_24h) + " mm | Jour : " + fmt(dayTotal) + " mm";
         await loadPastRain();
         const today = dayKey(new Date());
         const month = rainSince(today.slice(0, 7)) + dayTotal;
         const year = rainSince(today.slice(0, 4)) + dayTotal;
-        $("rain-day").textContent = fmt(dayTotal);
-        $("rain-1h-24h").textContent = "Mois : " + fmt(month) + " mm | Année : " + fmt(year) + " mm";
+        $("rain-month-year").textContent = "Mois : " + fmt(month) + " mm | Année : " + fmt(year) + " mm";
 
         // Jour / nuit
         const now = new Date();
