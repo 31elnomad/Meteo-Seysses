@@ -39,6 +39,14 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
 .main  { font-size: 42px; font-weight: bold; margin: 8px 0 4px; }
 .unit  { font-size: 20px; font-weight: normal; }
 .sub   { font-size: 17px; color: #ddd; }
+.rain-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    margin-top: 12px;
+    text-align: left;
+}
+.rain-item { display: flex; justify-content: space-between; gap: 8px; }
 
 .white  { color: #ffffff; }
 .orange { color: #ffa63d; }
@@ -75,11 +83,16 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
 
     <div class="tile">
         <div class="title">☔ Cumul de pluie</div>
-        <div class="main green"><span id="rain-hour">--</span> <span class="unit">mm</span></div>
-        <div class="sub">1 h : <span id="rain-hour-text">--</span></div>
-        <div class="sub" id="rain-3-6-12">3 h : -- mm | 6 h : -- mm | 12 h : -- mm</div>
-        <div class="sub" id="rain-24-day">24 h : -- mm | Jour : -- mm</div>
-        <div class="sub" id="rain-month-year">Mois : -- mm | Année : -- mm</div>
+        <div class="rain-grid">
+            <div class="rain-item"><span>1 h</span><span><span id="rain-1h">--</span> mm</span></div>
+            <div class="rain-item"><span>3 h</span><span><span id="rain-3h">--</span> mm</span></div>
+            <div class="rain-item"><span>6 h</span><span><span id="rain-6h">--</span> mm</span></div>
+            <div class="rain-item"><span>12 h</span><span><span id="rain-12h">--</span> mm</span></div>
+            <div class="rain-item"><span>24 h</span><span><span id="rain-24h">--</span> mm</span></div>
+            <div class="rain-item"><span>Jour</span><span><span id="rain-day">--</span> mm</span></div>
+            <div class="rain-item"><span>Mois</span><span><span id="rain-month">--</span> mm</span></div>
+            <div class="rain-item"><span>Année</span><span><span id="rain-year">--</span> mm</span></div>
+        </div>
     </div>
 
     <div class="tile">
@@ -193,13 +206,6 @@ const dirName = d => DIRECTIONS[d] || d || "--";
 
 const $ = id => document.getElementById(id);
 const fmt = (v, n = 1) => (v === null || isNaN(v)) ? "--" : Number(v).toFixed(n);
-function rainHourLabel(mm) {
-    if (!Number.isFinite(mm)) return "--";
-    if (mm === 0) return "Néant";
-    if (mm < 2) return "Faible";
-    if (mm <= 7.5) return "Modérée";
-    return "Forte";
-}
 
 // ===== Lecture du CSV =====
 function parseCSV(text) {
@@ -316,20 +322,19 @@ async function update() {
         $("pres-trend").textContent = dp > 1 ? "↗" : dp < -1 ? "↘" : dp < -3 ? "↘↘" : dp > 3 ? "↗↗" : "=";
 
         // Pluie : cumul glissant sur la dernière heure, calculé dans le CSV
-        const rainHour = last.Rain_1h;
-        $("rain-hour").textContent = fmt(rainHour);
-        $("rain-hour-text").textContent = rainHourLabel(rainHour);
-        $("rain-3-6-12").textContent =
-            "3 h : " + fmt(last.Rain_3h) + " mm | 6 h : " + fmt(last.Rain_6h) +
-            " mm | 12 h : " + fmt(last.Rain_12h) + " mm";
+        $("rain-1h").textContent = fmt(last.Rain_1h);
+        $("rain-3h").textContent = fmt(last.Rain_3h);
+        $("rain-6h").textContent = fmt(last.Rain_6h);
+        $("rain-12h").textContent = fmt(last.Rain_12h);
+        $("rain-24h").textContent = fmt(last.Rain_24h);
         const dayTotal = rainTotal(rows);
-        $("rain-24-day").textContent =
-            "24 h : " + fmt(last.Rain_24h) + " mm | Jour : " + fmt(dayTotal) + " mm";
+        $("rain-day").textContent = fmt(dayTotal);
         await loadPastRain();
         const today = dayKey(new Date());
         const month = rainSince(today.slice(0, 7)) + dayTotal;
         const year = rainSince(today.slice(0, 4)) + dayTotal;
-        $("rain-month-year").textContent = "Mois : " + fmt(month) + " mm | Année : " + fmt(year) + " mm";
+        $("rain-month").textContent = fmt(month);
+        $("rain-year").textContent = fmt(year);
 
         // Jour / nuit
         const now = new Date();
