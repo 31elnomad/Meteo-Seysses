@@ -507,7 +507,7 @@ function monthLabel(month) {
 function createThresholdChart(title, indices, dates, dailyRows) {
     const width = 900;
     const height = 300;
-    const margin = { top: 16, right: 20, bottom: 42, left: 58 };
+    const margin = { top: 16, right: 58, bottom: 42, left: 58 };
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const card = document.createElement("article");
@@ -524,6 +524,12 @@ function createThresholdChart(title, indices, dates, dailyRows) {
         item.append(swatch, document.createTextNode(THRESHOLDS[index].label));
         legend.append(item);
     }
+    const cumulLegend = document.createElement("span");
+    const cumulSwatch = document.createElement("i");
+    cumulSwatch.className = "legend-line";
+    cumulSwatch.style.backgroundColor = "#e6edf3";
+    cumulLegend.append(cumulSwatch, document.createTextNode("Cumul (échelle de droite)"));
+    legend.append(cumulLegend);
     card.append(legend);
     const { months, perMonth } = thresholdCounts(dates, dailyRows);
     const highest = Math.max(0, ...perMonth.flatMap(row => indices.map(index => row[index])));
@@ -537,6 +543,10 @@ function createThresholdChart(title, indices, dates, dailyRows) {
     const step = highest <= 10 ? 2 : highest <= 20 ? 5 : 10;
     const maximum = Math.ceil(highest / step) * step;
     const y = value => margin.top + (maximum - value) / maximum * plotHeight;
+    const cumulative = indices.map(index => perMonth.reduce((list, row) => [...list, (list[list.length - 1] || 0) + row[index]], []));
+    const cumulStep = Math.max(1, Math.ceil(Math.max(...cumulative.map(list => list[list.length - 1])) / 5));
+    const cumulMax = cumulStep * 5;
+    const yCumul = value => margin.top + (cumulMax - value) / cumulMax * plotHeight;
     const slot = plotWidth / months.length;
     const barWidth = slot * 0.84 / indices.length;
     const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title });
@@ -545,6 +555,10 @@ function createThresholdChart(title, indices, dates, dailyRows) {
         svg.append(element("text", { x: margin.left - 6, y: y(value) + 4, "text-anchor": "end", fill: "#aab4bf", "font-size": 11 }, String(value)));
     }
     svg.append(element("text", { x: 14, y: margin.top + plotHeight / 2, "text-anchor": "middle", fill: "#aab4bf", "font-size": 11, transform: `rotate(-90 14 ${margin.top + plotHeight / 2})` }, "Jours"));
+    for (let tick = 0; tick <= 5; tick++) {
+        svg.append(element("text", { x: width - margin.right + 6, y: yCumul(tick * cumulStep) + 4, fill: "#aab4bf", "font-size": 11 }, String(tick * cumulStep)));
+    }
+    svg.append(element("text", { x: width - 12, y: margin.top + plotHeight / 2, "text-anchor": "middle", fill: "#aab4bf", "font-size": 11, transform: `rotate(90 ${width - 12} ${margin.top + plotHeight / 2})` }, "Cumul (jours)"));
     months.forEach((month, monthIndex) => {
         const x0 = margin.left + monthIndex * slot + slot * 0.08;
         indices.forEach((index, position) => {
@@ -555,6 +569,17 @@ function createThresholdChart(title, indices, dates, dailyRows) {
         });
         svg.append(element("text", { x: margin.left + (monthIndex + 0.5) * slot, y: height - margin.bottom + 18, "text-anchor": "middle", fill: "#aab4bf", "font-size": 11 }, monthLabel(month)));
     });
+    indices.forEach((index, position) => {
+        for (let monthIndex = 1; monthIndex < months.length; monthIndex++) {
+            const line = element("path", {
+                d: `M ${margin.left + (monthIndex - 0.5) * slot} ${yCumul(cumulative[position][monthIndex - 1])} L ${margin.left + (monthIndex + 0.5) * slot} ${yCumul(cumulative[position][monthIndex])}`,
+                class: "series-line",
+                stroke: THRESHOLDS[index].color
+            });
+            line.append(element("title", {}, `${THRESHOLDS[index].label} — cumul à fin ${monthLabel(months[monthIndex])} : ${cumulative[position][monthIndex]} jours`));
+            svg.append(line);
+        }
+    });
     card.append(svg);
     return card;
 }
@@ -562,9 +587,13 @@ function createThresholdChart(title, indices, dates, dailyRows) {
 function thresholdTable(indices, dates, dailyRows) {
     const { months, perMonth } = thresholdCounts(dates, dailyRows);
     const totals = indices.map(index => perMonth.reduce((sum, row) => sum + row[index], 0));
+    const running = indices.map(() => 0);
     return {
-        headers: ["Mois", ...indices.map(index => `${THRESHOLDS[index].label} (jours)`)],
-        rows: [...months.map((month, row) => [monthLabel(month), ...indices.map(index => perMonth[row][index])]), ["Total", ...totals]]
+        headers: ["Mois", ...indices.map(index => `${THRESHOLDS[index].label} (jours)`), ...indices.map(index => `${THRESHOLDS[index].label} (cumul)`)],
+        rows: [
+            ...months.map((month, row) => [monthLabel(month), ...indices.map(index => perMonth[row][index]), ...indices.map((index, i) => running[i] += perMonth[row][index])]),
+            ["Total", ...totals, ...totals]
+        ]
     };
 }
 
