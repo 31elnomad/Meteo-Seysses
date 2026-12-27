@@ -67,6 +67,7 @@
       font: inherit;
       cursor: pointer;
     }
+    .hidden-field { display: none; }
     .date-nav { display: flex; gap: 6px; }
     .date-nav input { flex: 1; min-width: 0; }
     .nav-button { padding: 8px 12px; }
@@ -148,6 +149,7 @@
           <option value="quotidien">Quotidien</option>
           <option value="mensuel">Mensuel</option>
           <option value="annuel">Annuel</option>
+          <option value="personnalise">Personnalisé</option>
         </select>
       </div>
       <div class="field">
@@ -159,11 +161,19 @@
           <button type="button" id="period-today" class="nav-button" aria-label="Aujourd'hui" title="Aujourd'hui">📅</button>
         </div>
       </div>
+      <div class="field range-field" id="range-start-field">
+        <label for="range-start">Début</label>
+        <input id="range-start" name="debut" type="date">
+      </div>
+      <div class="field range-field" id="range-end-field">
+        <label for="range-end">Fin</label>
+        <input id="range-end" name="fin" type="date">
+      </div>
       <button type="submit">Afficher</button>
     </form>
     <p id="status" role="status" aria-live="polite">Chargement des relevés…</p>
     <section id="charts" aria-label="Graphiques des mesures météo"></section>
   </main>
-  <script src="./graphiques.js?v=20261227h"></script>
+  <script src="./graphiques.js?v=20261227i"></script>
 </body>
 </html>
