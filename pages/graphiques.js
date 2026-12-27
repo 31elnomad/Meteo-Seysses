@@ -731,6 +731,55 @@ function chartData(kind, points, period) {
     };
 }
 
+// Tableau complet des mesures de la période : un relevé par ligne (quotidien) ou une ligne par jour / par mois
+function dataTable(points, period) {
+    const daily = period === "quotidien";
+    const label = daily ? "Heure" : period === "annuel" ? "Mois" : "Jour";
+    const columns = daily
+        ? [
+            ["Température (°C)", "Temperature"], ["Point de rosée (°C)", "Dew_point"], ["Humidité (%)", "Humidity"],
+            ["Pression (hPa)", "Pressure"], ["Pluie (mm)", "Rain"], ["Vent (km/h)", "WindStrength"],
+            ["Rafales (km/h)", "GustStrength"], ["Direction des rafales", "GustAngle"]
+        ]
+        : [
+            ["Température moy. (°C)", "Temperature"], ["Température min. (°C)", "TemperatureMin"], ["Température max. (°C)", "TemperatureMax"],
+            ["Humidité moy. (%)", "Humidity"], ["Humidité min. (%)", "HumidityMin"], ["Humidité max. (%)", "HumidityMax"],
+            ["Pression moy. (hPa)", "Pressure"], ["Pression min. (hPa)", "PressureMin"], ["Pression max. (hPa)", "PressureMax"],
+            ["Pluie (mm)", "Rain"], ["Vent moy. (km/h)", "WindStrength"], ["Rafale max (km/h)", "GustStrength"]
+        ];
+    const headers = [label, ...columns.map(([name]) => name)];
+    if (!daily) headers.push("Direction dominante des rafales");
+    const rows = points.map(point => {
+        const cells = [point.label, ...columns.map(([, key]) => formatCell(point.values[key]))];
+        if (!daily) {
+            const shares = point.values.GustShares;
+            cells.push(shares ? `${DIRECTIONS[shares.indexOf(Math.max(...shares))]} (${Math.round(Math.max(...shares) * 100)} %)` : "—");
+        }
+        return cells;
+    });
+    return { headers, rows };
+}
+
+function renderDataTable(points, period) {
+    const section = document.getElementById("tableau");
+    const link = document.getElementById("table-link");
+    const { headers, rows } = dataTable(points, period);
+    const table = document.createElement("table");
+    const head = table.createTHead().insertRow();
+    for (const header of headers) {
+        const th = document.createElement("th");
+        th.textContent = header;
+        head.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of rows) {
+        const tr = body.insertRow();
+        for (const cell of row) tr.insertCell().textContent = cell;
+    }
+    section.querySelector(".table-wrap").replaceChildren(table);
+    section.hidden = link.hidden = !rows.length;
+}
+
 function openChartModal(card, data) {
     const overlay = document.createElement("div");
     overlay.className = "chart-modal";
@@ -820,11 +869,15 @@ function customDates() {
     return { dates };
 }
 
+let renderToken = 0;
+
 async function render() {
+    const token = ++renderToken;
     const custom = periodType.value === "personnalise";
     const period = custom ? "mensuel" : periodType.value;
     const selected = custom ? `${rangeStart.value}/${rangeEnd.value}` : periodValue.value;
     charts.replaceChildren();
+    document.getElementById("tableau").hidden = document.getElementById("table-link").hidden = true;
     let dates;
     let description;
     if (custom) {
@@ -847,6 +900,7 @@ async function render() {
     status.textContent = `Chargement des relevés — ${description}…`;
     try {
         const dailyRows = await loadPeriod(dates);
+        if (token !== renderToken) return;
         const points = buildPoints(period, dates, dailyRows);
         const measurementCount = dailyRows.reduce((total, rows) => total + (rows ? rows.length : 0), 0);
         charts.replaceChildren(
@@ -854,6 +908,7 @@ async function render() {
             makeEnlargeable(createRainChart(points, period), chartData({ rain: true }, points, period)),
             makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period))
         );
+        renderDataTable(points, period);
         status.textContent = measurementCount
             ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${description}`
             : `Aucun relevé disponible pour ${description}. Vous pouvez choisir une période ultérieure; les graphiques se rempliront lorsque les fichiers de mesures existeront.`;
@@ -862,6 +917,7 @@ async function render() {
             : new URLSearchParams({ periode: period, date: selected });
         history.replaceState(null, "", `${location.pathname}?${params}`);
     } catch (error) {
+        if (token !== renderToken) return;
         status.textContent = error instanceof Error ? error.message : "Erreur lors du chargement des relevés.";
         charts.replaceChildren();
     }
