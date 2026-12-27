@@ -15,7 +15,6 @@ const form = document.getElementById("period-form");
 const periodType = document.getElementById("period-type");
 const periodValue = document.getElementById("period-value");
 const periodLabel = document.getElementById("period-label");
-const dateNav = document.querySelector(".date-nav");
 const status = document.getElementById("status");
 const charts = document.getElementById("charts");
 
@@ -39,7 +38,9 @@ function setDefaultPeriod() {
 }
 
 function updatePeriodInput(resetValue) {
-    dateNav.classList.toggle("hidden-nav", periodType.value !== "quotidien");
+    const unit = { quotidien: ["Jour", "jour"], mensuel: ["Mois", "mois"], annuel: ["Année", "année"] }[periodType.value];
+    document.getElementById("period-prev").title = document.getElementById("period-prev").ariaLabel = `${unit[0]} précédent`;
+    document.getElementById("period-next").title = document.getElementById("period-next").ariaLabel = `${unit[0]} suivant`;
     const previous = periodValue.value;
     const requested = new URLSearchParams(location.search).get("date") || "";
     const current = todayParts();
@@ -823,16 +824,24 @@ form.addEventListener("submit", event => {
 });
 periodValue.addEventListener("change", render);
 
-function shiftDay(offset) {
-    const [year, month, day] = (periodValue.value || todayParts().date).split("-").map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day + offset));
-    periodValue.value = date.toISOString().slice(0, 10);
+function shiftPeriod(offset) {
+    const now = todayParts();
+    const current = periodValue.value || now[{ quotidien: "date", mensuel: "month", annuel: "year" }[periodType.value]];
+    const [year, month = 1, day = 1] = current.split("-").map(Number);
+    if (periodType.value === "quotidien") {
+        periodValue.value = new Date(Date.UTC(year, month - 1, day + offset)).toISOString().slice(0, 10);
+    } else if (periodType.value === "mensuel") {
+        periodValue.value = new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 7);
+    } else {
+        periodValue.value = String(year + offset);
+    }
     render();
 }
-document.getElementById("period-prev").addEventListener("click", () => shiftDay(-1));
-document.getElementById("period-next").addEventListener("click", () => shiftDay(1));
+document.getElementById("period-prev").addEventListener("click", () => shiftPeriod(-1));
+document.getElementById("period-next").addEventListener("click", () => shiftPeriod(1));
 document.getElementById("period-today").addEventListener("click", () => {
-    periodValue.value = todayParts().date;
+    const now = todayParts();
+    periodValue.value = now[{ quotidien: "date", mensuel: "month", annuel: "year" }[periodType.value]];
     render();
 });
 
