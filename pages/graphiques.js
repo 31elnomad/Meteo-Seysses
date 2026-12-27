@@ -431,7 +431,7 @@ function createChart(series, points, period) {
     }
 
     const stepCount = axisStep ? Math.round((maximum - minimum) / axisStep) : 5;
-    const tickCount = !fixedAxis ? 4 : series.key === "Temperature" || stepCount <= 8 ? stepCount : 4;
+    const tickCount = !fixedAxis ? 4 : series.key === "Temperature" || series.key === "Windchill" || stepCount <= 8 ? stepCount : 4;
     for (let tick = 0; tick <= tickCount; tick++) {
         const value = maximum - (maximum - minimum) * tick / tickCount;
         const yPos = margin.top + plotHeight * tick / tickCount;
@@ -504,53 +504,67 @@ function monthLabel(month) {
     return new Date(Date.UTC(year, number - 1, 1)).toLocaleDateString("fr-FR", { month: "short", year: "2-digit", timeZone: "UTC" });
 }
 
-function createThresholdChart(dates, dailyRows) {
+function createThresholdChart(title, indices, dates, dailyRows) {
     const width = 900;
     const height = 300;
-    const margin = { top: 24, right: 20, bottom: 70, left: 58 };
+    const margin = { top: 16, right: 20, bottom: 42, left: 58 };
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const card = document.createElement("article");
     card.className = "chart-card";
     const heading = document.createElement("h2");
-    heading.textContent = "Nombre de jours avec dépassement de seuil";
+    heading.textContent = title;
     card.append(heading);
-    const { totals } = thresholdCounts(dates, dailyRows);
-    if (!dailyRows.some(rows => rows && rows.length)) {
+    const legend = document.createElement("div");
+    legend.className = "legend";
+    for (const index of indices) {
+        const item = document.createElement("span");
+        const swatch = document.createElement("i");
+        swatch.style.backgroundColor = THRESHOLDS[index].color;
+        item.append(swatch, document.createTextNode(THRESHOLDS[index].label));
+        legend.append(item);
+    }
+    card.append(legend);
+    const { months, perMonth } = thresholdCounts(dates, dailyRows);
+    const highest = Math.max(0, ...perMonth.flatMap(row => indices.map(index => row[index])));
+    if (!dailyRows.some(rows => rows && rows.length) || !highest) {
         const empty = document.createElement("p");
         empty.className = "empty";
-        empty.textContent = "Aucun relevé disponible pour cette période.";
+        empty.textContent = "Aucun dépassement de seuil sur cette période.";
         card.append(empty);
         return card;
     }
-    const step = Math.max(1, Math.ceil(Math.max(...totals, 1) / 5 / 5) * 5);
-    const maximum = Math.max(step, Math.ceil(Math.max(...totals) / step) * step);
+    const step = highest <= 10 ? 2 : highest <= 20 ? 5 : 10;
+    const maximum = Math.ceil(highest / step) * step;
     const y = value => margin.top + (maximum - value) / maximum * plotHeight;
-    const slot = plotWidth / THRESHOLDS.length;
-    const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Nombre de jours par seuil" });
+    const slot = plotWidth / months.length;
+    const barWidth = slot * 0.84 / indices.length;
+    const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title });
     for (let value = 0; value <= maximum; value += step) {
         svg.append(element("line", { x1: margin.left, x2: width - margin.right, y1: y(value), y2: y(value), class: "grid-line" }));
         svg.append(element("text", { x: margin.left - 6, y: y(value) + 4, "text-anchor": "end", fill: "#aab4bf", "font-size": 11 }, String(value)));
     }
-    THRESHOLDS.forEach((threshold, index) => {
-        const x = margin.left + index * slot;
-        const bar = element("rect", { x: x + slot * 0.12, y: y(totals[index]), width: slot * 0.76, height: plotHeight - (y(totals[index]) - margin.top), fill: threshold.color });
-        bar.append(element("title", {}, `${threshold.label} : ${totals[index]} jour${totals[index] > 1 ? "s" : ""}`));
-        svg.append(bar);
-        svg.append(element("text", { x: x + slot / 2, y: y(totals[index]) - 4, "text-anchor": "middle", fill: "#e6edf3", "font-size": 11 }, String(totals[index])));
-        const tx = x + slot / 2;
-        const ty = height - margin.bottom + 12;
-        svg.append(element("text", { x: tx, y: ty, "text-anchor": "end", fill: "#aab4bf", "font-size": 11, transform: `rotate(-40 ${tx} ${ty})` }, threshold.label));
+    svg.append(element("text", { x: 14, y: margin.top + plotHeight / 2, "text-anchor": "middle", fill: "#aab4bf", "font-size": 11, transform: `rotate(-90 14 ${margin.top + plotHeight / 2})` }, "Jours"));
+    months.forEach((month, monthIndex) => {
+        const x0 = margin.left + monthIndex * slot + slot * 0.08;
+        indices.forEach((index, position) => {
+            const count = perMonth[monthIndex][index];
+            const bar = element("rect", { x: x0 + position * barWidth, y: y(count), width: Math.max(1, barWidth - 0.5), height: plotHeight - (y(count) - margin.top), fill: THRESHOLDS[index].color });
+            bar.append(element("title", {}, `${monthLabel(month)} — ${THRESHOLDS[index].label} : ${count} jour${count > 1 ? "s" : ""}`));
+            svg.append(bar);
+        });
+        svg.append(element("text", { x: margin.left + (monthIndex + 0.5) * slot, y: height - margin.bottom + 18, "text-anchor": "middle", fill: "#aab4bf", "font-size": 11 }, monthLabel(month)));
     });
     card.append(svg);
     return card;
 }
 
-function thresholdTable(dates, dailyRows) {
-    const { months, perMonth, totals } = thresholdCounts(dates, dailyRows);
+function thresholdTable(indices, dates, dailyRows) {
+    const { months, perMonth } = thresholdCounts(dates, dailyRows);
+    const totals = indices.map(index => perMonth.reduce((sum, row) => sum + row[index], 0));
     return {
-        headers: ["Mois", ...THRESHOLDS.map(threshold => `${threshold.label} (jours)`)],
-        rows: [...months.map((month, index) => [monthLabel(month), ...perMonth[index]]), ["Total", ...totals]]
+        headers: ["Mois", ...indices.map(index => `${THRESHOLDS[index].label} (jours)`)],
+        rows: [...months.map((month, row) => [monthLabel(month), ...indices.map(index => perMonth[row][index])]), ["Total", ...totals]]
     };
 }
 
@@ -1276,12 +1290,14 @@ async function render() {
         const points = buildPoints(period, dates, dailyRows);
         const measurementCount = dailyRows.reduce((total, rows) => total + (rows ? rows.length : 0), 0);
         charts.replaceChildren(
-            ...SERIES.map(series => series.lines && period === "annuel"
-                ? makeEnlargeable(createThresholdChart(dates, dailyRows), thresholdTable(dates, dailyRows))
-                : makeEnlargeable(createChart(series, points, period), chartData({ series }, points, period))),
+            ...SERIES.map(series => makeEnlargeable(createChart(series, points, period), chartData({ series }, points, period))),
             makeEnlargeable(createRainChart(points, period), chartData({ rain: true }, points, period)),
             makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period)),
-            makeEnlargeable(createWindRoseChart(dailyRows), windRoseTable(dailyRows))
+            makeEnlargeable(createWindRoseChart(dailyRows), windRoseTable(dailyRows)),
+            ...(period === "annuel" ? [
+                ["Jours de gel et de chaleur par mois", THRESHOLDS.map((_, index) => index).filter(index => index < 9)],
+                ["Jours de pluie par mois", THRESHOLDS.map((_, index) => index).filter(index => index >= 9)]
+            ].map(([title, indices]) => makeEnlargeable(createThresholdChart(title, indices, dates, dailyRows), thresholdTable(indices, dates, dailyRows))) : [])
         );
         renderDataTable(period, dates, dailyRows);
         status.textContent = measurementCount
