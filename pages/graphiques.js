@@ -16,6 +16,7 @@ const form = document.getElementById("period-form");
 const periodType = document.getElementById("period-type");
 const periodValue = document.getElementById("period-value");
 const periodLabel = document.getElementById("period-label");
+const byMonth = document.getElementById("by-month");
 const rangeStart = document.getElementById("range-start");
 const rangeEnd = document.getElementById("range-end");
 const status = document.getElementById("status");
@@ -42,6 +43,9 @@ function setDefaultPeriod() {
 
 function updatePeriodInput(resetValue) {
     const custom = periodType.value === "personnalise";
+    document.getElementById("month-field").classList.toggle("hidden-field", !custom && periodType.value !== "annuel");
+    if (resetValue) byMonth.checked = false;
+    else if (new URLSearchParams(location.search).get("mois") === "1") byMonth.checked = true;
     periodValue.closest(".field").classList.toggle("hidden-field", custom);
     document.querySelectorAll(".range-field").forEach(field => field.classList.toggle("hidden-field", !custom));
     if (custom) {
@@ -234,14 +238,13 @@ function buildPoints(period, dates, dailyRows) {
         }));
     }
     if (period === "annuel") {
-        const year = dates[0].slice(0, 4);
-        return Array.from({ length: 12 }, (_, index) => {
-            const month = pad(index + 1);
-            const monthRows = dailyRows.flatMap((rows, dateIndex) =>
-                dates[dateIndex].slice(5, 7) === month && rows ? rows : []
-            );
-            const label = new Date(Date.UTC(Number(year), index, 1))
-                .toLocaleDateString("fr-FR", { month: "short", timeZone: "UTC" });
+        const months = [...new Set(dates.map(date => date.slice(0, 7)))];
+        const multiYear = dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
+        return months.map(month => {
+            const monthRows = dailyRows.flatMap((rows, dateIndex) => dates[dateIndex].slice(0, 7) === month && rows ? rows : []);
+            const [year, number] = month.split("-").map(Number);
+            const label = new Date(Date.UTC(year, number - 1, 1))
+                .toLocaleDateString("fr-FR", { month: "short", ...(multiYear ? { year: "2-digit" } : {}), timeZone: "UTC" });
             return { label, values: monthRows.length ? aggregateDay(monthRows) : {} };
         });
     }
@@ -619,7 +622,7 @@ function createDirectionChart(points, period) {
                 });
                 cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des rafales${Number.isFinite(gust) ? `, rafale maximale ${gust} km/h` : ""}${isDominant ? " (direction dominante)" : ""}${isMax ? " — maximum de la période" : ""}`));
                 svg.append(cell);
-                if (Number.isFinite(gust)) {
+                if (Number.isFinite(gust) && columnWidth * 0.8 >= 14) {
                     const cx = margin.left + (index + 0.5) * columnWidth;
                     const cy = margin.top + (directionIndex + 0.5) * cellHeight;
                     svg.append(element("text", {
@@ -874,7 +877,9 @@ let renderToken = 0;
 async function render() {
     const token = ++renderToken;
     const custom = periodType.value === "personnalise";
-    const period = custom ? "mensuel" : periodType.value;
+    const monthly = byMonth.checked && (custom || periodType.value === "annuel");
+    // « annuel » désigne ici l'agrégation par mois, « mensuel » l'agrégation par jour
+    const period = custom || periodType.value === "annuel" ? (monthly ? "annuel" : "mensuel") : periodType.value;
     const selected = custom ? `${rangeStart.value}/${rangeEnd.value}` : periodValue.value;
     charts.replaceChildren();
     document.getElementById("tableau").hidden = document.getElementById("table-link").hidden = true;
@@ -889,13 +894,13 @@ async function render() {
         dates = range.dates;
         description = `du ${formatPeriod("quotidien", rangeStart.value)} au ${formatPeriod("quotidien", rangeEnd.value)}`;
     }
-    if (!custom && (!selected || (period === "annuel" && (!/^\d{4}$/.test(selected) || Number(selected) < FIRST_DATA_YEAR || Number(selected) > 9999)))) {
+    if (!custom && (!selected || (periodType.value === "annuel" && (!/^\d{4}$/.test(selected) || Number(selected) < FIRST_DATA_YEAR || Number(selected) > 9999)))) {
         status.textContent = "Choisissez une période valide.";
         return;
     }
     if (!custom) {
-        dates = getDates(period, selected);
-        description = formatPeriod(period, selected);
+        dates = getDates(periodType.value, selected);
+        description = formatPeriod(periodType.value, selected);
     }
     status.textContent = `Chargement des relevés — ${description}…`;
     try {
@@ -914,7 +919,8 @@ async function render() {
             : `Aucun relevé disponible pour ${description}. Vous pouvez choisir une période ultérieure; les graphiques se rempliront lorsque les fichiers de mesures existeront.`;
         const params = custom
             ? new URLSearchParams({ periode: "personnalise", debut: rangeStart.value, fin: rangeEnd.value })
-            : new URLSearchParams({ periode: period, date: selected });
+            : new URLSearchParams({ periode: periodType.value, date: selected });
+        if (monthly) params.set("mois", "1");
         history.replaceState(null, "", `${location.pathname}?${params}`);
     } catch (error) {
         if (token !== renderToken) return;
@@ -934,6 +940,7 @@ form.addEventListener("submit", event => {
 periodValue.addEventListener("change", render);
 rangeStart.addEventListener("change", render);
 rangeEnd.addEventListener("change", render);
+byMonth.addEventListener("change", render);
 
 function shiftPeriod(offset) {
     const now = todayParts();
