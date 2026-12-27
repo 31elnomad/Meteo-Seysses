@@ -509,7 +509,7 @@ function createRainChart(points, period) {
     return card;
 }
 
-function createDirectionChart(points, period, kind = "wind") {
+function createDirectionChart(points, period) {
     const width = 900;
     const height = 300;
     const margin = { top: 20, right: 24, bottom: 42, left: 58 };
@@ -518,10 +518,9 @@ function createDirectionChart(points, period, kind = "wind") {
     const card = document.createElement("article");
     card.className = "chart-card";
     const heading = document.createElement("h2");
-    heading.textContent = kind === "gust" ? "Direction des rafales" : "Direction du vent";
+    heading.textContent = period === "quotidien" ? "Direction des rafales" : "Direction du vent";
     card.append(heading);
-    const angleKey = kind === "gust" ? "GustAngle" : "WindAngle";
-    const strengthKey = kind === "gust" ? "GustStrength" : "WindStrength";
+    const angleKey = period === "quotidien" ? "GustAngle" : "WindAngle";
     if (!points.some(point => DIRECTIONS.includes(point.values[angleKey]))) {
         const empty = document.createElement("p");
         empty.className = "empty";
@@ -584,18 +583,23 @@ function createDirectionChart(points, period, kind = "wind") {
     });
 
     if (period === "quotidien") {
-        // Nuage de points : heure en X, direction en Y, rayon = force (km/h)
-        const maxGust = Math.max(1, ...points.map(p => Math.max(p.values.GustStrength || 0, p.values.WindStrength || 0)));
-        const radius = strength => 2 + 6 * Math.sqrt(Math.max(0, strength) / maxGust);
+        // Nuage de points des rafales : heure en X, direction en Y ; taille et couleur
+        // (50 teintes, du violet à 0 km/h au rouge à 100 km/h) dépendent de la rafale
+        const GUST_SCALE_MAX = 100;
+        const COLOR_STEPS = 50;
+        const gustColor = strength => {
+            const step = Math.min(COLOR_STEPS - 1, Math.floor(Math.max(0, strength) / GUST_SCALE_MAX * COLOR_STEPS));
+            return `hsl(${Math.round(270 * (1 - step / (COLOR_STEPS - 1)))}, 85%, 55%)`;
+        };
+        const radius = strength => 2 + 6 * Math.min(1, Math.max(0, strength) / GUST_SCALE_MAX);
         points.forEach((point, index) => {
-            const angle = point.values[angleKey];
-            const strength = point.values[strengthKey];
+            const angle = point.values.GustAngle;
+            const strength = point.values.GustStrength;
             if (!DIRECTIONS.includes(angle) || !Number.isFinite(strength)) return;
             const dot = element("circle", {
-                cx: x(index), cy: y(angle), r: radius(strength),
-                fill: kind === "gust" ? "#ff7188" : "#62d6c6", opacity: "0.7"
+                cx: x(index), cy: y(angle), r: radius(strength), fill: gustColor(strength), opacity: "0.85"
             });
-            dot.append(element("title", {}, `${point.label} — ${kind === "gust" ? "rafale" : "vent"} ${strength} km/h, ${angle}`));
+            dot.append(element("title", {}, `${point.label} — rafale ${strength} km/h, ${angle}`));
             svg.append(dot);
         });
     }
@@ -647,8 +651,7 @@ async function render() {
         charts.replaceChildren(
             ...SERIES.map(series => createChart(series, points, period)),
             createRainChart(points, period),
-            createDirectionChart(points, period),
-            ...(period === "quotidien" ? [createDirectionChart(points, period, "gust")] : [])
+            createDirectionChart(points, period)
         );
         status.textContent = measurementCount
             ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${formatPeriod(period, selected)}`
