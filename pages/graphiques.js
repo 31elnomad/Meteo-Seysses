@@ -581,10 +581,9 @@ function createDirectionChart(points, period) {
             const periodMax = Math.max(...maxGusts.filter(Number.isFinite));
             const dominant = shares.indexOf(Math.max(...shares));
             shares.forEach((share, directionIndex) => {
-                if (!share) return;
                 const gust = maxGusts[directionIndex];
                 const isMax = gust === periodMax;
-                const isDominant = directionIndex === dominant;
+                const isDominant = share > 0 && directionIndex === dominant;
                 const cell = element("rect", {
                     x: margin.left + index * columnWidth + columnWidth * 0.1,
                     y: margin.top + directionIndex * cellHeight + 1,
@@ -593,7 +592,7 @@ function createDirectionChart(points, period) {
                     fill: paletteColor(share, SHARE_SCALE_MAX),
                     ...(isDominant ? { stroke: "#ffffff", "stroke-width": 1.5 } : {})
                 });
-                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des rafales, rafale maximale ${gust} km/h${isDominant ? " (direction dominante)" : ""}${isMax ? " — maximum de la période" : ""}`));
+                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des rafales${Number.isFinite(gust) ? `, rafale maximale ${gust} km/h` : ""}${isDominant ? " (direction dominante)" : ""}${isMax ? " — maximum de la période" : ""}`));
                 svg.append(cell);
                 if (Number.isFinite(gust)) {
                     svg.append(element("text", {
