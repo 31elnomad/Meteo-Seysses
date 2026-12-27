@@ -6,6 +6,7 @@ const PERIODS = ["quotidien", "mensuel", "annuel", "personnalise"];
 const MAX_RANGE_DAYS = 366;
 const SERIES = [
     { title: "Température", unit: "°C", color: "#ffa63d", key: "Temperature", aggregate: "average", rangeColors: ["#3b82f6", "#f3f4f6", "#ef5350"] },
+    { title: "Température ressentie", unit: "°C", color: "#ff7ac6", key: "Windchill", aggregate: "average", rangeColors: ["#3b82f6", "#f3f4f6", "#ef5350"] },
     { title: "Vent et rafales", unit: "km/h", color: "#8ecbff", key: "WindStrength", secondKey: "GustStrength", aggregate: "average", rangeColors: ["#ffffff", "#a9d8fa", "#1766b1"] },
     { title: "Humidité", unit: "%", color: "#c8f03c", key: "Humidity", aggregate: "average", rangeColors: ["#ffffff", "#b9e8c5", "#287a3e"] },
     { title: "Pression", unit: "hPa", color: "#d4b5ff", key: "Pressure", aggregate: "average", rangeColors: ["#ffffff", "#d9c6f4", "#7650a8"] }
@@ -343,7 +344,7 @@ function createChart(series, points, period) {
     }
     // Bornes arrondies : température au multiple de 5, vent de 0 à la dizaine au-dessus,
     // humidité de 0 à 100, pression à la dizaine en dessous/au-dessus
-    const axisStep = { Temperature: 5, WindStrength: 10, Pressure: 10 }[series.key];
+    const axisStep = { Temperature: 5, Windchill: 5, WindStrength: 10, Pressure: 10 }[series.key];
     const fixedAxis = Boolean(axisStep) || series.key === "Humidity";
     if (series.key === "Humidity") {
         minimum = 0;
