@@ -122,6 +122,15 @@
     .chart-data th, .chart-data td { padding: 5px 10px; border-bottom: 1px solid #2f3842; text-align: right; white-space: nowrap; }
     .chart-data th:first-child, .chart-data td:first-child { text-align: left; }
     .chart-data th { position: sticky; top: 0; background: #252b33; color: #cbd5df; }
+    .table-link { text-align: center; margin: 0 0 18px; }
+    .table-link a, .data-section a { color: #8ecbff; }
+    .data-section { margin-top: 28px; }
+    .data-section h2 { font-size: 20px; }
+    .table-wrap { overflow: auto; max-height: 70vh; border: 1px solid #3b4652; border-radius: 8px; }
+    .table-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .table-wrap th, .table-wrap td { padding: 5px 10px; border-bottom: 1px solid #2f3842; text-align: right; white-space: nowrap; }
+    .table-wrap th:first-child, .table-wrap td:first-child { text-align: left; }
+    .table-wrap th { position: sticky; top: 0; background: #252b33; }
     .empty { color: #aab; text-align: center; padding: 40px 12px; }
     @media (max-width: 480px) {
       nav { gap: 2px; padding: 10px 6px; }
@@ -171,8 +180,14 @@
       <button type="submit">Afficher</button>
     </form>
     <p id="status" role="status" aria-live="polite">Chargement des relevés…</p>
+    <p id="table-link" class="table-link" hidden><a href="#tableau">Voir le tableau des données ↓</a></p>
     <section id="charts" aria-label="Graphiques des mesures météo"></section>
+    <section id="tableau" class="data-section" aria-label="Tableau des données" hidden>
+      <h2>Tableau des données</h2>
+      <div class="table-wrap"></div>
+      <p><a href="#">↑ Retour en haut</a></p>
+    </section>
   </main>
-  <script src="./graphiques.js?v=20261227i"></script>
+  <script src="./graphiques.js?v=20261227k"></script>
 </body>
 </html>
