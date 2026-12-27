@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-27 22:58",
- "forecasts": 33,
+ "updated": "2026-12-27 23:01",
+ "forecasts": 32,
  "variables": {
   "Temperature": {
-   "n": 729,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
-     "n": 33,
+     "n": 32,
      "mae": 0.48,
-     "biais": 0.03,
-     "mae_persistance": 1.06
+     "biais": 0.04,
+     "mae_persistance": 1.09
     },
     {
      "echeance": 2,
@@ -176,14 +176,14 @@
    ]
   },
   "Humidity": {
-   "n": 729,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
-     "n": 33,
-     "mae": 1.25,
-     "biais": -0.35,
-     "mae_persistance": 1.93
+     "n": 32,
+     "mae": 1.28,
+     "biais": -0.36,
+     "mae_persistance": 1.98
     },
     {
      "echeance": 2,
@@ -349,14 +349,14 @@
    ]
   },
   "Pressure": {
-   "n": 729,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
-     "n": 33,
-     "mae": 0.37,
+     "n": 32,
+     "mae": 0.38,
      "biais": 0.06,
-     "mae_persistance": 0.49
+     "mae_persistance": 0.51
     },
     {
      "echeance": 2,
@@ -522,14 +522,14 @@
    ]
   },
   "WindStrength": {
-   "n": 729,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
-     "n": 33,
-     "mae": 0.71,
-     "biais": -0.09,
-     "mae_persistance": 0.67
+     "n": 32,
+     "mae": 0.72,
+     "biais": -0.1,
+     "mae_persistance": 0.68
     },
     {
      "echeance": 2,
@@ -695,14 +695,14 @@
    ]
   },
   "Rain": {
-   "n": 729,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
-     "n": 33,
+     "n": 32,
      "mae": 0.08,
      "biais": -0.01,
-     "mae_persistance": 0.08
+     "mae_persistance": 0.07
     },
     {
      "echeance": 2,
