@@ -556,11 +556,14 @@ function createRainChart(points, period) {
 }
 
 const ROSE_CLASSES = [
-    { label: "< 20 km/h", min: 0, color: "#8ecbff" },
-    { label: "20–30 km/h", min: 20, color: "#4caf50" },
-    { label: "30–40 km/h", min: 30, color: "#ffd23f" },
-    { label: "40–50 km/h", min: 40, color: "#ff8c1a" },
-    { label: "≥ 50 km/h", min: 50, color: "#e53935" }
+    { label: "< 5", min: 0, color: "#b3e5fc" },
+    { label: "5–10", min: 5, color: "#4fc3f7" },
+    { label: "10–15", min: 10, color: "#1e88e5" },
+    { label: "15–20", min: 15, color: "#43a047" },
+    { label: "20–30", min: 20, color: "#ffd23f" },
+    { label: "30–40", min: 30, color: "#ff8c1a" },
+    { label: "40–50", min: 40, color: "#e53935" },
+    { label: "> 50", min: 50, color: "#7b1fa2" }
 ];
 
 function windRoseData(dailyRows) {
@@ -623,16 +626,17 @@ function createWindRoseChart(dailyRows) {
             const [fx, fy] = point(angle + half, r(inner));
             const path = `M ${ax} ${ay} L ${bx} ${by} A ${r(outer)} ${r(outer)} 0 0 1 ${ex} ${ey} L ${fx} ${fy} A ${r(inner)} ${r(inner)} 0 0 0 ${ax} ${ay} Z`;
             const petal = element("path", { d: path, fill: ROSE_CLASSES[classIndex].color, stroke: "#252b33", "stroke-width": 0.5 });
-            petal.append(element("title", {}, `${direction} — ${ROSE_CLASSES[classIndex].label} : ${(count / total * 100).toFixed(1)} % des rafales`));
+            petal.append(element("title", {}, `${direction} — ${ROSE_CLASSES[classIndex].label} km/h : ${(count / total * 100).toFixed(1)} % des rafales`));
             svg.append(petal);
             inner = outer;
         });
     });
     ROSE_CLASSES.forEach((rose, index) => {
-        const x = 20 + index * 86;
+        const x = 12 + index * 56;
         svg.append(element("rect", { x, y: size + 12, width: 12, height: 12, fill: rose.color }));
         svg.append(element("text", { x: x + 16, y: size + 22, fill: "#e6edf3", "font-size": 10 }, rose.label));
     });
+    svg.append(element("text", { x: 12, y: size + 38, fill: "#aab4bf", "font-size": 10 }, "Rafales en km/h"));
     card.append(svg);
     return card;
 }
@@ -640,7 +644,7 @@ function createWindRoseChart(dailyRows) {
 function windRoseTable(dailyRows) {
     const { counts, total } = windRoseData(dailyRows);
     return {
-        headers: ["Direction", ...ROSE_CLASSES.map(rose => `${rose.label} (%)`), "Total (%)"],
+        headers: ["Direction", ...ROSE_CLASSES.map(rose => `${rose.label} km/h (%)`), "Total (%)"],
         rows: DIRECTIONS.map((direction, index) => [direction, ...counts[index].map(count => total ? (count / total * 100).toFixed(1) : "—"), total ? (counts[index].reduce((a, b) => a + b, 0) / total * 100).toFixed(1) : "—"])
     };
 }
