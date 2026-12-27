@@ -2,7 +2,8 @@
 
 const DATA_ROOT = "../data";
 const FIRST_DATA_YEAR = 2023;
-const PERIODS = ["quotidien", "mensuel", "annuel"];
+const PERIODS = ["quotidien", "mensuel", "annuel", "personnalise"];
+const MAX_RANGE_DAYS = 366;
 const SERIES = [
     { title: "Température", unit: "°C", color: "#ffa63d", key: "Temperature", aggregate: "average", rangeColors: ["#3b82f6", "#f3f4f6", "#ef5350"] },
     { title: "Vent et rafales", unit: "km/h", color: "#8ecbff", key: "WindStrength", secondKey: "GustStrength", aggregate: "average", rangeColors: ["#ffffff", "#a9d8fa", "#1766b1"] },
@@ -15,6 +16,8 @@ const form = document.getElementById("period-form");
 const periodType = document.getElementById("period-type");
 const periodValue = document.getElementById("period-value");
 const periodLabel = document.getElementById("period-label");
+const rangeStart = document.getElementById("range-start");
+const rangeEnd = document.getElementById("range-end");
 const status = document.getElementById("status");
 const charts = document.getElementById("charts");
 
@@ -38,6 +41,24 @@ function setDefaultPeriod() {
 }
 
 function updatePeriodInput(resetValue) {
+    const custom = periodType.value === "personnalise";
+    periodValue.closest(".field").classList.toggle("hidden-field", custom);
+    document.querySelectorAll(".range-field").forEach(field => field.classList.toggle("hidden-field", !custom));
+    if (custom) {
+        const query = new URLSearchParams(location.search);
+        const today = todayParts().date;
+        const valid = value => /^\d{4}-\d{2}-\d{2}$/.test(value || "");
+        rangeStart.min = rangeEnd.min = `${FIRST_DATA_YEAR}-01-01`;
+        if (resetValue || !rangeEnd.value) {
+            const end = valid(query.get("fin")) && !resetValue ? query.get("fin") : today;
+            const start = valid(query.get("debut")) && !resetValue
+                ? query.get("debut")
+                : new Date(Date.parse(end) - 29 * 86400000).toISOString().slice(0, 10);
+            rangeStart.value = start;
+            rangeEnd.value = end;
+        }
+        return;
+    }
     const unit = { quotidien: ["Jour", "jour"], mensuel: ["Mois", "mois"], annuel: ["Année", "année"] }[periodType.value];
     document.getElementById("period-prev").title = document.getElementById("period-prev").ariaLabel = `${unit[0]} précédent`;
     document.getElementById("period-next").title = document.getElementById("period-next").ariaLabel = `${unit[0]} suivant`;
@@ -224,10 +245,11 @@ function buildPoints(period, dates, dailyRows) {
             return { label, values: monthRows.length ? aggregateDay(monthRows) : {} };
         });
     }
+    const sameMonth = dates[0].slice(0, 7) === dates[dates.length - 1].slice(0, 7);
     return dates.map((date, index) => {
         const rows = dailyRows[index];
         return {
-            label: date.slice(8, 10),
+            label: sameMonth ? date.slice(8, 10) : `${date.slice(8, 10)}/${date.slice(5, 7)}`,
             values: rows && rows.length ? aggregateDay(rows) : {}
         };
     });
@@ -784,16 +806,45 @@ function makeEnlargeable(card, data) {
     return card;
 }
 
+function customDates() {
+    const start = rangeStart.value;
+    const end = rangeEnd.value;
+    if (!start || !end) return { error: "Choisissez une date de début et une date de fin." };
+    if (start > end) return { error: "La date de début doit précéder la date de fin." };
+    if (start < `${FIRST_DATA_YEAR}-01-01`) return { error: `Les relevés commencent en ${FIRST_DATA_YEAR}.` };
+    const dates = [];
+    for (let time = Date.parse(start); time <= Date.parse(end); time += 86400000) {
+        dates.push(new Date(time).toISOString().slice(0, 10));
+        if (dates.length > MAX_RANGE_DAYS) return { error: `La période ne peut pas dépasser ${MAX_RANGE_DAYS} jours.` };
+    }
+    return { dates };
+}
+
 async function render() {
-    const period = periodType.value;
-    const selected = periodValue.value;
+    const custom = periodType.value === "personnalise";
+    const period = custom ? "mensuel" : periodType.value;
+    const selected = custom ? `${rangeStart.value}/${rangeEnd.value}` : periodValue.value;
     charts.replaceChildren();
-    if (!selected || (period === "annuel" && (!/^\d{4}$/.test(selected) || Number(selected) < FIRST_DATA_YEAR || Number(selected) > 9999))) {
+    let dates;
+    let description;
+    if (custom) {
+        const range = customDates();
+        if (range.error) {
+            status.textContent = range.error;
+            return;
+        }
+        dates = range.dates;
+        description = `du ${formatPeriod("quotidien", rangeStart.value)} au ${formatPeriod("quotidien", rangeEnd.value)}`;
+    }
+    if (!custom && (!selected || (period === "annuel" && (!/^\d{4}$/.test(selected) || Number(selected) < FIRST_DATA_YEAR || Number(selected) > 9999)))) {
         status.textContent = "Choisissez une période valide.";
         return;
     }
-    const dates = getDates(period, selected);
-    status.textContent = `Chargement des relevés — ${formatPeriod(period, selected)}…`;
+    if (!custom) {
+        dates = getDates(period, selected);
+        description = formatPeriod(period, selected);
+    }
+    status.textContent = `Chargement des relevés — ${description}…`;
     try {
         const dailyRows = await loadPeriod(dates);
         const points = buildPoints(period, dates, dailyRows);
@@ -804,9 +855,11 @@ async function render() {
             makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period))
         );
         status.textContent = measurementCount
-            ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${formatPeriod(period, selected)}`
-            : `Aucun relevé disponible pour ${formatPeriod(period, selected)}. Vous pouvez choisir une période ultérieure; les graphiques se rempliront lorsque les fichiers de mesures existeront.`;
-        const params = new URLSearchParams({ periode: period, date: selected });
+            ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${description}`
+            : `Aucun relevé disponible pour ${description}. Vous pouvez choisir une période ultérieure; les graphiques se rempliront lorsque les fichiers de mesures existeront.`;
+        const params = custom
+            ? new URLSearchParams({ periode: "personnalise", debut: rangeStart.value, fin: rangeEnd.value })
+            : new URLSearchParams({ periode: period, date: selected });
         history.replaceState(null, "", `${location.pathname}?${params}`);
     } catch (error) {
         status.textContent = error instanceof Error ? error.message : "Erreur lors du chargement des relevés.";
@@ -823,6 +876,8 @@ form.addEventListener("submit", event => {
     render();
 });
 periodValue.addEventListener("change", render);
+rangeStart.addEventListener("change", render);
+rangeEnd.addEventListener("change", render);
 
 function shiftPeriod(offset) {
     const now = todayParts();
