@@ -166,8 +166,8 @@ function maxGustByDirection(rows) {
     });
 }
 
-// 50 teintes, du violet (0 km/h) au rouge (100 km/h)
-const GUST_SCALE_MAX = 100;
+// 50 teintes, du violet (0 km/h) au rouge (70 km/h)
+const GUST_SCALE_MAX = 70;
 const COLOR_STEPS = 50;
 function gustColor(strength) {
     const step = Math.min(COLOR_STEPS - 1, Math.floor(Math.max(0, strength) / GUST_SCALE_MAX * COLOR_STEPS));
