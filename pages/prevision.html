@@ -18,6 +18,8 @@
     .card .label { display: block; font-size: 13px; color: #b7c0ca; margin-bottom: 6px; }
     .card strong { font-size: 24px; color: #8ecbff; }
     select { background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; padding: 6px 8px; }
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; font-size: 13px; color: #cbd5df; }
+    .legend-item::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-top: 12px; }
     .chart { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
     .chart h3 { margin: 4px 0; font-size: 15px; }
@@ -48,6 +50,11 @@
       <div id="forecast-summary" class="cards"></div>
       <div id="hourly-charts" class="charts"></div>
       <div id="hourly-table" class="table-wrap"></div>
+      <h2>Journée par journée : toutes les émissions superposées</h2>
+      <p class="note">Pour la journée choisie (0 h → 24 h), chaque couleur est une prévision émise à 0 h, 6 h, 12 h ou 18 h (la veille ou le jour même) ; trait blanc : observations.</p>
+      <label>Journée <select id="day-picker"></select></label>
+      <div id="day-legend" class="legend"></div>
+      <div id="day-charts" class="charts"></div>
       <h2>Comparaison prévu / observé des prévisions passées</h2>
       <div id="forecast-balance"><p class="note">Calcul du bilan…</p></div>
       <h2>Fiabilité des prévisions archivées</h2>
@@ -57,7 +64,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=5"></script>
+  <script src="./prevision-horaire.js?v=6"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>

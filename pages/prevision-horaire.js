@@ -18,6 +18,9 @@ const tableEl = document.getElementById("hourly-table");
 const statsEl = document.getElementById("hourly-stats");
 const balanceEl = document.getElementById("forecast-balance");
 const summaryEl = document.getElementById("forecast-summary");
+const dayPicker = document.getElementById("day-picker");
+const dayChartsEl = document.getElementById("day-charts");
+const dayLegendEl = document.getElementById("day-legend");
 const hourlyStatus = document.getElementById("hourly-status");
 
 function el(tag, text, className) {
@@ -281,6 +284,92 @@ async function showBalance(paths) {
     balanceEl.append(detail);
 }
 
+// Une journée : toutes les émissions qui la couvrent, superposées aux observations
+const RUN_COLORS = ["#8e9aaf", "#cdb4db", "#ffafcc", "#ff8c1a", "#ffd23f", "#43a047", "#4fc3f7", "#e53935"];
+
+function dayChart(variable, runs, observed, day) {
+    const width = 420;
+    const height = 220;
+    const margin = { top: 14, right: 12, bottom: 28, left: 46 };
+    const all = [...runs.flatMap(run => run.points.map(p => p[variable.key])), ...Object.values(observed).map(o => o[variable.key])].filter(Number.isFinite);
+    const card = el("article", undefined, "chart");
+    card.append(el("h3", `${variable.label} (${variable.unit})`));
+    if (!all.length) {
+        card.append(el("p", "Pas de données.", "note"));
+        return card;
+    }
+    let lo = variable.bars ? 0 : Math.min(...all);
+    let hi = Math.max(...all);
+    if (hi - lo < 1e-6) hi = lo + 1;
+    if (!variable.bars) { const pad = (hi - lo) * 0.1; lo -= pad; hi += pad; }
+    const px = hour => margin.left + (hour + 0.5) / 24 * (width - margin.left - margin.right);
+    const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": variable.label });
+    [lo, (lo + hi) / 2, hi].forEach(v => {
+        svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }));
+        svg.append(svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 10, fill: "#b7c0ca" }, v.toFixed(variable.digits)));
+    });
+    for (let hour = 0; hour < 24; hour += 3) {
+        svg.append(svgEl("text", { x: px(hour), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `${hour} h`));
+    }
+    runs.forEach((run, index) => {
+        const color = RUN_COLORS[index % RUN_COLORS.length];
+        const points = run.points.filter(p => Number.isFinite(p[variable.key]));
+        if (variable.bars) {
+            points.forEach(p => {
+                const barWidth = (width - margin.left - margin.right) / 24 / (runs.length + 1);
+                const x = px(p.hour) - (runs.length * barWidth) / 2 + index * barWidth;
+                const bar = svgEl("rect", { x, y: py(p[variable.key]), width: barWidth * 0.9, height: Math.max(0, py(0) - py(p[variable.key])), fill: color });
+                bar.append(svgEl("title", {}, `${run.label} — ${p.hour} h : ${p[variable.key]} mm`));
+                svg.append(bar);
+            });
+        } else {
+            svg.append(svgEl("polyline", { points: points.map(p => `${px(p.hour)},${py(p[variable.key])}`).join(" "), fill: "none", stroke: color, "stroke-width": 1.6 }));
+        }
+    });
+    const observedHours = Object.entries(observed).filter(([, o]) => Number.isFinite(o[variable.key])).map(([hour, o]) => ({ hour: Number(hour), value: o[variable.key] }));
+    if (variable.bars) {
+        observedHours.forEach(({ hour, value }) => svg.append(svgEl("circle", { cx: px(hour), cy: py(value), r: 2.5, fill: "#fff" })));
+    } else if (observedHours.length) {
+        svg.append(svgEl("polyline", { points: observedHours.map(o => `${px(o.hour)},${py(o.value)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 2.5 }));
+    }
+    card.append(svg);
+    return card;
+}
+
+async function showDay(day, index) {
+    dayChartsEl.replaceChildren(el("p", "Chargement…", "note"));
+    const start = new Date(`${day}T00:00:00`);
+    const dayStart = start.getTime();
+    const runs = [];
+    for (const path of index) {
+        const [, , file] = path.split("/");
+        const [date, hourText] = file.replace(".csv", "").split("_");
+        const emission = new Date(`${date}T${hourText}:00:00`).getTime();
+        // une émission couvre [émission, émission + 24 h[
+        if (emission >= dayStart + 86400000 || emission + 86400000 <= dayStart) continue;
+        const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
+        if (!response.ok) continue;
+        const points = parseCsv(await response.text())
+            .filter(row => row.heure.slice(0, 10) === day)
+            .map(row => ({ ...row, hour: Number(row.heure.slice(11, 13)) }));
+        const dayOffset = Math.round((new Date(`${date}T00:00:00`).getTime() - dayStart) / 86400000);
+        runs.push({ emission, label: `${dayOffset < 0 ? "veille " : ""}${hourText} h`, points });
+    }
+    runs.sort((a, b) => a.emission - b.emission);
+    const observations = await loadObservations(day);
+    const observed = Object.fromEntries(Object.entries(observations).map(([hour, o]) => [Number(hour.slice(11, 13)), o]));
+    dayChartsEl.replaceChildren(...VARIABLES.map(variable => dayChart(variable, runs, observed, day)));
+    dayLegendEl.replaceChildren(...runs.map((run, i) => {
+        const item = el("span", `Émission ${run.label}`, "legend-item");
+        item.style.setProperty("--c", RUN_COLORS[i % RUN_COLORS.length]);
+        return item;
+    }));
+    const obsItem = el("span", "Observations", "legend-item");
+    obsItem.style.setProperty("--c", "#fff");
+    dayLegendEl.append(obsItem);
+}
+
 async function init() {
     const index = await (await fetch(`${FORECAST_ROOT}/index.json`, { cache: "no-cache" })).json();
     if (!index.length) {
@@ -295,6 +384,13 @@ async function init() {
     });
     picker.addEventListener("change", () => showForecast(picker.value).catch(e => { hourlyStatus.textContent = e.message; }));
     await showForecast(sorted[0]);
+    const days = [...new Set(index.flatMap(path => {
+        const date = path.split("/")[2].slice(0, 10);
+        return [date];
+    }))].sort().reverse();
+    days.forEach(day => dayPicker.append(new Option(day.split("-").reverse().join("/"), day)));
+    dayPicker.addEventListener("change", () => showDay(dayPicker.value, index).catch(e => { hourlyStatus.textContent = e.message; }));
+    await showDay(days[0], index);
     hourlyStatus.textContent = "";
     const statsResponse = await fetch(`${FORECAST_ROOT}/stats.json`, { cache: "no-cache" });
     if (statsResponse.ok) showStats(await statsResponse.json());
