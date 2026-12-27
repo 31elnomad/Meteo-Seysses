@@ -67,6 +67,10 @@
       font: inherit;
       cursor: pointer;
     }
+    .date-nav { display: flex; gap: 6px; }
+    .date-nav input { flex: 1; min-width: 0; }
+    .nav-button { padding: 8px 12px; }
+    .date-nav.hidden-nav .nav-button { display: none; }
     button:hover { background: #3b7197; }
     #status { min-height: 24px; margin: 18px 0; }
     #charts {
@@ -149,13 +153,18 @@
       </div>
       <div class="field">
         <label for="period-value" id="period-label">Jour</label>
-        <input id="period-value" name="date" type="date">
+        <div class="date-nav">
+          <button type="button" id="period-prev" class="nav-button" aria-label="Jour précédent" title="Jour précédent">&lt;</button>
+          <input id="period-value" name="date" type="date">
+          <button type="button" id="period-next" class="nav-button" aria-label="Jour suivant" title="Jour suivant">&gt;</button>
+          <button type="button" id="period-today" class="nav-button" aria-label="Aujourd'hui" title="Aujourd'hui">📅</button>
+        </div>
       </div>
       <button type="submit">Afficher</button>
     </form>
     <p id="status" role="status" aria-live="polite">Chargement des relevés…</p>
     <section id="charts" aria-label="Graphiques des mesures météo"></section>
   </main>
-  <script src="./graphiques.js?v=20261227f"></script>
+  <script src="./graphiques.js?v=20261227g"></script>
 </body>
 </html>
