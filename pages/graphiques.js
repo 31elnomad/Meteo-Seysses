@@ -597,17 +597,11 @@ function createDirectionChart(points, period) {
                 if (Number.isFinite(gust)) {
                     const cx = margin.left + (index + 0.5) * columnWidth;
                     const cy = margin.top + (directionIndex + 0.5) * cellHeight;
-                    if (isMax) {
-                        svg.append(element("rect", {
-                            x: cx - 11, y: cy - 6, width: 22, height: 12, rx: 3,
-                            fill: "#000", stroke: "#fff", "stroke-width": 1, "pointer-events": "none"
-                        }));
-                    }
                     svg.append(element("text", {
                         x: cx, y: cy + 3,
                         "text-anchor": "middle", "font-size": 9, "font-weight": isMax ? "bold" : "normal",
-                        fill: "#fff",
-                        ...(isMax ? {} : { stroke: "#000", "stroke-width": 2, "paint-order": "stroke" }),
+                        fill: isMax ? "#000" : "#fff",
+                        stroke: isMax ? "#fff" : "#000", "stroke-width": isMax ? 2.5 : 2, "paint-order": "stroke",
                         "pointer-events": "none"
                     }, String(Math.round(gust))));
                 }
@@ -623,7 +617,7 @@ function createDirectionChart(points, period) {
         const value = document.createElement("span");
         value.textContent = "Valeur : rafale max (km/h)";
         const maxLabel = document.createElement("span");
-        maxLabel.textContent = period === "mensuel" ? "Fond noir : maximum du jour" : "Fond noir : maximum du mois";
+        maxLabel.textContent = period === "mensuel" ? "Noir : maximum du jour" : "Noir : maximum du mois";
                 const frame = document.createElement("span");
         frame.textContent = "Cadre blanc : direction dominante";
         legend.append(scale, value, maxLabel, frame);
