@@ -133,10 +133,10 @@ function finiteValues(rows, key) {
     return rows.map(row => row[key]).filter(Number.isFinite);
 }
 
-function prevailingDirection(rows) {
+function prevailingDirection(rows, key = "WindAngle") {
     const counts = new Map();
     for (const row of rows) {
-        const direction = row.WindAngle;
+        const direction = row[key];
         if (typeof direction === "string" && DIRECTIONS.includes(direction)) {
             counts.set(direction, (counts.get(direction) || 0) + 1);
         }
@@ -153,10 +153,25 @@ function prevailingDirection(rows) {
     return prevailing;
 }
 
-function directionShares(rows) {
-    const counts = DIRECTIONS.map(direction => rows.filter(row => row.WindAngle === direction).length);
+function directionShares(rows, key) {
+    const counts = DIRECTIONS.map(direction => rows.filter(row => row[key] === direction).length);
     const total = counts.reduce((sum, count) => sum + count, 0);
     return total ? counts.map(count => count / total) : null;
+}
+
+function maxGustByDirection(rows) {
+    return DIRECTIONS.map(direction => {
+        const gusts = rows.filter(row => row.GustAngle === direction).map(row => row.GustStrength).filter(Number.isFinite);
+        return gusts.length ? Math.max(...gusts) : null;
+    });
+}
+
+// 50 teintes, du violet (0 km/h) au rouge (100 km/h)
+const GUST_SCALE_MAX = 100;
+const COLOR_STEPS = 50;
+function gustColor(strength) {
+    const step = Math.min(COLOR_STEPS - 1, Math.floor(Math.max(0, strength) / GUST_SCALE_MAX * COLOR_STEPS));
+    return `hsl(${Math.round(270 * (1 - step / (COLOR_STEPS - 1)))}, 85%, 55%)`;
 }
 
 function aggregateDay(rows) {
@@ -180,7 +195,9 @@ function aggregateDay(rows) {
         }
     }
     values.WindAngle = prevailingDirection(rows);
-    values.WindShares = directionShares(rows);
+    values.GustAngle = prevailingDirection(rows, "GustAngle");
+    values.GustShares = directionShares(rows, "GustAngle");
+    values.GustMaxByDirection = maxGustByDirection(rows);
     return values;
 }
 
@@ -518,9 +535,9 @@ function createDirectionChart(points, period) {
     const card = document.createElement("article");
     card.className = "chart-card";
     const heading = document.createElement("h2");
-    heading.textContent = period === "quotidien" ? "Direction des rafales" : "Direction du vent";
+    heading.textContent = "Direction des rafales";
     card.append(heading);
-    const angleKey = period === "quotidien" ? "GustAngle" : "WindAngle";
+    const angleKey = "GustAngle";
     if (!points.some(point => DIRECTIONS.includes(point.values[angleKey]))) {
         const empty = document.createElement("p");
         empty.className = "empty";
@@ -549,14 +566,16 @@ function createDirectionChart(points, period) {
         }, direction));
     });
 
-    // Mensuel / annuel : histogramme des directions de chaque jour (ou mois),
-    // l'opacité d'une case est la part des relevés dans cette direction
+    // Mensuel / annuel : histogramme des directions des rafales de chaque jour (ou mois) ;
+    // la couleur d'une case est la rafale maximale dans cette direction (même palette que
+    // le quotidien), l'opacité est la part des rafales dans cette direction
     if (period !== "quotidien") {
         const columnWidth = plotWidth / points.length;
         const cellHeight = plotHeight / DIRECTIONS.length;
         points.forEach((point, index) => {
-            const shares = point.values.WindShares;
+            const shares = point.values.GustShares;
             if (!shares) return;
+            const maxGusts = point.values.GustMaxByDirection;
             shares.forEach((share, directionIndex) => {
                 if (!share) return;
                 const cell = element("rect", {
@@ -564,10 +583,10 @@ function createDirectionChart(points, period) {
                     y: margin.top + directionIndex * cellHeight + 1,
                     width: columnWidth * 0.8,
                     height: cellHeight - 2,
-                    fill: "#62d6c6",
-                    opacity: (0.15 + 0.85 * share).toFixed(2)
+                    fill: gustColor(maxGusts[directionIndex]),
+                    opacity: (0.25 + 0.75 * share).toFixed(2)
                 });
-                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des relevés`));
+                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des rafales, maximum ${maxGusts[directionIndex]} km/h`));
                 svg.append(cell);
             });
         });
@@ -585,12 +604,6 @@ function createDirectionChart(points, period) {
     if (period === "quotidien") {
         // Nuage de points des rafales : heure en X, direction en Y ; taille et couleur
         // (50 teintes, du violet à 0 km/h au rouge à 100 km/h) dépendent de la rafale
-        const GUST_SCALE_MAX = 100;
-        const COLOR_STEPS = 50;
-        const gustColor = strength => {
-            const step = Math.min(COLOR_STEPS - 1, Math.floor(Math.max(0, strength) / GUST_SCALE_MAX * COLOR_STEPS));
-            return `hsl(${Math.round(270 * (1 - step / (COLOR_STEPS - 1)))}, 85%, 55%)`;
-        };
         const radius = strength => 2 + 6 * Math.min(1, Math.max(0, strength) / GUST_SCALE_MAX);
         points.forEach((point, index) => {
             const angle = point.values.GustAngle;
@@ -607,13 +620,13 @@ function createDirectionChart(points, period) {
     for (let index = 1; index < points.length && period !== "quotidien"; index++) {
         const previous = points[index - 1];
         const current = points[index];
-        const previousDirection = previous.values.WindAngle;
-        const currentDirection = current.values.WindAngle;
+        const previousDirection = previous.values.GustAngle;
+        const currentDirection = current.values.GustAngle;
         if (!DIRECTIONS.includes(previousDirection) || !DIRECTIONS.includes(currentDirection)) continue;
         const line = element("path", {
             d: `M ${x(index - 1)} ${y(previousDirection)} H ${x(index)} V ${y(currentDirection)}`,
             class: "series-line",
-            stroke: period === "quotidien" ? "#62d6c6" : "#ffa63d"
+            stroke: period === "quotidien" ? "#62d6c6" : "#ffffff"
         });
         line.append(element("title", {}, `${previous.label} : ${previousDirection}; ${current.label} : ${currentDirection}`));
         svg.append(line);
