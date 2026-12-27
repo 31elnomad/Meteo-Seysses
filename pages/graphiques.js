@@ -603,7 +603,7 @@ function createDirectionChart(points, period) {
 
     if (period === "quotidien") {
         // Nuage de points des rafales : heure en X, direction en Y ; taille et couleur
-        // (50 teintes, du violet à 0 km/h au rouge à 100 km/h) dépendent de la rafale
+        // (50 teintes, du violet à 0 km/h au rouge à 70 km/h) dépendent de la rafale
         const radius = strength => 2 + 6 * Math.min(1, Math.max(0, strength) / GUST_SCALE_MAX);
         points.forEach((point, index) => {
             const angle = point.values.GustAngle;
