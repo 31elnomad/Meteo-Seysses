@@ -602,6 +602,7 @@ function createDirectionChart(points, period) {
     if (period !== "quotidien") {
         const columnWidth = plotWidth / points.length;
         const cellHeight = plotHeight / DIRECTIONS.length;
+        const narrow = columnWidth < 10;
         points.forEach((point, index) => {
             const shares = point.values.GustShares;
             if (!shares) return;
@@ -612,16 +613,25 @@ function createDirectionChart(points, period) {
                 const gust = maxGusts[directionIndex];
                 const isMax = gust === periodMax;
                 const isDominant = share > 0 && directionIndex === dominant;
+                // colonnes étroites (vue annuelle par jour) : pas de cadre qui masquerait la couleur,
+                // la direction dominante est marquée par un trait blanc au centre de la case
                 const cell = element("rect", {
-                    x: margin.left + index * columnWidth + columnWidth * 0.1,
+                    x: margin.left + index * columnWidth + (narrow ? 0 : columnWidth * 0.1),
                     y: margin.top + directionIndex * cellHeight + 1,
-                    width: columnWidth * 0.8,
+                    width: narrow ? columnWidth : columnWidth * 0.8,
                     height: cellHeight - 2,
                     fill: paletteColor(share, SHARE_SCALE_MAX),
-                    ...(isDominant ? { stroke: "#ffffff", "stroke-width": 1.5 } : {})
+                    ...(isDominant && !narrow ? { stroke: "#ffffff", "stroke-width": 1.5 } : {})
                 });
                 cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des rafales${Number.isFinite(gust) ? `, rafale maximale ${gust} km/h` : ""}${isDominant ? " (direction dominante)" : ""}${isMax ? " — maximum de la période" : ""}`));
                 svg.append(cell);
+                if (isDominant && narrow) {
+                    svg.append(element("rect", {
+                        x: margin.left + index * columnWidth,
+                        y: margin.top + (directionIndex + 0.5) * cellHeight - 0.5,
+                        width: columnWidth, height: 1.2, fill: "#ffffff", "pointer-events": "none"
+                    }));
+                }
                 if (Number.isFinite(gust) && columnWidth * 0.8 >= 14) {
                     const cx = margin.left + (index + 0.5) * columnWidth;
                     const cy = margin.top + (directionIndex + 0.5) * cellHeight;
@@ -647,7 +657,7 @@ function createDirectionChart(points, period) {
         const maxLabel = document.createElement("span");
         maxLabel.textContent = period === "mensuel" ? "Noir : maximum du jour" : "Noir : maximum du mois";
                 const frame = document.createElement("span");
-        frame.textContent = "Cadre blanc : direction dominante";
+        frame.textContent = "Cadre blanc : direction dominante (trait blanc si les colonnes sont étroites)";
         legend.append(scale, value, maxLabel, frame);
         heading.after(legend);
     }
