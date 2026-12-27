@@ -6,7 +6,14 @@ const PERIODS = ["quotidien", "mensuel", "annuel", "personnalise"];
 const MAX_RANGE_DAYS = 366;
 const SERIES = [
     { title: "Température", unit: "°C", color: "#ffa63d", key: "Temperature", aggregate: "average", rangeColors: ["#3b82f6", "#f3f4f6", "#ef5350"] },
-    { title: "Température ressentie", unit: "°C", color: "#ff7ac6", key: "Windchill", aggregate: "average", rangeColors: ["#3b82f6", "#f3f4f6", "#ef5350"] },
+    {
+        title: "Température, windchill et humidex", unit: "°C", color: "#ff7ac6", key: "Windchill", extraKeys: ["Humidex"], aggregate: "average", rangeColors: [],
+        lines: [
+            { key: "Temperature", label: "Température", color: "#ffa63d" },
+            { key: "Windchill", label: "Windchill", color: "#5ab0ff" },
+            { key: "Humidex", label: "Humidex", color: "#ef5350" }
+        ]
+    },
     { title: "Vent et rafales", unit: "km/h", color: "#8ecbff", key: "WindStrength", secondKey: "GustStrength", aggregate: "average", rangeColors: ["#ffffff", "#a9d8fa", "#1766b1"] },
     { title: "Humidité", unit: "%", color: "#c8f03c", key: "Humidity", aggregate: "average", rangeColors: ["#ffffff", "#b9e8c5", "#287a3e"] },
     { title: "Pression", unit: "hPa", color: "#d4b5ff", key: "Pressure", aggregate: "average", rangeColors: ["#ffffff", "#d9c6f4", "#7650a8"] }
@@ -161,7 +168,17 @@ async function loadDay(date) {
     const response = await fetch(csvPath(date));
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`Impossible de charger ${date} (HTTP ${response.status}).`);
-    return normalizeRows(parseCsv(await response.text()));
+    return addHumidex(normalizeRows(parseCsv(await response.text())));
+}
+
+// Humidex (Environnement Canada) calculé à partir de la température et du point de rosée
+function addHumidex(rows) {
+    for (const row of rows) {
+        const dew = row.Dew_point;
+        const vapour = Number.isFinite(dew) ? 6.11 * Math.exp(5417.753 * (1 / 273.16 - 1 / (273.15 + dew))) : null;
+        row.Humidex = vapour !== null && Number.isFinite(row.Temperature) ? row.Temperature + 0.5555 * (vapour - 10) : null;
+    }
+    return rows;
 }
 
 async function loadPeriod(dates) {
@@ -210,15 +227,17 @@ function aggregateDay(rows) {
     const rainSamples = finiteValues(rows, "Rain");
     values.Rain = rainSamples.length ? rainSamples.reduce((sum, value) => sum + value, 0) : null;
     for (const series of SERIES) {
-        const samples = finiteValues(rows, series.key);
-        if (samples.length) {
-            values[series.key] = samples.reduce((sum, value) => sum + value, 0) / samples.length;
-            values[`${series.key}Min`] = samples.reduce((min, value) => Math.min(min, value));
-            values[`${series.key}Max`] = samples.reduce((max, value) => Math.max(max, value));
-        } else {
-            values[series.key] = null;
-            values[`${series.key}Min`] = null;
-            values[`${series.key}Max`] = null;
+        for (const key of [series.key, ...(series.extraKeys || [])]) {
+            const samples = finiteValues(rows, key);
+            if (samples.length) {
+                values[key] = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+                values[`${key}Min`] = samples.reduce((min, value) => Math.min(min, value));
+                values[`${key}Max`] = samples.reduce((max, value) => Math.max(max, value));
+            } else {
+                values[key] = null;
+                values[`${key}Min`] = null;
+                values[`${key}Max`] = null;
+            }
         }
         if (series.secondKey) {
             const gusts = finiteValues(rows, series.secondKey);
@@ -273,9 +292,9 @@ function createChart(series, points, period) {
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const dailyTemperatureChart = series.key === "Temperature" && period === "quotidien";
-    const rangeChart = period === "mensuel" || period === "annuel";
+    const rangeChart = (period === "mensuel" || period === "annuel") && !series.lines;
     const interval = period === "mensuel" ? "quotidienne" : "mensuelle";
-    const lines = dailyTemperatureChart
+    const lines = series.lines || (dailyTemperatureChart
         ? [
             { key: "Temperature", label: "Température", color: series.color },
             { key: "Dew_point", label: "Point de rosée", color: "#62d6c6" }
@@ -283,7 +302,7 @@ function createChart(series, points, period) {
         : [
             { key: series.key, label: series.title, color: series.color },
             ...(series.secondKey ? [{ key: series.secondKey, label: rangeChart ? "Rafale maximale" : "Rafales", color: "#ff7188" }] : [])
-        ];
+        ]);
     const allValues = points.flatMap(point => [
         ...lines.map(line => point.values[line.key]),
         ...(rangeChart ? [point.values[`${series.key}Min`], point.values[`${series.key}Max`]] : [])
@@ -809,9 +828,9 @@ function chartData(kind, points, period) {
     const label = daily ? "Heure" : period === "mensuel" ? "Jour" : "Mois";
     if (kind.series) {
         const { series } = kind;
-        const columns = [[series.title, series.key]];
+        const columns = series.lines ? series.lines.map(line => [line.label, line.key]) : [[series.title, series.key]];
         if (series.secondKey) columns.push([daily ? "Rafales" : "Rafale maximale", series.secondKey]);
-        if (!daily) columns.push(["Minimum", `${series.key}Min`], ["Maximum", `${series.key}Max`]);
+        if (!daily && !series.lines) columns.push(["Minimum", `${series.key}Min`], ["Maximum", `${series.key}Max`]);
         return {
             headers: [label, ...columns.map(([name]) => `${name} (${series.unit})`)],
             rows: points.map(point => [point.label, ...columns.map(([, key]) => formatCell(point.values[key]))])
