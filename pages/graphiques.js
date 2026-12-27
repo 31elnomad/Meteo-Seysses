@@ -546,8 +546,9 @@ function createDirectionChart(points, period) {
     });
 
     // Mensuel / annuel : histogramme des directions de chaque jour (ou mois) ;
-    // la couleur d'une case est la force maximale dans cette direction (même palette que
-    // le quotidien), l'opacité et le pourcentage sont la part des relevés dans cette direction
+    // la couleur d'une case est la rafale maximale dans cette direction (même palette que
+    // le quotidien, valeur écrite dans la case), l'opacité est la part des rafales ;
+    // la rafale maximale du jour/mois est en rouge, la direction dominante est encadrée en blanc
     if (period !== "quotidien") {
         const columnWidth = plotWidth / points.length;
         const cellHeight = plotHeight / DIRECTIONS.length;
@@ -555,27 +556,32 @@ function createDirectionChart(points, period) {
             const shares = point.values.GustShares;
             if (!shares) return;
             const maxGusts = point.values.GustMaxByDirection;
+            const periodMax = Math.max(...maxGusts.filter(Number.isFinite));
+            const dominant = shares.indexOf(Math.max(...shares));
             shares.forEach((share, directionIndex) => {
                 if (!share) return;
+                const gust = maxGusts[directionIndex];
+                const isMax = gust === periodMax;
+                const isDominant = directionIndex === dominant;
                 const cell = element("rect", {
                     x: margin.left + index * columnWidth + columnWidth * 0.1,
                     y: margin.top + directionIndex * cellHeight + 1,
                     width: columnWidth * 0.8,
                     height: cellHeight - 2,
-                    fill: gustColor(maxGusts[directionIndex]),
-                    opacity: (0.25 + 0.75 * share).toFixed(2)
+                    fill: isMax ? "#ff0000" : gustColor(gust),
+                    opacity: isMax ? "1" : (0.25 + 0.75 * share).toFixed(2),
+                    ...(isDominant ? { stroke: "#ffffff", "stroke-width": 1.5 } : {})
                 });
-                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des rafales, maximum ${maxGusts[directionIndex]} km/h`));
+                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : rafale maximale ${gust} km/h, ${(share * 100).toFixed(0)} % des rafales${isDominant ? " (direction dominante)" : ""}`));
                 svg.append(cell);
-                const percent = Math.round(share * 100);
-                if (percent >= 1) {
+                if (Number.isFinite(gust)) {
                     svg.append(element("text", {
                         x: margin.left + (index + 0.5) * columnWidth,
                         y: margin.top + (directionIndex + 0.5) * cellHeight + 3,
                         "text-anchor": "middle", "font-size": 9, fill: "#fff",
                         stroke: "#000", "stroke-width": 2, "paint-order": "stroke",
                         "pointer-events": "none"
-                    }, columnWidth >= 40 ? `${percent} %` : String(percent)));
+                    }, String(Math.round(gust))));
                 }
             });
         });
