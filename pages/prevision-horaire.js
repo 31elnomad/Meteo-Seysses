@@ -17,6 +17,7 @@ const chartsEl = document.getElementById("hourly-charts");
 const tableEl = document.getElementById("hourly-table");
 const statsEl = document.getElementById("hourly-stats");
 const balanceEl = document.getElementById("forecast-balance");
+const summaryEl = document.getElementById("forecast-summary");
 const hourlyStatus = document.getElementById("hourly-status");
 
 function el(tag, text, className) {
@@ -153,10 +154,38 @@ function dataTable(headers, rows) {
     return table;
 }
 
+// Bilan de la prévision sélectionnée sur ses 24 h
+function showSummary(rows) {
+    const at = (key, pick) => rows.reduce((best, row) => pick(row[key], best[key]) ? row : best);
+    const coldest = at("Temperature", (a, b) => a < b);
+    const warmest = at("Temperature", (a, b) => a > b);
+    const windiest = at("WindStrength", (a, b) => a > b);
+    const rain = rows.reduce((sum, row) => sum + row.Rain, 0);
+    const rainHours = rows.filter(row => row.Rain >= 0.1).length;
+    const mean = key => rows.reduce((sum, row) => sum + row[key], 0) / rows.length;
+    const hour = row => `${row.heure.slice(11, 13)} h`;
+    const cards = [
+        ["Température minimale", `${coldest.Temperature.toFixed(1)} °C`, `vers ${hour(coldest)}`],
+        ["Température maximale", `${warmest.Temperature.toFixed(1)} °C`, `vers ${hour(warmest)}`],
+        ["Pluie cumulée sur 24 h", `${rain.toFixed(1)} mm`, `${rainHours} h avec pluie ≥ 0,1 mm`],
+        ["Humidité moyenne", `${mean("Humidity").toFixed(0)} %`, ""],
+        ["Pression en fin de période", `${rows[rows.length - 1].Pressure.toFixed(1)} hPa`, `${rows[0].Pressure.toFixed(1)} hPa au début`],
+        ["Vent moyen", `${mean("WindStrength").toFixed(1)} km/h`, `maximum ${windiest.WindStrength.toFixed(1)} km/h vers ${hour(windiest)}`]
+    ];
+    summaryEl.replaceChildren(...cards.map(([label, value, detail]) => {
+        const card = el("div", undefined, "card");
+        card.append(el("span", label, "label"), el("strong", value));
+        if (detail) card.append(el("span", detail, "label"));
+        return card;
+    }));
+    summaryEl.previousElementSibling.textContent = `Bilan de la prévision du ${rows[0].heure.slice(8, 10)}/${rows[0].heure.slice(5, 7)} à ${hour(rows[0])} au ${rows[rows.length - 1].heure.slice(8, 10)}/${rows[rows.length - 1].heure.slice(5, 7)} à ${hour(rows[rows.length - 1])}`;
+}
+
 async function showForecast(path) {
     const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
     if (!response.ok) throw new Error(`Prévision introuvable (${path}).`);
     const rows = parseCsv(await response.text());
+    showSummary(rows);
     await attachObservations(rows);
     chartsEl.replaceChildren(...VARIABLES.map(variable => chart(variable, rows)));
     tableEl.replaceChildren(dataTable(

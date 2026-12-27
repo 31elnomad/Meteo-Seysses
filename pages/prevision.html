@@ -44,9 +44,11 @@
       <p class="note">Émise à 0 h, 6 h, 12 h et 18 h (heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles).</p>
       <label>Prévision émise le <select id="forecast-picker"></select></label>
       <p id="hourly-status" class="note">Chargement…</p>
+      <h2>Bilan de la prévision</h2>
+      <div id="forecast-summary" class="cards"></div>
       <div id="hourly-charts" class="charts"></div>
       <div id="hourly-table" class="table-wrap"></div>
-      <h2>Bilan des prévisions (températures, pluie…)</h2>
+      <h2>Comparaison prévu / observé des prévisions passées</h2>
       <div id="forecast-balance"><p class="note">Calcul du bilan…</p></div>
       <h2>Fiabilité des prévisions archivées</h2>
       <div id="hourly-stats"></div>
@@ -55,7 +57,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=4"></script>
+  <script src="./prevision-horaire.js?v=5"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>
