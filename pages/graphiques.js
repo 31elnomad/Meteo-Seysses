@@ -156,16 +156,21 @@ function prevailingDirection(rows) {
 function aggregateDay(rows) {
     const values = {};
     const rainSamples = finiteValues(rows, "Rain");
-    const temperatureSamples = finiteValues(rows, "Temperature");
     values.Rain = rainSamples.length ? rainSamples.reduce((sum, value) => sum + value, 0) : null;
-    values.TemperatureMin = temperatureSamples.length ? Math.min(...temperatureSamples) : null;
-    values.TemperatureMax = temperatureSamples.length ? Math.max(...temperatureSamples) : null;
     for (const series of SERIES) {
-        for (const key of [series.key, series.secondKey].filter(Boolean)) {
-            const samples = finiteValues(rows, key);
-            values[key] = series.aggregate === "sum"
-                ? samples.length ? samples.reduce((sum, value) => sum + value, 0) : null
-                : samples.length ? samples.reduce((sum, value) => sum + value, 0) / samples.length : null;
+        const samples = finiteValues(rows, series.key);
+        if (samples.length) {
+            values[series.key] = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+            values[`${series.key}Min`] = samples.reduce((min, value) => Math.min(min, value));
+            values[`${series.key}Max`] = samples.reduce((max, value) => Math.max(max, value));
+        } else {
+            values[series.key] = null;
+            values[`${series.key}Min`] = null;
+            values[`${series.key}Max`] = null;
+        }
+        if (series.secondKey) {
+            const gusts = finiteValues(rows, series.secondKey);
+            values[series.secondKey] = gusts.length ? gusts.reduce((max, value) => Math.max(max, value)) : null;
         }
     }
     values.WindAngle = prevailingDirection(rows);
@@ -214,7 +219,8 @@ function createChart(series, points, period) {
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const dailyTemperatureChart = series.key === "Temperature" && period === "quotidien";
-    const monthlyTemperatureChart = series.key === "Temperature" && period === "mensuel";
+    const rangeChart = period === "mensuel" || period === "annuel";
+    const interval = period === "mensuel" ? "quotidienne" : "mensuelle";
     const lines = dailyTemperatureChart
         ? [
             { key: "Temperature", label: "Température", color: series.color },
@@ -222,20 +228,20 @@ function createChart(series, points, period) {
         ]
         : [
             { key: series.key, label: series.title, color: series.color },
-            ...(series.secondKey ? [{ key: series.secondKey, label: "Rafales", color: "#ff7188" }] : [])
+            ...(series.secondKey ? [{ key: series.secondKey, label: rangeChart ? "Rafale maximale" : "Rafales", color: "#ff7188" }] : [])
         ];
     const allValues = points.flatMap(point => [
         ...lines.map(line => point.values[line.key]),
-        ...(monthlyTemperatureChart ? [point.values.TemperatureMin, point.values.TemperatureMax] : [])
+        ...(rangeChart ? [point.values[`${series.key}Min`], point.values[`${series.key}Max`]] : [])
     ].filter(Number.isFinite));
     const card = document.createElement("article");
     card.className = "chart-card";
     const heading = document.createElement("h2");
-    heading.textContent = monthlyTemperatureChart
-        ? "Température moyenne quotidienne et amplitude (°C)"
+    heading.textContent = rangeChart
+        ? `${series.title} — moyenne ${interval} et amplitude (${series.unit})`
         : dailyTemperatureChart ? "Température et point de rosée (°C)" : `${series.title} (${series.unit})`;
     card.append(heading);
-    if (monthlyTemperatureChart) {
+    if (rangeChart) {
         const legend = document.createElement("div");
         legend.className = "legend";
         const range = document.createElement("span");
@@ -245,8 +251,15 @@ function createChart(series, points, period) {
         const average = document.createElement("span");
         const averageSwatch = document.createElement("i");
         averageSwatch.style.backgroundColor = series.color;
-        average.append(averageSwatch, document.createTextNode("Moyenne quotidienne"));
+        average.append(averageSwatch, document.createTextNode(`Moyenne ${interval}`));
         legend.append(range, average);
+        if (series.secondKey) {
+            const gust = document.createElement("span");
+            const gustSwatch = document.createElement("i");
+            gustSwatch.style.backgroundColor = "#ff7188";
+            gust.append(gustSwatch, document.createTextNode("Rafale maximale"));
+            legend.append(gust);
+        }
         card.append(legend);
     } else if (lines.length > 1) {
         const legend = document.createElement("div");
@@ -282,15 +295,15 @@ function createChart(series, points, period) {
     const chartTitle = dailyTemperatureChart ? "Température et point de rosée" : series.title;
     const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${chartTitle} en fonction du temps` });
 
-    if (monthlyTemperatureChart) {
+    if (rangeChart) {
         const defs = element("defs");
         const stepWidth = points.length > 1 ? plotWidth / (points.length - 1) : plotWidth;
         points.forEach((point, index) => {
-            const low = point.values.TemperatureMin;
-            const average = point.values.Temperature;
-            const high = point.values.TemperatureMax;
+            const low = point.values[`${series.key}Min`];
+            const average = point.values[series.key];
+            const high = point.values[`${series.key}Max`];
             if (![low, average, high].every(Number.isFinite)) return;
-            const gradientId = `temperature-range-${index}`;
+            const gradientId = `${series.key}-range-${index}`;
             const averageOffset = high === low ? 0.5 : (high - average) / (high - low);
             const gradient = element("linearGradient", {
                 id: gradientId,
@@ -305,19 +318,19 @@ function createChart(series, points, period) {
         });
         svg.append(defs);
         points.forEach((point, index) => {
-            const low = point.values.TemperatureMin;
-            const average = point.values.Temperature;
-            const high = point.values.TemperatureMax;
+            const low = point.values[`${series.key}Min`];
+            const average = point.values[series.key];
+            const high = point.values[`${series.key}Max`];
             if (![low, average, high].every(Number.isFinite)) return;
             const band = element("rect", {
                 x: x(index) - stepWidth * 0.36,
                 y: y(high),
                 width: stepWidth * 0.72,
                 height: Math.max(1, y(low) - y(high)),
-                fill: `url(#temperature-range-${index})`,
+                fill: `url(#${series.key}-range-${index})`,
                 opacity: "0.8"
             });
-            band.append(element("title", {}, `${point.label} — minimum : ${low.toFixed(1)} °C; moyenne : ${average.toFixed(1)} °C; maximum : ${high.toFixed(1)} °C`));
+            band.append(element("title", {}, `${point.label} — minimum : ${low.toFixed(1)} ${series.unit}; moyenne : ${average.toFixed(1)} ${series.unit}; maximum : ${high.toFixed(1)} ${series.unit}`));
             svg.append(band);
         });
     }
