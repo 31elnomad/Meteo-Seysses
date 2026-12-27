@@ -1,0 +1,52 @@
+name: Prévision horaire
+
+on:
+  schedule:
+    - cron: "20 * * * *"   # toutes les heures (UTC) ; le script ne tourne qu'à 0 h, 6 h, 12 h, 18 h (Paris)
+  workflow_dispatch:
+permissions:
+  contents: write
+
+concurrency:
+  group: prevision
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Europe/Paris
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Heure d'émission
+        id: hour
+        run: |
+          H=$(date +%-H)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ $((H % 6)) -eq 0 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v6
+        if: steps.hour.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - if: steps.hour.outputs.run == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Calculer la prévision des 24 prochaines heures
+        if: steps.hour.outputs.run == 'true'
+        run: python scripts/forecast.py
+
+      - name: Enregistrer les prévisions dans le dépôt
+        if: steps.hour.outputs.run == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/previsions/
+          git diff --cached --quiet && echo "rien de nouveau" && exit 0
+          git commit -m "Prévision horaire du $(date '+%Y-%m-%d %H:%M') (heure de Paris)"
+          git pull --rebase
+          git push

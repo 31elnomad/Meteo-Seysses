@@ -1,0 +1,871 @@
+{
+ "updated": "2026-12-27 22:24",
+ "forecasts": 33,
+ "variables": {
+  "Temperature": {
+   "n": 724,
+   "echeances": [
+    {
+     "echeance": 1,
+     "n": 32,
+     "mae": 0.48,
+     "biais": 0.04,
+     "mae_persistance": 1.09
+    },
+    {
+     "echeance": 2,
+     "n": 32,
+     "mae": 0.85,
+     "biais": 0.0,
+     "mae_persistance": 1.77
+    },
+    {
+     "echeance": 3,
+     "n": 32,
+     "mae": 1.32,
+     "biais": 0.05,
+     "mae_persistance": 2.03
+    },
+    {
+     "echeance": 4,
+     "n": 32,
+     "mae": 1.61,
+     "biais": -0.06,
+     "mae_persistance": 2.12
+    },
+    {
+     "echeance": 5,
+     "n": 31,
+     "mae": 1.73,
+     "biais": -0.12,
+     "mae_persistance": 2.21
+    },
+    {
+     "echeance": 6,
+     "n": 31,
+     "mae": 2.12,
+     "biais": -0.15,
+     "mae_persistance": 1.94
+    },
+    {
+     "echeance": 7,
+     "n": 31,
+     "mae": 2.39,
+     "biais": -0.1,
+     "mae_persistance": 2.33
+    },
+    {
+     "echeance": 8,
+     "n": 31,
+     "mae": 2.51,
+     "biais": -0.19,
+     "mae_persistance": 2.9
+    },
+    {
+     "echeance": 9,
+     "n": 31,
+     "mae": 2.7,
+     "biais": -0.21,
+     "mae_persistance": 3.16
+    },
+    {
+     "echeance": 10,
+     "n": 31,
+     "mae": 2.72,
+     "biais": -0.35,
+     "mae_persistance": 3.2
+    },
+    {
+     "echeance": 11,
+     "n": 30,
+     "mae": 2.57,
+     "biais": -0.43,
+     "mae_persistance": 3.02
+    },
+    {
+     "echeance": 12,
+     "n": 30,
+     "mae": 2.71,
+     "biais": -0.43,
+     "mae_persistance": 2.84
+    },
+    {
+     "echeance": 13,
+     "n": 30,
+     "mae": 2.86,
+     "biais": -0.32,
+     "mae_persistance": 2.92
+    },
+    {
+     "echeance": 14,
+     "n": 30,
+     "mae": 2.81,
+     "biais": -0.3,
+     "mae_persistance": 3.27
+    },
+    {
+     "echeance": 15,
+     "n": 30,
+     "mae": 2.83,
+     "biais": -0.18,
+     "mae_persistance": 3.58
+    },
+    {
+     "echeance": 16,
+     "n": 30,
+     "mae": 2.7,
+     "biais": -0.25,
+     "mae_persistance": 3.68
+    },
+    {
+     "echeance": 17,
+     "n": 29,
+     "mae": 2.43,
+     "biais": -0.23,
+     "mae_persistance": 3.36
+    },
+    {
+     "echeance": 18,
+     "n": 29,
+     "mae": 2.42,
+     "biais": -0.21,
+     "mae_persistance": 2.89
+    },
+    {
+     "echeance": 19,
+     "n": 29,
+     "mae": 2.63,
+     "biais": -0.12,
+     "mae_persistance": 2.95
+    },
+    {
+     "echeance": 20,
+     "n": 29,
+     "mae": 2.7,
+     "biais": -0.12,
+     "mae_persistance": 3.08
+    },
+    {
+     "echeance": 21,
+     "n": 29,
+     "mae": 2.87,
+     "biais": -0.06,
+     "mae_persistance": 3.3
+    },
+    {
+     "echeance": 22,
+     "n": 29,
+     "mae": 2.73,
+     "biais": -0.16,
+     "mae_persistance": 3.22
+    },
+    {
+     "echeance": 23,
+     "n": 28,
+     "mae": 2.42,
+     "biais": -0.04,
+     "mae_persistance": 2.76
+    },
+    {
+     "echeance": 24,
+     "n": 28,
+     "mae": 2.42,
+     "biais": -0.05,
+     "mae_persistance": 2.4
+    }
+   ]
+  },
+  "Humidity": {
+   "n": 724,
+   "echeances": [
+    {
+     "echeance": 1,
+     "n": 32,
+     "mae": 1.28,
+     "biais": -0.36,
+     "mae_persistance": 1.98
+    },
+    {
+     "echeance": 2,
+     "n": 32,
+     "mae": 2.14,
+     "biais": -0.14,
+     "mae_persistance": 3.47
+    },
+    {
+     "echeance": 3,
+     "n": 32,
+     "mae": 3.12,
+     "biais": -0.45,
+     "mae_persistance": 4.12
+    },
+    {
+     "echeance": 4,
+     "n": 32,
+     "mae": 3.64,
+     "biais": -0.54,
+     "mae_persistance": 4.61
+    },
+    {
+     "echeance": 5,
+     "n": 31,
+     "mae": 4.26,
+     "biais": -0.87,
+     "mae_persistance": 4.5
+    },
+    {
+     "echeance": 6,
+     "n": 31,
+     "mae": 5.61,
+     "biais": -1.56,
+     "mae_persistance": 4.23
+    },
+    {
+     "echeance": 7,
+     "n": 31,
+     "mae": 6.1,
+     "biais": -1.81,
+     "mae_persistance": 4.71
+    },
+    {
+     "echeance": 8,
+     "n": 31,
+     "mae": 5.73,
+     "biais": -1.31,
+     "mae_persistance": 5.73
+    },
+    {
+     "echeance": 9,
+     "n": 31,
+     "mae": 5.38,
+     "biais": -1.39,
+     "mae_persistance": 6.01
+    },
+    {
+     "echeance": 10,
+     "n": 31,
+     "mae": 5.35,
+     "biais": -1.14,
+     "mae_persistance": 6.4
+    },
+    {
+     "echeance": 11,
+     "n": 30,
+     "mae": 5.74,
+     "biais": -1.32,
+     "mae_persistance": 6.5
+    },
+    {
+     "echeance": 12,
+     "n": 30,
+     "mae": 6.84,
+     "biais": -1.95,
+     "mae_persistance": 5.83
+    },
+    {
+     "echeance": 13,
+     "n": 30,
+     "mae": 7.11,
+     "biais": -2.26,
+     "mae_persistance": 5.46
+    },
+    {
+     "echeance": 14,
+     "n": 30,
+     "mae": 6.87,
+     "biais": -1.83,
+     "mae_persistance": 5.92
+    },
+    {
+     "echeance": 15,
+     "n": 30,
+     "mae": 6.15,
+     "biais": -2.02,
+     "mae_persistance": 5.86
+    },
+    {
+     "echeance": 16,
+     "n": 30,
+     "mae": 5.5,
+     "biais": -1.66,
+     "mae_persistance": 6.37
+    },
+    {
+     "echeance": 17,
+     "n": 29,
+     "mae": 5.3,
+     "biais": -1.86,
+     "mae_persistance": 6.17
+    },
+    {
+     "echeance": 18,
+     "n": 29,
+     "mae": 5.42,
+     "biais": -2.42,
+     "mae_persistance": 5.33
+    },
+    {
+     "echeance": 19,
+     "n": 29,
+     "mae": 5.06,
+     "biais": -2.68,
+     "mae_persistance": 4.09
+    },
+    {
+     "echeance": 20,
+     "n": 29,
+     "mae": 4.39,
+     "biais": -2.21,
+     "mae_persistance": 3.97
+    },
+    {
+     "echeance": 21,
+     "n": 29,
+     "mae": 4.07,
+     "biais": -2.26,
+     "mae_persistance": 3.5
+    },
+    {
+     "echeance": 22,
+     "n": 29,
+     "mae": 3.23,
+     "biais": -1.74,
+     "mae_persistance": 3.77
+    },
+    {
+     "echeance": 23,
+     "n": 28,
+     "mae": 3.05,
+     "biais": -1.94,
+     "mae_persistance": 3.63
+    },
+    {
+     "echeance": 24,
+     "n": 28,
+     "mae": 3.65,
+     "biais": -2.53,
+     "mae_persistance": 3.85
+    }
+   ]
+  },
+  "Pressure": {
+   "n": 724,
+   "echeances": [
+    {
+     "echeance": 1,
+     "n": 32,
+     "mae": 0.38,
+     "biais": 0.06,
+     "mae_persistance": 0.51
+    },
+    {
+     "echeance": 2,
+     "n": 32,
+     "mae": 0.69,
+     "biais": 0.1,
+     "mae_persistance": 0.93
+    },
+    {
+     "echeance": 3,
+     "n": 32,
+     "mae": 0.92,
+     "biais": 0.03,
+     "mae_persistance": 1.35
+    },
+    {
+     "echeance": 4,
+     "n": 32,
+     "mae": 1.24,
+     "biais": -0.11,
+     "mae_persistance": 1.82
+    },
+    {
+     "echeance": 5,
+     "n": 31,
+     "mae": 1.62,
+     "biais": -0.31,
+     "mae_persistance": 2.27
+    },
+    {
+     "echeance": 6,
+     "n": 31,
+     "mae": 1.96,
+     "biais": -0.51,
+     "mae_persistance": 2.6
+    },
+    {
+     "echeance": 7,
+     "n": 31,
+     "mae": 2.14,
+     "biais": -0.62,
+     "mae_persistance": 2.83
+    },
+    {
+     "echeance": 8,
+     "n": 31,
+     "mae": 2.23,
+     "biais": -0.71,
+     "mae_persistance": 2.95
+    },
+    {
+     "echeance": 9,
+     "n": 31,
+     "mae": 2.45,
+     "biais": -0.84,
+     "mae_persistance": 3.23
+    },
+    {
+     "echeance": 10,
+     "n": 31,
+     "mae": 2.75,
+     "biais": -1.04,
+     "mae_persistance": 3.6
+    },
+    {
+     "echeance": 11,
+     "n": 30,
+     "mae": 3.08,
+     "biais": -1.47,
+     "mae_persistance": 3.98
+    },
+    {
+     "echeance": 12,
+     "n": 30,
+     "mae": 3.42,
+     "biais": -1.69,
+     "mae_persistance": 4.33
+    },
+    {
+     "echeance": 13,
+     "n": 30,
+     "mae": 3.73,
+     "biais": -1.8,
+     "mae_persistance": 4.61
+    },
+    {
+     "echeance": 14,
+     "n": 30,
+     "mae": 3.94,
+     "biais": -1.91,
+     "mae_persistance": 4.73
+    },
+    {
+     "echeance": 15,
+     "n": 30,
+     "mae": 4.18,
+     "biais": -2.05,
+     "mae_persistance": 4.96
+    },
+    {
+     "echeance": 16,
+     "n": 30,
+     "mae": 4.44,
+     "biais": -2.24,
+     "mae_persistance": 5.18
+    },
+    {
+     "echeance": 17,
+     "n": 29,
+     "mae": 4.68,
+     "biais": -2.54,
+     "mae_persistance": 5.48
+    },
+    {
+     "echeance": 18,
+     "n": 29,
+     "mae": 4.96,
+     "biais": -2.78,
+     "mae_persistance": 5.72
+    },
+    {
+     "echeance": 19,
+     "n": 29,
+     "mae": 5.23,
+     "biais": -2.97,
+     "mae_persistance": 5.98
+    },
+    {
+     "echeance": 20,
+     "n": 29,
+     "mae": 5.43,
+     "biais": -3.12,
+     "mae_persistance": 6.12
+    },
+    {
+     "echeance": 21,
+     "n": 29,
+     "mae": 5.64,
+     "biais": -3.29,
+     "mae_persistance": 6.31
+    },
+    {
+     "echeance": 22,
+     "n": 29,
+     "mae": 5.82,
+     "biais": -3.47,
+     "mae_persistance": 6.47
+    },
+    {
+     "echeance": 23,
+     "n": 28,
+     "mae": 6.08,
+     "biais": -3.89,
+     "mae_persistance": 6.6
+    },
+    {
+     "echeance": 24,
+     "n": 28,
+     "mae": 6.19,
+     "biais": -4.06,
+     "mae_persistance": 6.69
+    }
+   ]
+  },
+  "WindStrength": {
+   "n": 724,
+   "echeances": [
+    {
+     "echeance": 1,
+     "n": 32,
+     "mae": 0.72,
+     "biais": -0.1,
+     "mae_persistance": 0.68
+    },
+    {
+     "echeance": 2,
+     "n": 32,
+     "mae": 0.77,
+     "biais": -0.11,
+     "mae_persistance": 0.78
+    },
+    {
+     "echeance": 3,
+     "n": 32,
+     "mae": 0.97,
+     "biais": -0.21,
+     "mae_persistance": 1.04
+    },
+    {
+     "echeance": 4,
+     "n": 32,
+     "mae": 1.1,
+     "biais": -0.21,
+     "mae_persistance": 1.17
+    },
+    {
+     "echeance": 5,
+     "n": 31,
+     "mae": 1.14,
+     "biais": -0.22,
+     "mae_persistance": 1.09
+    },
+    {
+     "echeance": 6,
+     "n": 31,
+     "mae": 1.17,
+     "biais": -0.54,
+     "mae_persistance": 1.08
+    },
+    {
+     "echeance": 7,
+     "n": 31,
+     "mae": 1.36,
+     "biais": -0.58,
+     "mae_persistance": 1.36
+    },
+    {
+     "echeance": 8,
+     "n": 31,
+     "mae": 1.27,
+     "biais": -0.49,
+     "mae_persistance": 1.37
+    },
+    {
+     "echeance": 9,
+     "n": 31,
+     "mae": 1.35,
+     "biais": -0.53,
+     "mae_persistance": 1.57
+    },
+    {
+     "echeance": 10,
+     "n": 31,
+     "mae": 1.34,
+     "biais": -0.48,
+     "mae_persistance": 1.6
+    },
+    {
+     "echeance": 11,
+     "n": 30,
+     "mae": 1.38,
+     "biais": -0.44,
+     "mae_persistance": 1.47
+    },
+    {
+     "echeance": 12,
+     "n": 30,
+     "mae": 1.39,
+     "biais": -0.69,
+     "mae_persistance": 1.48
+    },
+    {
+     "echeance": 13,
+     "n": 30,
+     "mae": 1.44,
+     "biais": -0.72,
+     "mae_persistance": 1.47
+    },
+    {
+     "echeance": 14,
+     "n": 30,
+     "mae": 1.33,
+     "biais": -0.54,
+     "mae_persistance": 1.52
+    },
+    {
+     "echeance": 15,
+     "n": 30,
+     "mae": 1.28,
+     "biais": -0.5,
+     "mae_persistance": 1.57
+    },
+    {
+     "echeance": 16,
+     "n": 30,
+     "mae": 1.39,
+     "biais": -0.45,
+     "mae_persistance": 1.69
+    },
+    {
+     "echeance": 17,
+     "n": 29,
+     "mae": 1.47,
+     "biais": -0.36,
+     "mae_persistance": 1.79
+    },
+    {
+     "echeance": 18,
+     "n": 29,
+     "mae": 1.38,
+     "biais": -0.64,
+     "mae_persistance": 1.74
+    },
+    {
+     "echeance": 19,
+     "n": 29,
+     "mae": 1.34,
+     "biais": -0.6,
+     "mae_persistance": 1.51
+    },
+    {
+     "echeance": 20,
+     "n": 29,
+     "mae": 1.2,
+     "biais": -0.44,
+     "mae_persistance": 1.43
+    },
+    {
+     "echeance": 21,
+     "n": 29,
+     "mae": 1.19,
+     "biais": -0.37,
+     "mae_persistance": 1.44
+    },
+    {
+     "echeance": 22,
+     "n": 29,
+     "mae": 1.25,
+     "biais": -0.31,
+     "mae_persistance": 1.57
+    },
+    {
+     "echeance": 23,
+     "n": 28,
+     "mae": 1.27,
+     "biais": -0.28,
+     "mae_persistance": 1.55
+    },
+    {
+     "echeance": 24,
+     "n": 28,
+     "mae": 1.31,
+     "biais": -0.54,
+     "mae_persistance": 1.59
+    }
+   ]
+  },
+  "Rain": {
+   "n": 724,
+   "echeances": [
+    {
+     "echeance": 1,
+     "n": 32,
+     "mae": 0.08,
+     "biais": -0.01,
+     "mae_persistance": 0.07
+    },
+    {
+     "echeance": 2,
+     "n": 32,
+     "mae": 0.09,
+     "biais": -0.04,
+     "mae_persistance": 0.08
+    },
+    {
+     "echeance": 3,
+     "n": 32,
+     "mae": 0.2,
+     "biais": -0.13,
+     "mae_persistance": 0.18
+    },
+    {
+     "echeance": 4,
+     "n": 32,
+     "mae": 0.07,
+     "biais": -0.04,
+     "mae_persistance": 0.05
+    },
+    {
+     "echeance": 5,
+     "n": 31,
+     "mae": 0.06,
+     "biais": 0.0,
+     "mae_persistance": 0.1
+    },
+    {
+     "echeance": 6,
+     "n": 31,
+     "mae": 0.09,
+     "biais": -0.06,
+     "mae_persistance": 0.13
+    },
+    {
+     "echeance": 7,
+     "n": 31,
+     "mae": 0.09,
+     "biais": -0.05,
+     "mae_persistance": 0.14
+    },
+    {
+     "echeance": 8,
+     "n": 31,
+     "mae": 0.12,
+     "biais": -0.07,
+     "mae_persistance": 0.17
+    },
+    {
+     "echeance": 9,
+     "n": 31,
+     "mae": 0.21,
+     "biais": -0.16,
+     "mae_persistance": 0.24
+    },
+    {
+     "echeance": 10,
+     "n": 31,
+     "mae": 0.08,
+     "biais": -0.05,
+     "mae_persistance": 0.14
+    },
+    {
+     "echeance": 11,
+     "n": 30,
+     "mae": 0.06,
+     "biais": -0.0,
+     "mae_persistance": 0.12
+    },
+    {
+     "echeance": 12,
+     "n": 30,
+     "mae": 0.09,
+     "biais": -0.05,
+     "mae_persistance": 0.15
+    },
+    {
+     "echeance": 13,
+     "n": 30,
+     "mae": 0.1,
+     "biais": -0.04,
+     "mae_persistance": 0.13
+    },
+    {
+     "echeance": 14,
+     "n": 30,
+     "mae": 0.11,
+     "biais": -0.06,
+     "mae_persistance": 0.16
+    },
+    {
+     "echeance": 15,
+     "n": 30,
+     "mae": 0.21,
+     "biais": -0.17,
+     "mae_persistance": 0.27
+    },
+    {
+     "echeance": 16,
+     "n": 30,
+     "mae": 0.07,
+     "biais": -0.04,
+     "mae_persistance": 0.14
+    },
+    {
+     "echeance": 17,
+     "n": 29,
+     "mae": 0.06,
+     "biais": -0.01,
+     "mae_persistance": 0.13
+    },
+    {
+     "echeance": 18,
+     "n": 29,
+     "mae": 0.09,
+     "biais": -0.04,
+     "mae_persistance": 0.18
+    },
+    {
+     "echeance": 19,
+     "n": 29,
+     "mae": 0.1,
+     "biais": -0.05,
+     "mae_persistance": 0.17
+    },
+    {
+     "echeance": 20,
+     "n": 29,
+     "mae": 0.11,
+     "biais": -0.07,
+     "mae_persistance": 0.2
+    },
+    {
+     "echeance": 21,
+     "n": 29,
+     "mae": 0.16,
+     "biais": -0.11,
+     "mae_persistance": 0.24
+    },
+    {
+     "echeance": 22,
+     "n": 29,
+     "mae": 0.08,
+     "biais": -0.04,
+     "mae_persistance": 0.17
+    },
+    {
+     "echeance": 23,
+     "n": 28,
+     "mae": 0.06,
+     "biais": -0.01,
+     "mae_persistance": 0.14
+    },
+    {
+     "echeance": 24,
+     "n": 28,
+     "mae": 0.05,
+     "biais": -0.01,
+     "mae_persistance": 0.14
+    }
+   ]
+  }
+ }
+}
