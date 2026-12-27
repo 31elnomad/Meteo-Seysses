@@ -428,7 +428,9 @@ function createRainChart(points, period) {
     const maxRain = Math.max(...rainValues, 0);
     const maxCumulative = rainValues.reduce((sum, value) => sum + value, 0);
     // Graduations entières : 4 intervalles d'un nombre entier de mm
-    const integerAxisMax = value => Math.max(1, Math.ceil(value / 4)) * 4;
+    // (quotidien : multiples de 0,1 mm)
+    const axisUnit = period === "quotidien" ? 0.1 : 1;
+    const integerAxisMax = value => Math.max(1, Math.ceil(Math.round(value / 4 / axisUnit * 1e6) / 1e6)) * axisUnit * 4;
     const rainAxisMax = integerAxisMax(maxRain);
     const cumulativeAxisMax = integerAxisMax(maxCumulative);
     const rainY = value => margin.top + (1 - value / rainAxisMax) * plotHeight;
@@ -451,10 +453,10 @@ function createRainChart(points, period) {
         }));
         svg.append(element("text", {
             x: margin.left - 8, y: yPos + 4, "text-anchor": "end", class: "axis-label"
-        }, rainTick.toFixed(0)));
+        }, rainTick.toFixed(axisUnit < 1 ? 1 : 0)));
         svg.append(element("text", {
             x: width - margin.right + 8, y: yPos + 4, "text-anchor": "start", class: "axis-label"
-        }, cumulativeTick.toFixed(0)));
+        }, cumulativeTick.toFixed(axisUnit < 1 ? 1 : 0)));
     }
     svg.append(element("text", {
         x: 14, y: margin.top + plotHeight / 2, "text-anchor": "middle",
