@@ -41,7 +41,7 @@
     <p>Prévision du lendemain par régression statistique entraînée sur tes propres observations.</p>
     <section id="hourly">
       <h2>Prévision heure par heure (24 h)</h2>
-      <p class="note">Émise à 0 h, 6 h, 12 h et 18 h (heure de Paris) et archivée pour calculer des statistiques.</p>
+      <p class="note">Émise à 0 h, 6 h, 12 h et 18 h (heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles).</p>
       <label>Prévision émise le <select id="forecast-picker"></select></label>
       <p id="hourly-status" class="note">Chargement…</p>
       <div id="hourly-charts" class="charts"></div>
@@ -53,7 +53,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=1"></script>
+  <script src="./prevision-horaire.js?v=2"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>

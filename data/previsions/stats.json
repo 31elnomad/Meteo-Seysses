@@ -1,9 +1,9 @@
 {
- "updated": "2026-12-27 22:34",
- "forecasts": 33,
+ "updated": "2026-12-27 22:38",
+ "forecasts": 32,
  "variables": {
   "Temperature": {
-   "n": 724,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
@@ -35,10 +35,10 @@
     },
     {
      "echeance": 5,
-     "n": 31,
+     "n": 32,
      "mae": 1.73,
-     "biais": -0.12,
-     "mae_persistance": 2.21
+     "biais": -0.17,
+     "mae_persistance": 2.17
     },
     {
      "echeance": 6,
@@ -77,10 +77,10 @@
     },
     {
      "echeance": 11,
-     "n": 30,
-     "mae": 2.57,
-     "biais": -0.43,
-     "mae_persistance": 3.02
+     "n": 31,
+     "mae": 2.6,
+     "biais": -0.52,
+     "mae_persistance": 2.94
     },
     {
      "echeance": 12,
@@ -119,10 +119,10 @@
     },
     {
      "echeance": 17,
-     "n": 29,
-     "mae": 2.43,
-     "biais": -0.23,
-     "mae_persistance": 3.36
+     "n": 30,
+     "mae": 2.42,
+     "biais": -0.3,
+     "mae_persistance": 3.31
     },
     {
      "echeance": 18,
@@ -161,10 +161,10 @@
     },
     {
      "echeance": 23,
-     "n": 28,
-     "mae": 2.42,
-     "biais": -0.04,
-     "mae_persistance": 2.76
+     "n": 29,
+     "mae": 2.5,
+     "biais": -0.2,
+     "mae_persistance": 2.79
     },
     {
      "echeance": 24,
@@ -176,7 +176,7 @@
    ]
   },
   "Humidity": {
-   "n": 724,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
@@ -208,10 +208,10 @@
     },
     {
      "echeance": 5,
-     "n": 31,
-     "mae": 4.26,
-     "biais": -0.87,
-     "mae_persistance": 4.5
+     "n": 32,
+     "mae": 4.15,
+     "biais": -0.86,
+     "mae_persistance": 4.55
     },
     {
      "echeance": 6,
@@ -250,10 +250,10 @@
     },
     {
      "echeance": 11,
-     "n": 30,
-     "mae": 5.74,
-     "biais": -1.32,
-     "mae_persistance": 6.5
+     "n": 31,
+     "mae": 5.56,
+     "biais": -1.27,
+     "mae_persistance": 6.38
     },
     {
      "echeance": 12,
@@ -292,10 +292,10 @@
     },
     {
      "echeance": 17,
-     "n": 29,
-     "mae": 5.3,
-     "biais": -1.86,
-     "mae_persistance": 6.17
+     "n": 30,
+     "mae": 5.12,
+     "biais": -1.79,
+     "mae_persistance": 6.0
     },
     {
      "echeance": 18,
@@ -334,10 +334,10 @@
     },
     {
      "echeance": 23,
-     "n": 28,
-     "mae": 3.05,
-     "biais": -1.94,
-     "mae_persistance": 3.63
+     "n": 29,
+     "mae": 2.98,
+     "biais": -1.92,
+     "mae_persistance": 3.54
     },
     {
      "echeance": 24,
@@ -349,7 +349,7 @@
    ]
   },
   "Pressure": {
-   "n": 724,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
@@ -381,10 +381,10 @@
     },
     {
      "echeance": 5,
-     "n": 31,
-     "mae": 1.62,
-     "biais": -0.31,
-     "mae_persistance": 2.27
+     "n": 32,
+     "mae": 1.59,
+     "biais": -0.32,
+     "mae_persistance": 2.21
     },
     {
      "echeance": 6,
@@ -423,10 +423,10 @@
     },
     {
      "echeance": 11,
-     "n": 30,
-     "mae": 3.08,
-     "biais": -1.47,
-     "mae_persistance": 3.98
+     "n": 31,
+     "mae": 3.09,
+     "biais": -1.32,
+     "mae_persistance": 3.94
     },
     {
      "echeance": 12,
@@ -465,10 +465,10 @@
     },
     {
      "echeance": 17,
-     "n": 29,
-     "mae": 4.68,
+     "n": 30,
+     "mae": 4.61,
      "biais": -2.54,
-     "mae_persistance": 5.48
+     "mae_persistance": 5.32
     },
     {
      "echeance": 18,
@@ -507,10 +507,10 @@
     },
     {
      "echeance": 23,
-     "n": 28,
-     "mae": 6.08,
-     "biais": -3.89,
-     "mae_persistance": 6.6
+     "n": 29,
+     "mae": 5.94,
+     "biais": -3.69,
+     "mae_persistance": 6.51
     },
     {
      "echeance": 24,
@@ -522,7 +522,7 @@
    ]
   },
   "WindStrength": {
-   "n": 724,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
@@ -554,10 +554,10 @@
     },
     {
      "echeance": 5,
-     "n": 31,
-     "mae": 1.14,
-     "biais": -0.22,
-     "mae_persistance": 1.09
+     "n": 32,
+     "mae": 1.11,
+     "biais": -0.21,
+     "mae_persistance": 1.08
     },
     {
      "echeance": 6,
@@ -596,10 +596,10 @@
     },
     {
      "echeance": 11,
-     "n": 30,
-     "mae": 1.38,
-     "biais": -0.44,
-     "mae_persistance": 1.47
+     "n": 31,
+     "mae": 1.34,
+     "biais": -0.43,
+     "mae_persistance": 1.42
     },
     {
      "echeance": 12,
@@ -638,10 +638,10 @@
     },
     {
      "echeance": 17,
-     "n": 29,
-     "mae": 1.47,
-     "biais": -0.36,
-     "mae_persistance": 1.79
+     "n": 30,
+     "mae": 1.42,
+     "biais": -0.35,
+     "mae_persistance": 1.73
     },
     {
      "echeance": 18,
@@ -680,10 +680,10 @@
     },
     {
      "echeance": 23,
-     "n": 28,
+     "n": 29,
      "mae": 1.27,
-     "biais": -0.28,
-     "mae_persistance": 1.55
+     "biais": -0.22,
+     "mae_persistance": 1.58
     },
     {
      "echeance": 24,
@@ -695,7 +695,7 @@
    ]
   },
   "Rain": {
-   "n": 724,
+   "n": 728,
    "echeances": [
     {
      "echeance": 1,
@@ -727,7 +727,7 @@
     },
     {
      "echeance": 5,
-     "n": 31,
+     "n": 32,
      "mae": 0.06,
      "biais": 0.0,
      "mae_persistance": 0.1
@@ -769,10 +769,10 @@
     },
     {
      "echeance": 11,
-     "n": 30,
-     "mae": 0.06,
+     "n": 31,
+     "mae": 0.05,
      "biais": -0.0,
-     "mae_persistance": 0.12
+     "mae_persistance": 0.11
     },
     {
      "echeance": 12,
@@ -811,9 +811,9 @@
     },
     {
      "echeance": 17,
-     "n": 29,
+     "n": 30,
      "mae": 0.06,
-     "biais": -0.01,
+     "biais": -0.0,
      "mae_persistance": 0.13
     },
     {
@@ -853,10 +853,10 @@
     },
     {
      "echeance": 23,
-     "n": 28,
+     "n": 29,
      "mae": 0.06,
      "biais": -0.01,
-     "mae_persistance": 0.14
+     "mae_persistance": 0.13
     },
     {
      "echeance": 24,
