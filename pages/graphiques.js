@@ -168,10 +168,13 @@ function maxStrengthByDirection(rows, angleKey, strengthKey) {
 // 50 teintes, du violet (0 km/h) au rouge (70 km/h)
 const GUST_SCALE_MAX = 70;
 const COLOR_STEPS = 50;
-function gustColor(strength) {
-    const step = Math.min(COLOR_STEPS - 1, Math.floor(Math.max(0, strength) / GUST_SCALE_MAX * COLOR_STEPS));
+function paletteColor(value, scaleMax) {
+    const step = Math.min(COLOR_STEPS - 1, Math.floor(Math.max(0, value) / scaleMax * COLOR_STEPS));
     return `hsl(${Math.round(270 * (1 - step / (COLOR_STEPS - 1)))}, 85%, 55%)`;
 }
+const gustColor = strength => paletteColor(strength, GUST_SCALE_MAX);
+// Mensuel / annuel : même palette pour la part des rafales, de 0 à 60 %
+const SHARE_SCALE_MAX = 0.6;
 
 function aggregateDay(rows) {
     const values = {};
@@ -565,9 +568,9 @@ function createDirectionChart(points, period) {
     });
 
     // Mensuel / annuel : histogramme des directions de chaque jour (ou mois) ;
-    // la couleur d'une case est la rafale maximale dans cette direction (même palette que
-    // le quotidien, valeur écrite dans la case), l'opacité est la part des rafales ;
-    // la rafale maximale du jour/mois est en rouge, la direction dominante est encadrée en blanc
+    // la couleur d'une case est la part des rafales dans cette direction (0 à 60 %),
+    // la valeur écrite est la rafale maximale dans cette direction (en jaune pour la rafale
+    // maximale du jour/mois) et la direction dominante est encadrée en blanc
     if (period !== "quotidien") {
         const columnWidth = plotWidth / points.length;
         const cellHeight = plotHeight / DIRECTIONS.length;
@@ -587,23 +590,39 @@ function createDirectionChart(points, period) {
                     y: margin.top + directionIndex * cellHeight + 1,
                     width: columnWidth * 0.8,
                     height: cellHeight - 2,
-                    fill: isMax ? "#ff0000" : gustColor(gust),
-                    opacity: isMax ? "1" : (0.25 + 0.75 * share).toFixed(2),
+                    fill: paletteColor(share, SHARE_SCALE_MAX),
                     ...(isDominant ? { stroke: "#ffffff", "stroke-width": 1.5 } : {})
                 });
-                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : rafale maximale ${gust} km/h, ${(share * 100).toFixed(0)} % des rafales${isDominant ? " (direction dominante)" : ""}`));
+                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des rafales, rafale maximale ${gust} km/h${isDominant ? " (direction dominante)" : ""}${isMax ? " — maximum de la période" : ""}`));
                 svg.append(cell);
                 if (Number.isFinite(gust)) {
                     svg.append(element("text", {
                         x: margin.left + (index + 0.5) * columnWidth,
                         y: margin.top + (directionIndex + 0.5) * cellHeight + 3,
-                        "text-anchor": "middle", "font-size": 9, fill: "#fff",
+                        "text-anchor": "middle", "font-size": 9, "font-weight": isMax ? "bold" : "normal",
+                        fill: isMax ? "#ffe600" : "#fff",
                         stroke: "#000", "stroke-width": 2, "paint-order": "stroke",
                         "pointer-events": "none"
                     }, String(Math.round(gust))));
                 }
             });
         });
+        const legend = document.createElement("div");
+        legend.className = "legend";
+        const gradient = Array.from({ length: COLOR_STEPS }, (_, i) => paletteColor((i + 0.5) / COLOR_STEPS * SHARE_SCALE_MAX, SHARE_SCALE_MAX));
+        const scale = document.createElement("span");
+        const bar = document.createElement("i");
+        bar.style.cssText = `width:90px;height:10px;background:linear-gradient(to right,${gradient.join(",")})`;
+        scale.append(document.createTextNode("Part des rafales 0 %"), bar, document.createTextNode("60 % et plus"));
+        const value = document.createElement("span");
+        value.textContent = "Valeur : rafale max (km/h)";
+        const maxLabel = document.createElement("span");
+        maxLabel.textContent = period === "mensuel" ? "Jaune : maximum du jour" : "Jaune : maximum du mois";
+        maxLabel.style.color = "#ffe600";
+        const frame = document.createElement("span");
+        frame.textContent = "Cadre blanc : direction dominante";
+        legend.append(scale, value, maxLabel, frame);
+        heading.after(legend);
     }
 
     const labelEvery = Math.max(1, Math.ceil(points.length / (period === "quotidien" ? 6 : 8)));
