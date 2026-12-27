@@ -16,6 +16,7 @@ const picker = document.getElementById("forecast-picker");
 const chartsEl = document.getElementById("hourly-charts");
 const tableEl = document.getElementById("hourly-table");
 const statsEl = document.getElementById("hourly-stats");
+const balanceEl = document.getElementById("forecast-balance");
 const hourlyStatus = document.getElementById("hourly-status");
 
 function el(tag, text, className) {
@@ -59,7 +60,7 @@ async function loadObservations(day) {
                     (hours[hour] ||= []).push(row);
                 }
                 const mean = (rows, key) => {
-                    const numbers = rows.map(r => Number(r[key])).filter(Number.isFinite);
+                    const numbers = rows.map(r => r[key]).filter(value => value !== undefined && value !== "").map(Number).filter(Number.isFinite);
                     return numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null;
                 };
                 return Object.fromEntries(Object.entries(hours).filter(([, rows]) => rows.length >= 6).map(([hour, rows]) => [
@@ -178,6 +179,79 @@ function showStats(stats) {
     statsEl.append(dataTable(["Variable", ...STAT_LEADS.map(lead => `+${lead} h`)], rows));
 }
 
+// Bilan : pour chaque prévision entièrement observée, extrêmes et cumuls prévus / observés
+function dayBalance(rows) {
+    const stat = (key, pick) => {
+        const predicted = rows.map(row => row[key]);
+        const observed = rows.map(row => row.obs[key]);
+        return [pick(predicted), pick(observed)];
+    };
+    const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
+    const sum = values => values.reduce((a, b) => a + b, 0);
+    return {
+        tmin: stat("Temperature", values => Math.min(...values)),
+        tmax: stat("Temperature", values => Math.max(...values)),
+        rain: stat("Rain", sum),
+        humidity: stat("Humidity", mean),
+        pressure: stat("Pressure", mean),
+        wind: stat("WindStrength", mean)
+    };
+}
+
+async function showBalance(paths) {
+    const balances = [];
+    for (const path of paths) {
+        const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
+        if (!response.ok) continue;
+        const rows = parseCsv(await response.text());
+        await attachObservations(rows);
+        if (rows.length === 24 && rows.every(row => row.obs && Object.values(row.obs).every(Number.isFinite))) {
+            balances.push({ path, ...dayBalance(rows) });
+        }
+    }
+    balanceEl.replaceChildren();
+    if (!balances.length) {
+        balanceEl.append(el("p", "Aucune prévision entièrement observée pour l'instant.", "note"));
+        return;
+    }
+    const metrics = [
+        { key: "tmin", label: "Température minimale", unit: "°C", digits: 1 },
+        { key: "tmax", label: "Température maximale", unit: "°C", digits: 1 },
+        { key: "rain", label: "Pluie cumulée sur 24 h", unit: "mm", digits: 1 },
+        { key: "humidity", label: "Humidité moyenne", unit: "%", digits: 0 },
+        { key: "pressure", label: "Pression moyenne", unit: "hPa", digits: 1 },
+        { key: "wind", label: "Vent moyen", unit: "km/h", digits: 1 }
+    ];
+    const average = values => values.reduce((a, b) => a + b, 0) / values.length;
+    balanceEl.append(el("p", `${balances.length} prévisions de 24 h entièrement observées. Erreur = prévu − observé.`, "note"));
+    balanceEl.append(dataTable(
+        ["Variable", "Prévu moyen", "Observé moyen", "Biais", "Erreur moyenne absolue", "Écart max."],
+        metrics.map(metric => {
+            const errors = balances.map(b => b[metric.key][0] - b[metric.key][1]);
+            const fmt = value => `${value.toFixed(metric.digits === 0 ? 1 : metric.digits)} ${metric.unit}`;
+            return [
+                metric.label,
+                fmt(average(balances.map(b => b[metric.key][0]))), fmt(average(balances.map(b => b[metric.key][1]))),
+                `${average(errors) >= 0 ? "+" : ""}${fmt(average(errors))}`,
+                fmt(average(errors.map(Math.abs))), fmt(Math.max(...errors.map(Math.abs)))
+            ];
+        })
+    ));
+    const wet = balances.filter(b => b.rain[1] >= 1);
+    const rainDays = balances.filter(b => (b.rain[0] >= 1) === (b.rain[1] >= 1)).length;
+    balanceEl.append(el("p", `Pluie ≥ 1 mm sur 24 h : bien prévue (présence ou absence) dans ${rainDays} cas sur ${balances.length} ; ${wet.length} prévisions ont été suivies d'au moins 1 mm.`, "note"));
+    const detail = el("div", undefined, "table-wrap");
+    detail.append(dataTable(
+        ["Émission", ...["Tmin", "Tmax", "Pluie"].map(name => `${name} prévu / observé`)],
+        [...balances].reverse().map(b => {
+            const [date, hour] = b.path.split("/")[2].replace(".csv", "").split("_");
+            const pair = (values, unit) => `${values[0].toFixed(1)} / ${values[1].toFixed(1)} ${unit}`;
+            return [`${date.split("-").reverse().join("/")} ${hour} h`, pair(b.tmin, "°C"), pair(b.tmax, "°C"), pair(b.rain, "mm")];
+        })
+    ));
+    balanceEl.append(detail);
+}
+
 async function init() {
     const index = await (await fetch(`${FORECAST_ROOT}/index.json`, { cache: "no-cache" })).json();
     if (!index.length) {
@@ -195,6 +269,7 @@ async function init() {
     hourlyStatus.textContent = "";
     const statsResponse = await fetch(`${FORECAST_ROOT}/stats.json`, { cache: "no-cache" });
     if (statsResponse.ok) showStats(await statsResponse.json());
+    await showBalance(sorted.slice().reverse());
 }
 
 init().catch(error => { hourlyStatus.textContent = error.message; });
