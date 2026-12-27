@@ -153,6 +153,12 @@ function prevailingDirection(rows) {
     return prevailing;
 }
 
+function directionShares(rows) {
+    const counts = DIRECTIONS.map(direction => rows.filter(row => row.WindAngle === direction).length);
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    return total ? counts.map(count => count / total) : null;
+}
+
 function aggregateDay(rows) {
     const values = {};
     const rainSamples = finiteValues(rows, "Rain");
@@ -174,6 +180,7 @@ function aggregateDay(rows) {
         }
     }
     values.WindAngle = prevailingDirection(rows);
+    values.WindShares = directionShares(rows);
     return values;
 }
 
@@ -420,8 +427,10 @@ function createRainChart(points, period) {
 
     const maxRain = Math.max(...rainValues, 0);
     const maxCumulative = rainValues.reduce((sum, value) => sum + value, 0);
-    const rainAxisMax = maxRain > 0 ? maxRain * 1.1 : 1;
-    const cumulativeAxisMax = maxCumulative > 0 ? maxCumulative * 1.1 : 1;
+    // Graduations entières : 4 intervalles d'un nombre entier de mm
+    const integerAxisMax = value => Math.max(1, Math.ceil(value / 4)) * 4;
+    const rainAxisMax = integerAxisMax(maxRain);
+    const cumulativeAxisMax = integerAxisMax(maxCumulative);
     const rainY = value => margin.top + (1 - value / rainAxisMax) * plotHeight;
     const cumulativeY = value => margin.top + (1 - value / cumulativeAxisMax) * plotHeight;
     const x = index => margin.left + (index + 0.5) * plotWidth / points.length;
@@ -442,10 +451,10 @@ function createRainChart(points, period) {
         }));
         svg.append(element("text", {
             x: margin.left - 8, y: yPos + 4, "text-anchor": "end", class: "axis-label"
-        }, rainTick.toFixed(1)));
+        }, rainTick.toFixed(0)));
         svg.append(element("text", {
             x: width - margin.right + 8, y: yPos + 4, "text-anchor": "start", class: "axis-label"
-        }, cumulativeTick.toFixed(1)));
+        }, cumulativeTick.toFixed(0)));
     }
     svg.append(element("text", {
         x: 14, y: margin.top + plotHeight / 2, "text-anchor": "middle",
@@ -522,7 +531,9 @@ function createDirectionChart(points, period) {
         role: "img",
         "aria-label": `Direction du vent ${period === "quotidien" ? "à chaque relevé" : "dominante par période"}`
     });
-    const x = index => margin.left + (points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
+    const x = period === "quotidien"
+        ? index => margin.left + (points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth)
+        : index => margin.left + (index + 0.5) * plotWidth / points.length;
     const y = direction => margin.top + (DIRECTIONS.indexOf(direction) + 0.5) * plotHeight / DIRECTIONS.length;
 
     DIRECTIONS.forEach((direction, index) => {
@@ -534,6 +545,30 @@ function createDirectionChart(points, period) {
             x: margin.left - 10, y: yPos + 4, "text-anchor": "end", class: "axis-label"
         }, direction));
     });
+
+    // Mensuel / annuel : histogramme des directions de chaque jour (ou mois),
+    // l'opacité d'une case est la part des relevés dans cette direction
+    if (period !== "quotidien") {
+        const columnWidth = plotWidth / points.length;
+        const cellHeight = plotHeight / DIRECTIONS.length;
+        points.forEach((point, index) => {
+            const shares = point.values.WindShares;
+            if (!shares) return;
+            shares.forEach((share, directionIndex) => {
+                if (!share) return;
+                const cell = element("rect", {
+                    x: margin.left + index * columnWidth + columnWidth * 0.1,
+                    y: margin.top + directionIndex * cellHeight + 1,
+                    width: columnWidth * 0.8,
+                    height: cellHeight - 2,
+                    fill: "#62d6c6",
+                    opacity: (0.15 + 0.85 * share).toFixed(2)
+                });
+                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des relevés`));
+                svg.append(cell);
+            });
+        });
+    }
 
     const labelEvery = Math.max(1, Math.ceil(points.length / (period === "quotidien" ? 6 : 8)));
     points.forEach((point, index) => {
@@ -553,7 +588,7 @@ function createDirectionChart(points, period) {
         const line = element("path", {
             d: `M ${x(index - 1)} ${y(previousDirection)} H ${x(index)} V ${y(currentDirection)}`,
             class: "series-line",
-            stroke: "#62d6c6"
+            stroke: period === "quotidien" ? "#62d6c6" : "#ffa63d"
         });
         line.append(element("title", {}, `${previous.label} : ${previousDirection}; ${current.label} : ${currentDirection}`));
         svg.append(line);
