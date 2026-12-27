@@ -67,6 +67,7 @@
       font: inherit;
       cursor: pointer;
     }
+    .month-field input { width: 42px; height: 42px; padding: 0; accent-color: #3b7197; cursor: pointer; }
     .hidden-field { display: none; }
     .date-nav { display: flex; gap: 6px; }
     .date-nav input { flex: 1; min-width: 0; }
@@ -177,6 +178,10 @@
         <label for="range-end">Fin</label>
         <input id="range-end" name="fin" type="date">
       </div>
+      <div class="field month-field hidden-field" id="month-field">
+        <label for="by-month" title="Afficher les observations mois par mois">M</label>
+        <input id="by-month" name="mois" type="checkbox" title="Afficher les observations mois par mois">
+      </div>
       <button type="submit">Afficher</button>
     </form>
     <p id="status" role="status" aria-live="polite">Chargement des relevés…</p>
@@ -188,6 +193,6 @@
       <p><a href="#">↑ Retour en haut</a></p>
     </section>
   </main>
-  <script src="./graphiques.js?v=20261227k"></script>
+  <script src="./graphiques.js?v=20261227l"></script>
 </body>
 </html>
