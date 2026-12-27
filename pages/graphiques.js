@@ -744,50 +744,195 @@ function chartData(kind, points, period) {
     };
 }
 
-// Tableau complet des mesures de la période : un relevé par ligne (quotidien) ou une ligne par jour / par mois
-function dataTable(points, period) {
-    const daily = period === "quotidien";
-    const label = daily ? "Heure" : period === "annuel" ? "Mois" : "Jour";
-    const columns = daily
-        ? [
-            ["Température (°C)", "Temperature"], ["Point de rosée (°C)", "Dew_point"], ["Humidité (%)", "Humidity"],
-            ["Pression (hPa)", "Pressure"], ["Pluie (mm)", "Rain"], ["Vent (km/h)", "WindStrength"],
-            ["Rafales (km/h)", "GustStrength"], ["Direction des rafales", "GustAngle"]
-        ]
-        : [
-            ["Température moy. (°C)", "Temperature"], ["Température min. (°C)", "TemperatureMin"], ["Température max. (°C)", "TemperatureMax"],
-            ["Humidité moy. (%)", "Humidity"], ["Humidité min. (%)", "HumidityMin"], ["Humidité max. (%)", "HumidityMax"],
-            ["Pression moy. (hPa)", "Pressure"], ["Pression min. (hPa)", "PressureMin"], ["Pression max. (hPa)", "PressureMax"],
-            ["Pluie (mm)", "Rain"], ["Vent moy. (km/h)", "WindStrength"], ["Rafale max (km/h)", "GustStrength"]
-        ];
-    const headers = [label, ...columns.map(([name]) => name)];
-    if (!daily) headers.push("Direction dominante des rafales");
-    const rows = points.map(point => {
-        const cells = [point.label, ...columns.map(([, key]) => formatCell(point.values[key]))];
-        if (!daily) {
-            const shares = point.values.GustShares;
-            cells.push(shares ? `${DIRECTIONS[shares.indexOf(Math.max(...shares))]} (${Math.round(Math.max(...shares) * 100)} %)` : "—");
-        }
-        return cells;
-    });
-    return { headers, rows };
+// Tableau récapitulatif coloré : une ligne par relevé (quotidien), par jour ou par mois, avec ligne « Bilan »
+const COLOR_STOPS = {
+    temperature: [[-10, 300, 75, 70], [0, 205, 100, 72], [10, 160, 100, 75], [16, 60, 100, 72], [25, 5, 75, 62], [32, 5, 80, 32], [42, 345, 70, 25]],
+    wind: [[0, 0, 0, 98], [10, 0, 0, 85], [30, 0, 0, 74], [60, 0, 0, 62]],
+    rain: [[0, 190, 100, 75], [2, 215, 100, 62], [8, 245, 100, 40], [20, 275, 90, 35], [40, 295, 80, 20]],
+    humidity: [[30, 140, 30, 96], [60, 140, 40, 85], [100, 140, 45, 62]],
+    pressure: [[980, 270, 40, 96], [1010, 270, 45, 85], [1040, 270, 45, 65]]
+};
+
+function scaleColor(kind, value) {
+    if (!Number.isFinite(value)) return null;
+    const stops = COLOR_STOPS[kind];
+    const clamped = Math.min(Math.max(value, stops[0][0]), stops[stops.length - 1][0]);
+    let index = 0;
+    while (index < stops.length - 2 && clamped > stops[index + 1][0]) index++;
+    const [v0, ...c0] = stops[index];
+    const [v1, ...c1] = stops[index + 1];
+    const ratio = (clamped - v0) / (v1 - v0);
+    const [h, sat, light] = c0.map((component, i) => component + (c1[i] - component) * ratio);
+    return { bg: `hsl(${h.toFixed(0)} ${sat.toFixed(0)}% ${light.toFixed(0)}%)`, dark: light < 45 };
 }
 
-function renderDataTable(points, period) {
+const mean = values => {
+    const numbers = values.filter(Number.isFinite);
+    return numbers.length ? numbers.reduce((sum, value) => sum + value, 0) / numbers.length : null;
+};
+const unit = (value, suffix, digits = 1) => Number.isFinite(value) ? `${value.toFixed(digits)} ${suffix}` : "—";
+const dominantDirection = rows => {
+    const shares = directionShares(rows, "GustAngle");
+    return shares ? DIRECTIONS[shares.indexOf(Math.max(...shares))] : "—";
+};
+const cell = (text, kind = null, value = null, extra = {}) => ({ text, color: kind ? scaleColor(kind, value) : null, ...extra });
+
+function dailyReadingsTable(rows) {
+    const groups = [
+        ["Température", ["Température", "Point de rosée"]], ["Humidité", ["Humidité"]], ["Pression", ["Pression"]],
+        ["Vent", ["Vent moyen", "Rafales", "Direction des rafales"]], ["Pluie", ["Sur 5 min", "Sur 24 h"]]
+    ];
+    return {
+        firstHeader: "Heure",
+        groups,
+        rows: rows.map((row, index) => [
+            cell(row.heure ? row.heure.slice(11, 16) : String(index)),
+            cell(unit(row.Temperature, "°C"), "temperature", row.Temperature),
+            cell(unit(row.Dew_point, "°C"), "temperature", row.Dew_point),
+            cell(unit(row.Humidity, "%", 0), "humidity", row.Humidity),
+            cell(unit(row.Pressure, "hPa"), "pressure", row.Pressure),
+            cell(unit(row.WindStrength, "km/h", 0), "wind", row.WindStrength),
+            cell(unit(row.GustStrength, "km/h", 0), "wind", row.GustStrength),
+            cell(DIRECTIONS.includes(row.GustAngle) ? row.GustAngle : "—", null, null, { bg: "hsl(120 80% 85%)" }),
+            cell(unit(row.Rain, "mm"), "rain", row.Rain),
+            cell(unit(row.Rain_24h, "mm"), "rain", row.Rain_24h)
+        ])
+    };
+}
+
+function summaryTable(period, dates, dailyRows) {
+    const monthly = period === "annuel";
+    const multiYear = dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
+    const days = dates.map((date, index) => {
+        const rows = dailyRows[index] || [];
+        return { date, rows, agg: rows.length ? aggregateDay(rows) : null };
+    });
+    const keys = [...new Set(days.map(day => monthly ? day.date.slice(0, 7) : day.date))];
+    const entries = keys.map(key => {
+        const members = days.filter(day => (monthly ? day.date.slice(0, 7) : day.date) === key && day.agg);
+        const rows = members.flatMap(day => day.rows);
+        let label = `${key.slice(8, 10)}/${key.slice(5, 7)}/${key.slice(0, 4)}`;
+        if (monthly) {
+            const [year, month] = key.split("-").map(Number);
+            label = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("fr-FR", { month: "long", ...(multiYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+        }
+        return { label, members, rows };
+    });
+    const extreme = (members, key, pick) => {
+        const found = members.filter(day => Number.isFinite(day.agg[key]));
+        if (!found.length) return null;
+        return found.reduce((best, day) => pick(day.agg[key], best.agg[key]) ? day : best);
+    };
+    const stats = ({ members, rows }) => {
+        const low = extreme(members, "TemperatureMin", (a, b) => a < b);
+        const high = extreme(members, "TemperatureMax", (a, b) => a > b);
+        const gust = extreme(members, "GustStrength", (a, b) => a > b);
+        const rain24 = finiteValues(rows, "Rain_24h");
+        return {
+            low: low && low.agg.TemperatureMin, lowDay: low && low.date,
+            lowMean: mean(members.map(day => day.agg.TemperatureMin)),
+            mean: mean(rows.map(row => row.Temperature)),
+            highMean: mean(members.map(day => day.agg.TemperatureMax)),
+            high: high && high.agg.TemperatureMax, highDay: high && high.date,
+            humidityMin: members.length ? Math.min(...finiteValues(rows, "Humidity")) : null,
+            humidity: mean(rows.map(row => row.Humidity)),
+            humidityMax: members.length ? Math.max(...finiteValues(rows, "Humidity")) : null,
+            pressureMin: members.length ? Math.min(...finiteValues(rows, "Pressure")) : null,
+            pressure: mean(rows.map(row => row.Pressure)),
+            pressureMax: members.length ? Math.max(...finiteValues(rows, "Pressure")) : null,
+            wind: mean(rows.map(row => row.WindStrength)),
+            direction: dominantDirection(rows),
+            gust: gust && gust.agg.GustStrength, gustDay: gust && gust.date,
+            rain24: rain24.length ? Math.max(...rain24) : null,
+            rain: members.length ? members.reduce((sum, day) => sum + (day.agg.Rain || 0), 0) : null
+        };
+    };
+    const finite = values => values.filter(Number.isFinite);
+    const safe = (fn, values) => finite(values).length ? fn(...finite(values)) : null;
+    const at = (value, suffix, day, digits = 1) => Number.isFinite(value) ? `${unit(value, suffix, digits)}${monthly && day ? ` le ${day.slice(8, 10)}` : ""}` : "—";
+    let running = 0;
+    const rows = entries.map(entry => {
+        const st = stats(entry);
+        running += st.rain || 0;
+        return { entry, st, cumulative: entry.members.length ? running : null };
+    });
+    const build = (label, st, cumulative, bilan = false) => [
+        cell(label, null, null, bilan ? { bg: "hsl(55 90% 65%)", bold: true } : {}),
+        cell(at(st.low, "°C", st.lowDay), "temperature", st.low),
+        ...(monthly ? [cell(unit(st.lowMean, "°C"), "temperature", st.lowMean)] : []),
+        cell(unit(st.mean, "°C"), "temperature", st.mean),
+        ...(monthly ? [cell(unit(st.highMean, "°C"), "temperature", st.highMean)] : []),
+        cell(at(st.high, "°C", st.highDay), "temperature", st.high),
+        cell(unit(st.humidityMin, "%", 0), "humidity", st.humidityMin),
+        cell(unit(st.humidity, "%", 0), "humidity", st.humidity),
+        cell(unit(st.humidityMax, "%", 0), "humidity", st.humidityMax),
+        cell(unit(st.pressureMin, "hPa"), "pressure", st.pressureMin),
+        cell(unit(st.pressure, "hPa"), "pressure", st.pressure),
+        cell(unit(st.pressureMax, "hPa"), "pressure", st.pressureMax),
+        cell(unit(st.wind, "km/h"), "wind", st.wind),
+        cell(st.direction, null, null, { bg: "hsl(120 80% 85%)" }),
+        cell(at(st.gust, "km/h", st.gustDay), "wind", st.gust),
+        cell(unit(st.rain24, "mm"), "rain", st.rain24),
+        cell(unit(st.rain, "mm"), "rain", st.rain),
+        cell(unit(cumulative, "mm"), null, null, { bg: "hsl(58 100% 83%)" })
+    ];
+    const tableRows = rows.map(({ entry, st, cumulative }) => build(entry.label, st, cumulative));
+    const all = rows.filter(row => row.entry.members.length);
+    if (all.length) {
+        const allMembers = all.flatMap(row => row.entry.members);
+        const allRows = allMembers.flatMap(day => day.rows);
+        const total = stats({ members: allMembers, rows: allRows });
+        const mins = rows.map(row => row.st);
+        total.lowMean = mean(mins.map(st => st.lowMean));
+        tableRows.push(build("Bilan", { ...total, rain: safe(Math.max, mins.map(st => st.rain)) }, all[all.length - 1].cumulative, true));
+    }
+    const temperature = monthly ? ["Tn absolue", "Tn moyenne", "moyenne", "Tx moyenne", "Tx absolue"] : ["minimale", "moyenne", "maximale"];
+    return {
+        firstHeader: monthly ? "Mois" : "Jour",
+        groups: [
+            ["Température à 2 m", temperature], ["Humidité", ["min.", "moyenne", "max."]], ["Pression", ["min.", "moyenne", "max."]],
+            ["Vent à 2 m", ["Moyen", "Direction", "Rafales"]], ["Pluie", ["max en 24h", monthly ? "mensuelle" : "journalière", "cumulée"]]
+        ],
+        rows: tableRows
+    };
+}
+
+function renderDataTable(period, dates, dailyRows) {
     const section = document.getElementById("tableau");
     const link = document.getElementById("table-link");
-    const { headers, rows } = dataTable(points, period);
+    const { firstHeader, groups, rows } = period === "quotidien" ? dailyReadingsTable(dailyRows[0] || []) : summaryTable(period, dates, dailyRows);
     const table = document.createElement("table");
-    const head = table.createTHead().insertRow();
-    for (const header of headers) {
+    const head = table.createTHead();
+    const top = head.insertRow();
+    const first = document.createElement("th");
+    first.textContent = firstHeader;
+    first.rowSpan = 2;
+    top.append(first);
+    const sub = head.insertRow();
+    for (const [title, columns] of groups) {
         const th = document.createElement("th");
-        th.textContent = header;
-        head.append(th);
+        th.textContent = title;
+        th.colSpan = columns.length;
+        top.append(th);
+        for (const column of columns) {
+            const subTh = document.createElement("th");
+            subTh.textContent = column;
+            sub.append(subTh);
+        }
     }
     const body = table.createTBody();
     for (const row of rows) {
         const tr = body.insertRow();
-        for (const cell of row) tr.insertCell().textContent = cell;
+        for (const item of row) {
+            const td = tr.insertCell();
+            td.textContent = item.text;
+            const background = item.bg || (item.color && item.color.bg);
+            if (background) {
+                td.style.background = background;
+                td.style.color = item.color && item.color.dark ? "#fff" : "#111";
+            }
+            if (item.bold) td.style.fontWeight = "bold";
+        }
     }
     section.querySelector(".table-wrap").replaceChildren(table);
     section.hidden = link.hidden = !rows.length;
@@ -923,7 +1068,7 @@ async function render() {
             makeEnlargeable(createRainChart(points, period), chartData({ rain: true }, points, period)),
             makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period))
         );
-        renderDataTable(points, period);
+        renderDataTable(period, dates, dailyRows);
         status.textContent = measurementCount
             ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${description}`
             : `Aucun relevé disponible pour ${description}. Vous pouvez choisir une période ultérieure; les graphiques se rempliront lorsque les fichiers de mesures existeront.`;
