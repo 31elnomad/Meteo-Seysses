@@ -1079,18 +1079,24 @@ function dailyReadingsTable(rows) {
     };
 }
 
-function summaryTable(period, dates, dailyRows) {
+function summaryTable(period, dates, dailyRows, hourly = false) {
     const monthly = period === "annuel";
     const multiYear = dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
-    const days = dates.map((date, index) => {
-        const rows = dailyRows[index] || [];
-        return { date, rows, agg: rows.length ? aggregateDay(rows) : null };
-    });
+    const days = hourly
+        ? [...(dailyRows[0] || []).reduce((groups, row) => {
+            const hour = String(row.heure || "").slice(11, 13);
+            if (/^\d{2}$/.test(hour)) groups.set(hour, [...(groups.get(hour) || []), row]);
+            return groups;
+        }, new Map())].sort(([a], [b]) => a.localeCompare(b)).map(([hour, rows]) => ({ date: hour, rows, agg: aggregateDay(rows) }))
+        : dates.map((date, index) => {
+            const rows = dailyRows[index] || [];
+            return { date, rows, agg: rows.length ? aggregateDay(rows) : null };
+        });
     const keys = [...new Set(days.map(day => monthly ? day.date.slice(0, 7) : day.date))];
     const entries = keys.map(key => {
         const members = days.filter(day => (monthly ? day.date.slice(0, 7) : day.date) === key && day.agg);
         const rows = members.flatMap(day => day.rows);
-        let label = `${key.slice(8, 10)}/${key.slice(5, 7)}/${key.slice(0, 4)}`;
+        let label = hourly ? `${key} h` : `${key.slice(8, 10)}/${key.slice(5, 7)}/${key.slice(0, 4)}`;
         if (monthly) {
             const [year, month] = key.split("-").map(Number);
             label = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("fr-FR", { month: "long", ...(multiYear ? { year: "numeric" } : {}), timeZone: "UTC" });
@@ -1167,19 +1173,19 @@ function summaryTable(period, dates, dailyRows) {
     }
     const temperature = monthly ? ["Tn absolue", "Tn moyenne", "moyenne", "Tx moyenne", "Tx absolue"] : ["minimale", "moyenne", "maximale"];
     return {
-        firstHeader: monthly ? "Mois" : "Jour",
+        firstHeader: monthly ? "Mois" : hourly ? "Heure" : "Jour",
         groups: [
             ["Température à 2 m", temperature], ["Humidité", ["min.", "moyenne", "max."]], ["Pression", ["min.", "moyenne", "max."]],
-            ["Vent à 2 m", ["Moyen", "Direction", "Rafales"]], ["Pluie", ["max en 24h", monthly ? "mensuelle" : "journalière", "cumulée"]]
+            ["Vent à 2 m", ["Moyen", "Direction", "Rafales"]], ["Pluie", ["max en 24h", monthly ? "mensuelle" : hourly ? "horaire" : "journalière", "cumulée"]]
         ],
         rows: tableRows
     };
 }
 
-function renderDataTable(period, dates, dailyRows) {
+function renderDataTable(period, dates, dailyRows, hourly = false) {
     const section = document.getElementById("tableau");
     const link = document.getElementById("table-link");
-    const { firstHeader, groups, rows } = period === "quotidien" ? dailyReadingsTable(dailyRows[0] || []) : summaryTable(period, dates, dailyRows);
+    const { firstHeader, groups, rows } = period === "quotidien" && !hourly ? dailyReadingsTable(dailyRows[0] || []) : summaryTable(period, dates, dailyRows, hourly);
     const table = document.createElement("table");
     const head = table.createTHead();
     const top = head.insertRow();
@@ -1353,7 +1359,7 @@ async function render() {
                 ["Jours de pluie par mois", THRESHOLDS.map((_, index) => index).filter(index => index >= 9)]
             ].map(([title, indices]) => makeEnlargeable(createThresholdChart(title, indices, dates, dailyRows), thresholdTable(indices, dates, dailyRows))) : [])
         );
-        renderDataTable(periodType.value === "quotidien" ? "quotidien" : period, dates, dailyRows);
+        renderDataTable(periodType.value === "quotidien" ? "quotidien" : period, dates, dailyRows, hourlyMode);
         status.textContent = measurementCount
             ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${description}`
             : `Aucun relevé disponible pour ${description}. Vous pouvez choisir une période ultérieure; les graphiques se rempliront lorsque les fichiers de mesures existeront.`;
