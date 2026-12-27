@@ -109,11 +109,30 @@ function getDates(period, selected) {
     return dates;
 }
 
+// Anciens fichiers (2024-10 à 2025) : colonnes en français, une seule direction (celle du vent,
+// utilisée aussi pour les rafales)
+const LEGACY_COLUMNS = {
+    "Date": "heure", "Température": "Temperature", "Humidité": "Humidity", "Point de rosée": "Dew_point",
+    "Windchill": "Windchill", "Direction": "WindAngle", "Vent": "WindStrength", "Rafales": "GustStrength",
+    "Pression": "Pressure", "Pluie 5min": "Rain", "Pluie 1h": "Rain_1h", "Pluie 3h": "Rain_3h",
+    "Pluie 6h": "Rain_6h", "Pluie 12h": "Rain_12h", "Pluie 24h": "Rain_24h"
+};
+
+function normalizeRows(rows) {
+    if (!rows.length || !("Date" in rows[0])) return rows;
+    return rows.map(row => {
+        const normalized = {};
+        for (const [legacy, name] of Object.entries(LEGACY_COLUMNS)) normalized[name] = row[legacy];
+        normalized.GustAngle = normalized.WindAngle;
+        return normalized;
+    });
+}
+
 async function loadDay(date) {
     const response = await fetch(csvPath(date));
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`Impossible de charger ${date} (HTTP ${response.status}).`);
-    return parseCsv(await response.text());
+    return normalizeRows(parseCsv(await response.text()));
 }
 
 async function loadPeriod(dates) {
