@@ -288,9 +288,22 @@ function createChart(series, points, period) {
         minimum -= 1;
         maximum += 1;
     }
-    const padding = (maximum - minimum) * 0.1;
-    minimum -= padding;
-    maximum += padding;
+    // Bornes arrondies : température au multiple de 5, vent de 0 à la dizaine au-dessus,
+    // humidité de 0 à 100, pression à la dizaine en dessous/au-dessus
+    const axisStep = { Temperature: 5, WindStrength: 10, Pressure: 10 }[series.key];
+    const fixedAxis = Boolean(axisStep) || series.key === "Humidity";
+    if (series.key === "Humidity") {
+        minimum = 0;
+        maximum = 100;
+    } else if (axisStep) {
+        minimum = series.key === "WindStrength" ? 0 : Math.floor(minimum / axisStep) * axisStep;
+        maximum = Math.ceil(maximum / axisStep) * axisStep;
+        if (minimum === maximum) maximum += axisStep;
+    } else {
+        const padding = (maximum - minimum) * 0.1;
+        minimum -= padding;
+        maximum += padding;
+    }
     const y = value => margin.top + (maximum - value) / (maximum - minimum) * plotHeight;
     const x = index => margin.left + (points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
     const chartTitle = dailyTemperatureChart ? "Température et point de rosée" : series.title;
@@ -336,9 +349,11 @@ function createChart(series, points, period) {
         });
     }
 
-    for (let tick = 0; tick <= 4; tick++) {
-        const value = maximum - (maximum - minimum) * tick / 4;
-        const yPos = margin.top + plotHeight * tick / 4;
+    const stepCount = axisStep ? Math.round((maximum - minimum) / axisStep) : 5;
+    const tickCount = !fixedAxis ? 4 : stepCount <= 8 ? stepCount : 4;
+    for (let tick = 0; tick <= tickCount; tick++) {
+        const value = maximum - (maximum - minimum) * tick / tickCount;
+        const yPos = margin.top + plotHeight * tick / tickCount;
         svg.append(element("line", { x1: margin.left, y1: yPos, x2: width - margin.right, y2: yPos, class: "grid-line" }));
         svg.append(element("text", { x: margin.left - 8, y: yPos + 4, "text-anchor": "end", class: "axis-label" }, value.toFixed(1)));
     }
