@@ -12,6 +12,13 @@ const SERIES = [
             { key: "Temperature", label: "Température", color: "#ffa63d" },
             { key: "Windchill", label: "Windchill", color: "#5ab0ff" },
             { key: "Humidex", label: "Humidex", color: "#ef5350" }
+        ],
+        periodTitle: "Températures extrêmes, windchill min. et humidex max.",
+        periodLines: [
+            { key: "TemperatureMin", label: "Température min.", color: "#5ab0ff" },
+            { key: "TemperatureMax", label: "Température max.", color: "#ef5350" },
+            { key: "WindchillMin", label: "Windchill min.", color: "#b39ddb" },
+            { key: "HumidexMax", label: "Humidex max.", color: "#ffa63d" }
         ]
     },
     { title: "Vent et rafales", unit: "km/h", color: "#8ecbff", key: "WindStrength", secondKey: "GustStrength", aggregate: "average", rangeColors: ["#ffffff", "#a9d8fa", "#1766b1"] },
@@ -292,9 +299,10 @@ function createChart(series, points, period) {
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const dailyTemperatureChart = series.key === "Temperature" && period === "quotidien";
-    const rangeChart = (period === "mensuel" || period === "annuel") && !series.lines;
+    const seriesLines = period === "quotidien" ? series.lines : series.periodLines;
+    const rangeChart = (period === "mensuel" || period === "annuel") && !seriesLines;
     const interval = period === "mensuel" ? "quotidienne" : "mensuelle";
-    const lines = series.lines || (dailyTemperatureChart
+    const lines = seriesLines || (dailyTemperatureChart
         ? [
             { key: "Temperature", label: "Température", color: series.color },
             { key: "Dew_point", label: "Point de rosée", color: "#62d6c6" }
@@ -312,7 +320,7 @@ function createChart(series, points, period) {
     const heading = document.createElement("h2");
     heading.textContent = rangeChart
         ? `${series.title} — moyenne ${interval} et amplitude (${series.unit})`
-        : dailyTemperatureChart ? "Température et point de rosée (°C)" : `${series.title} (${series.unit})`;
+        : dailyTemperatureChart ? "Température et point de rosée (°C)" : `${seriesLines && period !== "quotidien" ? series.periodTitle : series.title} (${series.unit})`;
     card.append(heading);
     if (rangeChart) {
         const legend = document.createElement("div");
@@ -455,6 +463,95 @@ function createChart(series, points, period) {
     }
     card.append(svg);
     return card;
+}
+
+const THRESHOLDS = [
+    { label: "Tn < -10", test: day => day.tmin < -10, color: "#7e57c2" },
+    { label: "Tn < -5", test: day => day.tmin < -5, color: "#3f51b5" },
+    { label: "Tn < 0", test: day => day.tmin < 0, color: "#42a5f5" },
+    { label: "Tn > 20", test: day => day.tmin > 20, color: "#ffb300" },
+    { label: "Tx < 0", test: day => day.tmax < 0, color: "#29b6f6" },
+    { label: "Tx > 25", test: day => day.tmax > 25, color: "#ff9800" },
+    { label: "Tx > 30", test: day => day.tmax > 30, color: "#f4511e" },
+    { label: "Tx > 35", test: day => day.tmax > 35, color: "#d32f2f" },
+    { label: "Tx > 40", test: day => day.tmax > 40, color: "#8d2a1f" },
+    { label: "Pluie > 0", test: day => day.rain > 0, color: "#80deea" },
+    { label: "Pluie ≥ 1", test: day => day.rain >= 1, color: "#26c6da" },
+    { label: "Pluie ≥ 5", test: day => day.rain >= 5, color: "#00acc1" },
+    { label: "Pluie ≥ 10", test: day => day.rain >= 10, color: "#1e88e5" },
+    { label: "Pluie ≥ 25", test: day => day.rain >= 25, color: "#3949ab" },
+    { label: "Pluie ≥ 50", test: day => day.rain >= 50, color: "#6a1b9a" }
+];
+
+function thresholdCounts(dates, dailyRows) {
+    const months = [...new Set(dates.map(date => date.slice(0, 7)))];
+    const perMonth = months.map(() => THRESHOLDS.map(() => 0));
+    dailyRows.forEach((rows, index) => {
+        if (!rows || !rows.length) return;
+        const values = aggregateDay(rows);
+        const day = { tmin: values.TemperatureMin, tmax: values.TemperatureMax, rain: values.Rain };
+        const month = months.indexOf(dates[index].slice(0, 7));
+        THRESHOLDS.forEach((threshold, i) => {
+            const known = threshold.label.startsWith("Tn") ? day.tmin : threshold.label.startsWith("Tx") ? day.tmax : day.rain;
+            if (Number.isFinite(known) && threshold.test(day)) perMonth[month][i]++;
+        });
+    });
+    return { months, perMonth, totals: THRESHOLDS.map((_, i) => perMonth.reduce((sum, row) => sum + row[i], 0)) };
+}
+
+function monthLabel(month) {
+    const [year, number] = month.split("-").map(Number);
+    return new Date(Date.UTC(year, number - 1, 1)).toLocaleDateString("fr-FR", { month: "short", year: "2-digit", timeZone: "UTC" });
+}
+
+function createThresholdChart(dates, dailyRows) {
+    const width = 900;
+    const height = 300;
+    const margin = { top: 24, right: 20, bottom: 70, left: 58 };
+    const plotWidth = width - margin.left - margin.right;
+    const plotHeight = height - margin.top - margin.bottom;
+    const card = document.createElement("article");
+    card.className = "chart-card";
+    const heading = document.createElement("h2");
+    heading.textContent = "Nombre de jours avec dépassement de seuil";
+    card.append(heading);
+    const { totals } = thresholdCounts(dates, dailyRows);
+    if (!dailyRows.some(rows => rows && rows.length)) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Aucun relevé disponible pour cette période.";
+        card.append(empty);
+        return card;
+    }
+    const step = Math.max(1, Math.ceil(Math.max(...totals, 1) / 5 / 5) * 5);
+    const maximum = Math.max(step, Math.ceil(Math.max(...totals) / step) * step);
+    const y = value => margin.top + (maximum - value) / maximum * plotHeight;
+    const slot = plotWidth / THRESHOLDS.length;
+    const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Nombre de jours par seuil" });
+    for (let value = 0; value <= maximum; value += step) {
+        svg.append(element("line", { x1: margin.left, x2: width - margin.right, y1: y(value), y2: y(value), class: "grid-line" }));
+        svg.append(element("text", { x: margin.left - 6, y: y(value) + 4, "text-anchor": "end", fill: "#aab4bf", "font-size": 11 }, String(value)));
+    }
+    THRESHOLDS.forEach((threshold, index) => {
+        const x = margin.left + index * slot;
+        const bar = element("rect", { x: x + slot * 0.12, y: y(totals[index]), width: slot * 0.76, height: plotHeight - (y(totals[index]) - margin.top), fill: threshold.color });
+        bar.append(element("title", {}, `${threshold.label} : ${totals[index]} jour${totals[index] > 1 ? "s" : ""}`));
+        svg.append(bar);
+        svg.append(element("text", { x: x + slot / 2, y: y(totals[index]) - 4, "text-anchor": "middle", fill: "#e6edf3", "font-size": 11 }, String(totals[index])));
+        const tx = x + slot / 2;
+        const ty = height - margin.bottom + 12;
+        svg.append(element("text", { x: tx, y: ty, "text-anchor": "end", fill: "#aab4bf", "font-size": 11, transform: `rotate(-40 ${tx} ${ty})` }, threshold.label));
+    });
+    card.append(svg);
+    return card;
+}
+
+function thresholdTable(dates, dailyRows) {
+    const { months, perMonth, totals } = thresholdCounts(dates, dailyRows);
+    return {
+        headers: ["Mois", ...THRESHOLDS.map(threshold => `${threshold.label} (jours)`)],
+        rows: [...months.map((month, index) => [monthLabel(month), ...perMonth[index]]), ["Total", ...totals]]
+    };
 }
 
 function createRainChart(points, period) {
@@ -828,9 +925,10 @@ function chartData(kind, points, period) {
     const label = daily ? "Heure" : period === "mensuel" ? "Jour" : "Mois";
     if (kind.series) {
         const { series } = kind;
-        const columns = series.lines ? series.lines.map(line => [line.label, line.key]) : [[series.title, series.key]];
+        const seriesLines = daily ? series.lines : series.periodLines;
+        const columns = seriesLines ? seriesLines.map(line => [line.label, line.key]) : [[series.title, series.key]];
         if (series.secondKey) columns.push([daily ? "Rafales" : "Rafale maximale", series.secondKey]);
-        if (!daily && !series.lines) columns.push(["Minimum", `${series.key}Min`], ["Maximum", `${series.key}Max`]);
+        if (!daily && !seriesLines) columns.push(["Minimum", `${series.key}Min`], ["Maximum", `${series.key}Max`]);
         return {
             headers: [label, ...columns.map(([name]) => `${name} (${series.unit})`)],
             rows: points.map(point => [point.label, ...columns.map(([, key]) => formatCell(point.values[key]))])
@@ -1178,7 +1276,9 @@ async function render() {
         const points = buildPoints(period, dates, dailyRows);
         const measurementCount = dailyRows.reduce((total, rows) => total + (rows ? rows.length : 0), 0);
         charts.replaceChildren(
-            ...SERIES.map(series => makeEnlargeable(createChart(series, points, period), chartData({ series }, points, period))),
+            ...SERIES.map(series => series.lines && period === "annuel"
+                ? makeEnlargeable(createThresholdChart(dates, dailyRows), thresholdTable(dates, dailyRows))
+                : makeEnlargeable(createChart(series, points, period), chartData({ series }, points, period))),
             makeEnlargeable(createRainChart(points, period), chartData({ rain: true }, points, period)),
             makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period)),
             makeEnlargeable(createWindRoseChart(dailyRows), windRoseTable(dailyRows))
