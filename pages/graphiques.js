@@ -232,7 +232,6 @@ function paletteColor(value, scaleMax) {
     const step = Math.min(COLOR_STEPS - 1, Math.floor(Math.max(0, value) / scaleMax * COLOR_STEPS));
     return `hsl(${Math.round(270 * (1 - step / (COLOR_STEPS - 1)))}, 85%, 55%)`;
 }
-const gustColor = strength => paletteColor(strength, GUST_SCALE_MAX);
 // Mensuel / annuel : même palette pour la part des rafales, de 0 à 60 %
 const SHARE_SCALE_MAX = 0.6;
 
@@ -951,14 +950,25 @@ function createDirectionChart(points, period) {
 
     if (period === "quotidien") {
         // Nuage de points des rafales : heure en X, direction en Y ; taille et couleur
-        // (50 teintes, du violet à 0 km/h au rouge à 70 km/h) dépendent de la rafale
+        // (mêmes classes que la rose des vents) dépendent de la rafale
+        const legend = document.createElement("div");
+        legend.className = "legend";
+        ROSE_CLASSES.forEach(rose => {
+            const item = document.createElement("span");
+            const swatch = document.createElement("i");
+            swatch.style.cssText = `width:10px;height:10px;border-radius:50%;background:${rose.color}`;
+            item.append(swatch, document.createTextNode(`${rose.label} km/h`));
+            legend.append(item);
+        });
+        heading.after(legend);
+        const roseColor = strength => ROSE_CLASSES.reduce((color, rose) => strength >= rose.min ? rose.color : color, ROSE_CLASSES[0].color);
         const radius = strength => 2 + 6 * Math.min(1, Math.max(0, strength) / GUST_SCALE_MAX);
         points.forEach((point, index) => {
             const angle = point.values.GustAngle;
             const strength = point.values.GustStrength;
             if (!DIRECTIONS.includes(angle) || !Number.isFinite(strength)) return;
             const dot = element("circle", {
-                cx: x(index), cy: y(angle), r: radius(strength), fill: gustColor(strength), opacity: "0.85"
+                cx: x(index), cy: y(angle), r: radius(strength), fill: roseColor(strength), stroke: "#252b33", "stroke-width": 0.5, opacity: "0.85"
             });
             dot.append(element("title", {}, `${point.label} — rafale ${strength} km/h, ${angle}`));
             svg.append(dot);
