@@ -595,12 +595,19 @@ function createDirectionChart(points, period) {
                 cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des rafales${Number.isFinite(gust) ? `, rafale maximale ${gust} km/h` : ""}${isDominant ? " (direction dominante)" : ""}${isMax ? " — maximum de la période" : ""}`));
                 svg.append(cell);
                 if (Number.isFinite(gust)) {
+                    const cx = margin.left + (index + 0.5) * columnWidth;
+                    const cy = margin.top + (directionIndex + 0.5) * cellHeight;
+                    if (isMax) {
+                        svg.append(element("rect", {
+                            x: cx - 11, y: cy - 6, width: 22, height: 12, rx: 3,
+                            fill: "#000", stroke: "#fff", "stroke-width": 1, "pointer-events": "none"
+                        }));
+                    }
                     svg.append(element("text", {
-                        x: margin.left + (index + 0.5) * columnWidth,
-                        y: margin.top + (directionIndex + 0.5) * cellHeight + 3,
+                        x: cx, y: cy + 3,
                         "text-anchor": "middle", "font-size": 9, "font-weight": isMax ? "bold" : "normal",
-                        fill: isMax ? "#ffe600" : "#fff",
-                        stroke: "#000", "stroke-width": 2, "paint-order": "stroke",
+                        fill: "#fff",
+                        ...(isMax ? {} : { stroke: "#000", "stroke-width": 2, "paint-order": "stroke" }),
                         "pointer-events": "none"
                     }, String(Math.round(gust))));
                 }
@@ -616,9 +623,8 @@ function createDirectionChart(points, period) {
         const value = document.createElement("span");
         value.textContent = "Valeur : rafale max (km/h)";
         const maxLabel = document.createElement("span");
-        maxLabel.textContent = period === "mensuel" ? "Jaune : maximum du jour" : "Jaune : maximum du mois";
-        maxLabel.style.color = "#ffe600";
-        const frame = document.createElement("span");
+        maxLabel.textContent = period === "mensuel" ? "Fond noir : maximum du jour" : "Fond noir : maximum du mois";
+                const frame = document.createElement("span");
         frame.textContent = "Cadre blanc : direction dominante";
         legend.append(scale, value, maxLabel, frame);
         heading.after(legend);
