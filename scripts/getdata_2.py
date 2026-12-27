@@ -56,6 +56,8 @@ def netatmo_get(url, headers, params=None, tries=4):        # <-- NOUVELLE FONCT
         if r.status_code not in (429, 500, 502, 503):
             r.raise_for_status()
             return r
+        if i == tries - 1:
+            break
         wait = 30 * (i + 1)
         print(f"Netatmo répond {r.status_code}, nouvel essai dans {wait} s")
         time.sleep(wait)
@@ -108,9 +110,8 @@ def get_measures_between(start, end, scale="5min"):
                           "date_begin": begin, "date_end": t1, "limit": 1024, "optimize": "false"}
                 if module_id:
                     params["module_id"] = module_id
-                r = requests.get("https://api.netatmo.com/api/getmeasure",
-                                 headers=headers, params=params, timeout=60)
-                r.raise_for_status()
+                r = netatmo_get("https://api.netatmo.com/api/getmeasure",
+                                headers=headers, params=params)
                 body = r.json()["body"]
                 if not body:
                     break
