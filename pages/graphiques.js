@@ -647,6 +647,122 @@ function formatPeriod(period, value) {
     return value;
 }
 
+function formatCell(value, digits = 1) {
+    if (Number.isFinite(value)) return value.toFixed(digits);
+    return typeof value === "string" && value ? value : "—";
+}
+
+// Tableau des valeurs tracées dans un graphique : { headers, rows }
+function chartData(kind, points, period) {
+    const daily = period === "quotidien";
+    const label = daily ? "Heure" : period === "mensuel" ? "Jour" : "Mois";
+    if (kind.series) {
+        const { series } = kind;
+        const columns = [[series.title, series.key]];
+        if (series.secondKey) columns.push([daily ? "Rafales" : "Rafale maximale", series.secondKey]);
+        if (!daily) columns.push(["Minimum", `${series.key}Min`], ["Maximum", `${series.key}Max`]);
+        return {
+            headers: [label, ...columns.map(([name]) => `${name} (${series.unit})`)],
+            rows: points.map(point => [point.label, ...columns.map(([, key]) => formatCell(point.values[key]))])
+        };
+    }
+    if (kind.rain) {
+        return {
+            headers: [label, "Pluie (mm)"],
+            rows: points.map(point => [point.label, formatCell(point.values.Rain)])
+        };
+    }
+    if (daily) {
+        return {
+            headers: [label, "Direction des rafales", "Rafale (km/h)"],
+            rows: points.map(point => [point.label, formatCell(point.values.GustAngle), formatCell(point.values.GustStrength, 0)])
+        };
+    }
+    return {
+        headers: [label, ...DIRECTIONS.map(direction => `${direction} (km/h, %)`)],
+        rows: points.map(point => [point.label, ...DIRECTIONS.map((direction, index) => {
+            const gust = point.values.GustMaxByDirection?.[index];
+            const share = point.values.GustShares?.[index];
+            return Number.isFinite(gust) ? `${Math.round(gust)} km/h, ${Math.round(share * 100)} %` : "—";
+        })])
+    };
+}
+
+function openChartModal(card, data) {
+    const overlay = document.createElement("div");
+    overlay.className = "chart-modal";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    const panel = document.createElement("div");
+    panel.className = "chart-modal-panel";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "chart-modal-close";
+    close.textContent = "Fermer ✕";
+    const enlarged = card.cloneNode(true);
+    enlarged.classList.add("chart-enlarged");
+    enlarged.removeAttribute("tabindex");
+    enlarged.removeAttribute("role");
+    const toggle = document.createElement("a");
+    toggle.href = "#";
+    toggle.className = "chart-data-link";
+    toggle.textContent = "Voir les données";
+    const wrapper = document.createElement("div");
+    wrapper.className = "chart-data";
+    wrapper.hidden = true;
+    const table = document.createElement("table");
+    const head = table.createTHead().insertRow();
+    for (const header of data.headers) {
+        const th = document.createElement("th");
+        th.textContent = header;
+        head.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of data.rows) {
+        const tr = body.insertRow();
+        for (const value of row) tr.insertCell().textContent = value;
+    }
+    wrapper.append(table);
+    toggle.addEventListener("click", event => {
+        event.preventDefault();
+        wrapper.hidden = !wrapper.hidden;
+        toggle.textContent = wrapper.hidden ? "Voir les données" : "Masquer les données";
+        if (!wrapper.hidden) wrapper.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+    const dismiss = () => {
+        overlay.remove();
+        document.body.classList.remove("modal-open");
+        document.removeEventListener("keydown", onKey);
+        card.focus();
+    };
+    const onKey = event => { if (event.key === "Escape") dismiss(); };
+    close.addEventListener("click", dismiss);
+    overlay.addEventListener("click", event => { if (event.target === overlay) dismiss(); });
+    document.addEventListener("keydown", onKey);
+    panel.append(close, enlarged, toggle, wrapper);
+    overlay.append(panel);
+    document.body.classList.add("modal-open");
+    document.body.append(overlay);
+    close.focus();
+}
+
+function makeEnlargeable(card, data) {
+    if (!card.querySelector("svg")) return card;
+    card.classList.add("chart-clickable");
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `Agrandir : ${card.querySelector("h2").textContent}`);
+    const open = () => openChartModal(card, data);
+    card.addEventListener("click", open);
+    card.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            open();
+        }
+    });
+    return card;
+}
+
 async function render() {
     const period = periodType.value;
     const selected = periodValue.value;
@@ -662,9 +778,9 @@ async function render() {
         const points = buildPoints(period, dates, dailyRows);
         const measurementCount = dailyRows.reduce((total, rows) => total + (rows ? rows.length : 0), 0);
         charts.replaceChildren(
-            ...SERIES.map(series => createChart(series, points, period)),
-            createRainChart(points, period),
-            createDirectionChart(points, period)
+            ...SERIES.map(series => makeEnlargeable(createChart(series, points, period), chartData({ series }, points, period))),
+            makeEnlargeable(createRainChart(points, period), chartData({ rain: true }, points, period)),
+            makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period))
         );
         status.textContent = measurementCount
             ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${formatPeriod(period, selected)}`
