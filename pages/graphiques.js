@@ -61,7 +61,7 @@ function setDefaultPeriod() {
 function updatePeriodInput(resetValue) {
     const custom = periodType.value === "personnalise";
     document.getElementById("month-field").classList.toggle("hidden-field", !custom && periodType.value !== "annuel");
-    document.getElementById("hour-field").classList.toggle("hidden-field", periodType.value !== "quotidien" && periodType.value !== "mensuel");
+    document.getElementById("hour-field").classList.toggle("hidden-field", periodType.value !== "quotidien");
     if (resetValue) byMonth.checked = byHour.checked = false;
     else {
         const query = new URLSearchParams(location.search);
@@ -1313,7 +1313,7 @@ async function render() {
     const custom = periodType.value === "personnalise";
     const monthly = byMonth.checked && (custom || periodType.value === "annuel");
     // « annuel » désigne ici l'agrégation par mois, « mensuel » l'agrégation par jour
-    hourlyMode = byHour.checked && (periodType.value === "quotidien" || periodType.value === "mensuel");
+    hourlyMode = byHour.checked && periodType.value === "quotidien";
     const period = custom || periodType.value === "annuel" ? (monthly ? "annuel" : "mensuel") : hourlyMode ? "mensuel" : periodType.value;
     const selected = custom ? `${rangeStart.value}/${rangeEnd.value}` : periodValue.value;
     charts.replaceChildren();
