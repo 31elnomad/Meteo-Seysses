@@ -32,6 +32,8 @@ const periodType = document.getElementById("period-type");
 const periodValue = document.getElementById("period-value");
 const periodLabel = document.getElementById("period-label");
 const byMonth = document.getElementById("by-month");
+const byHour = document.getElementById("by-hour");
+let hourlyMode = false;
 const rangeStart = document.getElementById("range-start");
 const rangeEnd = document.getElementById("range-end");
 const status = document.getElementById("status");
@@ -59,8 +61,13 @@ function setDefaultPeriod() {
 function updatePeriodInput(resetValue) {
     const custom = periodType.value === "personnalise";
     document.getElementById("month-field").classList.toggle("hidden-field", !custom && periodType.value !== "annuel");
-    if (resetValue) byMonth.checked = false;
-    else if (new URLSearchParams(location.search).get("mois") === "1") byMonth.checked = true;
+    document.getElementById("hour-field").classList.toggle("hidden-field", periodType.value !== "quotidien" && periodType.value !== "mensuel");
+    if (resetValue) byMonth.checked = byHour.checked = false;
+    else {
+        const query = new URLSearchParams(location.search);
+        if (query.get("mois") === "1") byMonth.checked = true;
+        if (query.get("heures") === "1") byHour.checked = true;
+    }
     periodValue.closest(".field").classList.toggle("hidden-field", custom);
     document.querySelectorAll(".range-field").forEach(field => field.classList.toggle("hidden-field", !custom));
     if (custom) {
@@ -264,6 +271,23 @@ function buildPoints(period, dates, dailyRows) {
             values: row
         }));
     }
+    if (hourlyMode) {
+        const hours = [];
+        dailyRows.forEach((rows, dateIndex) => {
+            const groups = new Map();
+            for (const row of rows || []) {
+                const hour = String(row.heure || "").slice(11, 13);
+                if (!/^\d{2}$/.test(hour)) continue;
+                if (!groups.has(hour)) groups.set(hour, []);
+                groups.get(hour).push(row);
+            }
+            for (const [hour, hourRows] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+                const date = dates[dateIndex];
+                hours.push({ label: dates.length === 1 ? `${hour} h` : `${date.slice(8, 10)}/${date.slice(5, 7)} ${hour}h`, values: aggregateDay(hourRows) });
+            }
+        });
+        return hours;
+    }
     if (period === "annuel") {
         const months = [...new Set(dates.map(date => date.slice(0, 7)))];
         const multiYear = dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
@@ -301,7 +325,7 @@ function createChart(series, points, period) {
     const dailyTemperatureChart = series.key === "Temperature" && period === "quotidien";
     const seriesLines = period === "quotidien" ? series.lines : series.periodLines;
     const rangeChart = (period === "mensuel" || period === "annuel") && !seriesLines;
-    const interval = period === "mensuel" ? "quotidienne" : "mensuelle";
+    const interval = period === "mensuel" ? (hourlyMode ? "horaire" : "quotidienne") : "mensuelle";
     const lines = seriesLines || (dailyTemperatureChart
         ? [
             { key: "Temperature", label: "Température", color: series.color },
@@ -909,7 +933,7 @@ function createDirectionChart(points, period) {
         const value = document.createElement("span");
         value.textContent = "Valeur : rafale max (km/h)";
         const maxLabel = document.createElement("span");
-        maxLabel.textContent = period === "mensuel" ? "Noir : maximum du jour" : "Noir : maximum du mois";
+        maxLabel.textContent = period === "mensuel" ? (hourlyMode ? "Noir : maximum de l'heure" : "Noir : maximum du jour") : "Noir : maximum du mois";
                 const frame = document.createElement("span");
         frame.textContent = "Cadre blanc : direction dominante (trait blanc si les colonnes sont étroites)";
         legend.append(scale, value, maxLabel, frame);
@@ -965,7 +989,7 @@ function formatCell(value, digits = 1) {
 // Tableau des valeurs tracées dans un graphique : { headers, rows }
 function chartData(kind, points, period) {
     const daily = period === "quotidien";
-    const label = daily ? "Heure" : period === "mensuel" ? "Jour" : "Mois";
+    const label = daily || hourlyMode ? "Heure" : period === "mensuel" ? "Jour" : "Mois";
     if (kind.series) {
         const { series } = kind;
         const seriesLines = daily ? series.lines : series.periodLines;
@@ -1289,7 +1313,8 @@ async function render() {
     const custom = periodType.value === "personnalise";
     const monthly = byMonth.checked && (custom || periodType.value === "annuel");
     // « annuel » désigne ici l'agrégation par mois, « mensuel » l'agrégation par jour
-    const period = custom || periodType.value === "annuel" ? (monthly ? "annuel" : "mensuel") : periodType.value;
+    hourlyMode = byHour.checked && (periodType.value === "quotidien" || periodType.value === "mensuel");
+    const period = custom || periodType.value === "annuel" ? (monthly ? "annuel" : "mensuel") : hourlyMode ? "mensuel" : periodType.value;
     const selected = custom ? `${rangeStart.value}/${rangeEnd.value}` : periodValue.value;
     charts.replaceChildren();
     document.getElementById("tableau").hidden = document.getElementById("table-link").hidden = true;
@@ -1328,7 +1353,7 @@ async function render() {
                 ["Jours de pluie par mois", THRESHOLDS.map((_, index) => index).filter(index => index >= 9)]
             ].map(([title, indices]) => makeEnlargeable(createThresholdChart(title, indices, dates, dailyRows), thresholdTable(indices, dates, dailyRows))) : [])
         );
-        renderDataTable(period, dates, dailyRows);
+        renderDataTable(periodType.value === "quotidien" ? "quotidien" : period, dates, dailyRows);
         status.textContent = measurementCount
             ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${description}`
             : `Aucun relevé disponible pour ${description}. Vous pouvez choisir une période ultérieure; les graphiques se rempliront lorsque les fichiers de mesures existeront.`;
@@ -1336,6 +1361,7 @@ async function render() {
             ? new URLSearchParams({ periode: "personnalise", debut: rangeStart.value, fin: rangeEnd.value })
             : new URLSearchParams({ periode: periodType.value, date: selected });
         if (monthly) params.set("mois", "1");
+        if (hourlyMode) params.set("heures", "1");
         history.replaceState(null, "", `${location.pathname}?${params}`);
     } catch (error) {
         if (token !== renderToken) return;
@@ -1356,6 +1382,7 @@ periodValue.addEventListener("change", render);
 rangeStart.addEventListener("change", render);
 rangeEnd.addEventListener("change", render);
 byMonth.addEventListener("change", render);
+byHour.addEventListener("change", render);
 
 function shiftPeriod(offset) {
     const now = todayParts();
