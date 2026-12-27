@@ -357,7 +357,7 @@ function createChart(series, points, period) {
     }
 
     const stepCount = axisStep ? Math.round((maximum - minimum) / axisStep) : 5;
-    const tickCount = !fixedAxis ? 4 : stepCount <= 8 ? stepCount : 4;
+    const tickCount = !fixedAxis ? 4 : series.key === "Temperature" || stepCount <= 8 ? stepCount : 4;
     for (let tick = 0; tick <= tickCount; tick++) {
         const value = maximum - (maximum - minimum) * tick / tickCount;
         const yPos = margin.top + plotHeight * tick / tickCount;
