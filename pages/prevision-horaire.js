@@ -41,11 +41,51 @@ function parseCsv(text) {
     });
 }
 
+// Observations horaires (data/AAAA/MM/AAAA-MM-JJ.csv) des jours couverts par une prévision
+const observationCache = {};
+async function loadObservations(day) {
+    if (!observationCache[day]) {
+        observationCache[day] = fetch(`../data/${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`, { cache: "no-cache" })
+            .then(response => response.ok ? response.text() : "")
+            .then(text => {
+                const hours = {};
+                if (!text) return hours;
+                const [head, ...lines] = text.trim().split(/\r?\n/);
+                const headers = head.split(",");
+                for (const line of lines) {
+                    const values = line.split(",");
+                    const row = Object.fromEntries(headers.map((h, i) => [h, values[i]]));
+                    const hour = String(row.heure).slice(0, 13);
+                    (hours[hour] ||= []).push(row);
+                }
+                const mean = (rows, key) => {
+                    const numbers = rows.map(r => Number(r[key])).filter(Number.isFinite);
+                    return numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null;
+                };
+                return Object.fromEntries(Object.entries(hours).filter(([, rows]) => rows.length >= 6).map(([hour, rows]) => [
+                    hour.replace("T", " ") + ":00",
+                    {
+                        Temperature: mean(rows, "Temperature"), Humidity: mean(rows, "Humidity"), Pressure: mean(rows, "Pressure"),
+                        WindStrength: mean(rows, "WindStrength"),
+                        Rain: rows.reduce((sum, r) => sum + (Number(r.Rain) || 0), 0)
+                    }
+                ]));
+            });
+    }
+    return observationCache[day];
+}
+
+async function attachObservations(rows) {
+    const days = [...new Set(rows.map(row => row.heure.slice(0, 10)))];
+    const observed = Object.assign({}, ...await Promise.all(days.map(loadObservations)));
+    rows.forEach(row => { row.obs = observed[row.heure] || null; });
+}
+
 function chart(variable, rows) {
     const width = 420;
     const height = 190;
     const margin = { top: 14, right: 12, bottom: 28, left: 46 };
-    const values = rows.map(row => row[variable.key]);
+    const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null]).filter(Number.isFinite);
     let min = Math.min(...values);
     let max = Math.max(...values);
     if (variable.bars) min = 0;
@@ -65,12 +105,18 @@ function chart(variable, rows) {
             svg.append(svgEl("text", { x: px(i), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`));
         }
     });
+    const observedRows = rows.map((row, i) => ({ row, i })).filter(({ row }) => row.obs && Number.isFinite(row.obs[variable.key]));
     if (variable.bars) {
         const barWidth = (width - margin.left - margin.right) / rows.length * 0.7;
         rows.forEach((row, i) => {
             const bar = svgEl("rect", { x: px(i) - barWidth / 2, y: py(row.Rain), width: barWidth, height: Math.max(0, py(0) - py(row.Rain)), fill: variable.color });
             bar.append(svgEl("title", {}, `${row.heure} : ${row.Rain} mm`));
             svg.append(bar);
+        });
+        observedRows.forEach(({ row, i }) => {
+            const obs = svgEl("rect", { x: px(i) - barWidth / 2, y: py(row.obs.Rain), width: barWidth, height: Math.max(0, py(0) - py(row.obs.Rain)), fill: "none", stroke: "#fff", "stroke-width": 1.5 });
+            obs.append(svgEl("title", {}, `${row.heure} : observé ${row.obs.Rain.toFixed(1)} mm`));
+            svg.append(obs);
         });
     } else {
         svg.append(svgEl("polyline", { points: rows.map((row, i) => `${px(i)},${py(row[variable.key])}`).join(" "), fill: "none", stroke: variable.color, "stroke-width": 2 }));
@@ -79,6 +125,14 @@ function chart(variable, rows) {
             dot.append(svgEl("title", {}, `${row.heure} : ${row[variable.key]} ${variable.unit}`));
             svg.append(dot);
         });
+        if (observedRows.length) {
+            svg.append(svgEl("polyline", { points: observedRows.map(({ row, i }) => `${px(i)},${py(row.obs[variable.key])}`).join(" "), fill: "none", stroke: "#ffffff", "stroke-width": 2 }));
+            observedRows.forEach(({ row, i }) => {
+                const dot = svgEl("circle", { cx: px(i), cy: py(row.obs[variable.key]), r: 2.5, fill: "#ffffff" });
+                dot.append(svgEl("title", {}, `${row.heure} : observé ${row.obs[variable.key].toFixed(variable.digits)} ${variable.unit}`));
+                svg.append(dot);
+            });
+        }
     }
     const card = el("article", undefined, "chart");
     card.append(el("h3", `${variable.label} (${variable.unit})`), svg);
@@ -102,10 +156,12 @@ async function showForecast(path) {
     const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
     if (!response.ok) throw new Error(`Prévision introuvable (${path}).`);
     const rows = parseCsv(await response.text());
+    await attachObservations(rows);
     chartsEl.replaceChildren(...VARIABLES.map(variable => chart(variable, rows)));
     tableEl.replaceChildren(dataTable(
-        ["Heure", ...VARIABLES.map(v => `${v.label} (${v.unit})`)],
-        rows.map(row => [row.heure.slice(5, 16).replace("-", "/").replace(" ", " à "), ...VARIABLES.map(v => row[v.key].toFixed(v.digits))])
+        ["Heure", ...VARIABLES.map(v => `${v.label} (${v.unit}) prévu / observé`)],
+        rows.map(row => [row.heure.slice(5, 16).replace("-", "/").replace(" ", " à "), ...VARIABLES.map(v =>
+            `${row[v.key].toFixed(v.digits)} / ${row.obs && Number.isFinite(row.obs[v.key]) ? row.obs[v.key].toFixed(v.digits) : "—"}`)])
     ));
 }
 
