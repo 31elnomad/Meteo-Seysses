@@ -10,7 +10,16 @@
     nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
     nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
     nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
-    main { max-width: 760px; margin: 72px auto; padding: 0 20px; text-align: center; }
+    main { max-width: 860px; margin: 40px auto; padding: 0 20px; text-align: center; }
+    h2 { margin-top: 32px; font-size: 20px; }
+    .note { font-size: 14px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .card { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 14px; }
+    .card .label { display: block; font-size: 13px; color: #b7c0ca; margin-bottom: 6px; }
+    .card strong { font-size: 24px; color: #8ecbff; }
+    table { border-collapse: collapse; margin: 12px auto; font-size: 14px; }
+    th, td { border: 1px solid #3b4652; padding: 6px 10px; }
+    th { background: #252b33; }
     p { color: #b7c0ca; line-height: 1.6; }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } }
   </style>
@@ -23,7 +32,10 @@
   </nav>
   <main>
     <h1>Prévision météo</h1>
-    <p>Cette page accueillera les prévisions météo.</p>
+    <p>Prévision du lendemain par régression statistique entraînée sur tes propres observations.</p>
+    <p id="status">Chargement de l'historique…</p>
+    <div id="result"></div>
   </main>
+  <script src="./prevision.js?v=1"></script>
 </body>
 </html>
