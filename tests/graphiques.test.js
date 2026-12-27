@@ -124,3 +124,30 @@ test("les données absentes ne deviennent pas des valeurs zéro", () => {
     assert.equal(points[1].values.TemperatureMin, null);
     assert.equal(find(createChart(SERIES[0], points, "mensuel"), "rect").length, 1);
 });
+
+test("les couleurs des bandes et leurs légendes correspondent à chaque mesure", () => {
+    const points = [{
+        label: "01",
+        values: {
+            Temperature: 10, TemperatureMin: 5, TemperatureMax: 15,
+            WindStrength: 5, WindStrengthMin: 0, WindStrengthMax: 10,
+            Humidity: 50, HumidityMin: 20, HumidityMax: 80,
+            Pressure: 1010, PressureMin: 1000, PressureMax: 1020
+        }
+    }];
+    const expected = [
+        ["#3b82f6", "#f3f4f6", "#ef5350"],
+        ["#ffffff", "#a9d8fa", "#1766b1"],
+        ["#ffffff", "#b9e8c5", "#287a3e"],
+        ["#ffffff", "#d9c6f4", "#7650a8"]
+    ];
+    for (const [index, series] of SERIES.entries()) {
+        for (const period of ["mensuel", "annuel"]) {
+            const chart = createChart(series, points, period);
+            const stops = find(chart, "stop").map(stop => stop.attributes["stop-color"]);
+            assert.deepEqual(stops, [...expected[index]].reverse());
+            const legend = find(chart, "i").find(item => item.className === "legend-range");
+            assert.equal(legend.style.background, `linear-gradient(to top, ${expected[index].join(", ")})`);
+        }
+    }
+});

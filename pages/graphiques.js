@@ -4,10 +4,10 @@ const DATA_ROOT = "../data";
 const FIRST_DATA_YEAR = 2023;
 const PERIODS = ["quotidien", "mensuel", "annuel"];
 const SERIES = [
-    { title: "Température", unit: "°C", color: "#ffa63d", key: "Temperature", aggregate: "average" },
-    { title: "Vent et rafales", unit: "km/h", color: "#8ecbff", key: "WindStrength", secondKey: "GustStrength", aggregate: "average" },
-    { title: "Humidité", unit: "%", color: "#c8f03c", key: "Humidity", aggregate: "average" },
-    { title: "Pression", unit: "hPa", color: "#d4b5ff", key: "Pressure", aggregate: "average" }
+    { title: "Température", unit: "°C", color: "#ffa63d", key: "Temperature", aggregate: "average", rangeColors: ["#3b82f6", "#f3f4f6", "#ef5350"] },
+    { title: "Vent et rafales", unit: "km/h", color: "#8ecbff", key: "WindStrength", secondKey: "GustStrength", aggregate: "average", rangeColors: ["#ffffff", "#a9d8fa", "#1766b1"] },
+    { title: "Humidité", unit: "%", color: "#c8f03c", key: "Humidity", aggregate: "average", rangeColors: ["#ffffff", "#b9e8c5", "#287a3e"] },
+    { title: "Pression", unit: "hPa", color: "#d4b5ff", key: "Pressure", aggregate: "average", rangeColors: ["#ffffff", "#d9c6f4", "#7650a8"] }
 ];
 const DIRECTIONS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -246,8 +246,9 @@ function createChart(series, points, period) {
         legend.className = "legend";
         const range = document.createElement("span");
         const rangeSwatch = document.createElement("i");
-        rangeSwatch.className = "legend-temp-range";
-        range.append(rangeSwatch, document.createTextNode("Min. (bleu) → max. (rouge)"));
+        rangeSwatch.className = "legend-range";
+        rangeSwatch.style.background = `linear-gradient(to top, ${series.rangeColors.join(", ")})`;
+        range.append(rangeSwatch, document.createTextNode("Minimum → maximum"));
         const average = document.createElement("span");
         const averageSwatch = document.createElement("i");
         averageSwatch.style.backgroundColor = series.color;
@@ -310,9 +311,9 @@ function createChart(series, points, period) {
                 x1: "0", y1: "0", x2: "0", y2: "1"
             });
             gradient.append(
-                element("stop", { offset: "0%", "stop-color": "#ef5350" }),
-                element("stop", { offset: `${(averageOffset * 100).toFixed(2)}%`, "stop-color": "#f3f4f6" }),
-                element("stop", { offset: "100%", "stop-color": "#3b82f6" })
+                element("stop", { offset: "0%", "stop-color": series.rangeColors[2] }),
+                element("stop", { offset: `${(averageOffset * 100).toFixed(2)}%`, "stop-color": series.rangeColors[1] }),
+                element("stop", { offset: "100%", "stop-color": series.rangeColors[0] })
             );
             defs.append(gradient);
         });
