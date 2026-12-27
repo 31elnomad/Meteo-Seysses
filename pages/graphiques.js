@@ -133,26 +133,6 @@ function finiteValues(rows, key) {
     return rows.map(row => row[key]).filter(Number.isFinite);
 }
 
-function prevailingDirection(rows, key = "WindAngle") {
-    const counts = new Map();
-    for (const row of rows) {
-        const direction = row[key];
-        if (typeof direction === "string" && DIRECTIONS.includes(direction)) {
-            counts.set(direction, (counts.get(direction) || 0) + 1);
-        }
-    }
-    let prevailing = null;
-    let highestCount = 0;
-    for (const direction of DIRECTIONS) {
-        const count = counts.get(direction) || 0;
-        if (count > highestCount) {
-            prevailing = direction;
-            highestCount = count;
-        }
-    }
-    return prevailing;
-}
-
 function directionShares(rows, key) {
     const counts = DIRECTIONS.map(direction => rows.filter(row => row[key] === direction).length);
     const total = counts.reduce((sum, count) => sum + count, 0);
@@ -194,13 +174,9 @@ function aggregateDay(rows) {
             values[series.secondKey] = gusts.length ? gusts.reduce((max, value) => Math.max(max, value)) : null;
         }
     }
-    values.WindAngle = prevailingDirection(rows);
-    values.GustAngle = prevailingDirection(rows, "GustAngle");
     values.GustShares = directionShares(rows, "GustAngle");
     values.GustMaxByDirection = maxStrengthByDirection(rows, "GustAngle", "GustStrength");
-    values.WindAngle = prevailingDirection(rows, "WindAngle");
-    values.WindShares = directionShares(rows, "WindAngle");
-    values.WindMaxByDirection = maxStrengthByDirection(rows, "WindAngle", "WindStrength");
+
     return values;
 }
 
@@ -529,7 +505,7 @@ function createRainChart(points, period) {
     return card;
 }
 
-function createDirectionChart(points, period, kind = "gust") {
+function createDirectionChart(points, period) {
     const width = 900;
     const height = 300;
     const margin = { top: 20, right: 24, bottom: 42, left: 58 };
@@ -538,13 +514,9 @@ function createDirectionChart(points, period, kind = "gust") {
     const card = document.createElement("article");
     card.className = "chart-card";
     const heading = document.createElement("h2");
-    const isGust = kind === "gust";
-    const label = isGust ? "rafales" : "vent";
-    heading.textContent = isGust ? "Direction des rafales" : "Direction du vent";
+    heading.textContent = "Direction des rafales";
     card.append(heading);
-    const angleKey = isGust ? "GustAngle" : "WindAngle";
-    const sharesKey = isGust ? "GustShares" : "WindShares";
-    const maxKey = isGust ? "GustMaxByDirection" : "WindMaxByDirection";
+    const angleKey = "GustAngle";
     if (!points.some(point => DIRECTIONS.includes(point.values[angleKey]))) {
         const empty = document.createElement("p");
         empty.className = "empty";
@@ -556,7 +528,7 @@ function createDirectionChart(points, period, kind = "gust") {
     const svg = element("svg", {
         viewBox: `0 0 ${width} ${height}`,
         role: "img",
-        "aria-label": `Direction du vent ${period === "quotidien" ? "à chaque relevé" : "dominante par période"}`
+        "aria-label": `Direction des rafales ${period === "quotidien" ? "à chaque relevé" : "par période"}`
     });
     const x = period === "quotidien"
         ? index => margin.left + (points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth)
@@ -580,9 +552,9 @@ function createDirectionChart(points, period, kind = "gust") {
         const columnWidth = plotWidth / points.length;
         const cellHeight = plotHeight / DIRECTIONS.length;
         points.forEach((point, index) => {
-            const shares = point.values[sharesKey];
+            const shares = point.values.GustShares;
             if (!shares) return;
-            const maxGusts = point.values[maxKey];
+            const maxGusts = point.values.GustMaxByDirection;
             shares.forEach((share, directionIndex) => {
                 if (!share) return;
                 const cell = element("rect", {
@@ -593,7 +565,7 @@ function createDirectionChart(points, period, kind = "gust") {
                     fill: gustColor(maxGusts[directionIndex]),
                     opacity: (0.25 + 0.75 * share).toFixed(2)
                 });
-                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des relevés de ${label}, maximum ${maxGusts[directionIndex]} km/h`));
+                cell.append(element("title", {}, `${point.label} — ${DIRECTIONS[directionIndex]} : ${(share * 100).toFixed(0)} % des rafales, maximum ${maxGusts[directionIndex]} km/h`));
                 svg.append(cell);
                 const percent = Math.round(share * 100);
                 if (percent >= 1) {
@@ -634,20 +606,6 @@ function createDirectionChart(points, period, kind = "gust") {
         });
     }
 
-    for (let index = 1; index < points.length && period !== "quotidien"; index++) {
-        const previous = points[index - 1];
-        const current = points[index];
-        const previousDirection = previous.values[angleKey];
-        const currentDirection = current.values[angleKey];
-        if (!DIRECTIONS.includes(previousDirection) || !DIRECTIONS.includes(currentDirection)) continue;
-        const line = element("path", {
-            d: `M ${x(index - 1)} ${y(previousDirection)} H ${x(index)} V ${y(currentDirection)}`,
-            class: "series-line",
-            stroke: "#ffffff"
-        });
-        line.append(element("title", {}, `${previous.label} : ${previousDirection}; ${current.label} : ${currentDirection}`));
-        svg.append(line);
-    }
     card.append(svg);
     return card;
 }
@@ -681,8 +639,7 @@ async function render() {
         charts.replaceChildren(
             ...SERIES.map(series => createChart(series, points, period)),
             createRainChart(points, period),
-            createDirectionChart(points, period),
-            ...(period === "quotidien" ? [] : [createDirectionChart(points, period, "wind")])
+            createDirectionChart(points, period)
         );
         status.textContent = measurementCount
             ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${formatPeriod(period, selected)}`
