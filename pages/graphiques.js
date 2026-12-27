@@ -555,6 +555,96 @@ function createRainChart(points, period) {
     return card;
 }
 
+const ROSE_CLASSES = [
+    { label: "< 20 km/h", min: 0, color: "#8ecbff" },
+    { label: "20–30 km/h", min: 20, color: "#4caf50" },
+    { label: "30–40 km/h", min: 30, color: "#ffd23f" },
+    { label: "40–50 km/h", min: 40, color: "#ff8c1a" },
+    { label: "≥ 50 km/h", min: 50, color: "#e53935" }
+];
+
+function windRoseData(dailyRows) {
+    const counts = DIRECTIONS.map(() => ROSE_CLASSES.map(() => 0));
+    let total = 0;
+    for (const rows of dailyRows) {
+        for (const row of rows || []) {
+            const direction = DIRECTIONS.indexOf(row.GustAngle);
+            if (direction < 0 || !Number.isFinite(row.GustStrength)) continue;
+            let index = 0;
+            ROSE_CLASSES.forEach((rose, i) => { if (row.GustStrength >= rose.min) index = i; });
+            counts[direction][index]++;
+            total++;
+        }
+    }
+    return { counts, total };
+}
+
+function createWindRoseChart(dailyRows) {
+    const card = document.createElement("article");
+    card.className = "chart-card";
+    const heading = document.createElement("h2");
+    heading.textContent = "Rose des vents (rafales)";
+    card.append(heading);
+    const { counts, total } = windRoseData(dailyRows);
+    if (!total) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Aucune direction de vent disponible pour cette période.";
+        card.append(empty);
+        return card;
+    }
+    const size = 460;
+    const cx = 230;
+    const cy = 230;
+    const radius = 170;
+    const totals = counts.map(row => row.reduce((a, b) => a + b, 0) / total * 100);
+    const maxPercent = Math.max(5, Math.ceil(Math.max(...totals) / 5) * 5);
+    const r = percent => percent / maxPercent * radius;
+    const svg = element("svg", { viewBox: `0 0 ${size} ${size + 40}`, role: "img", "aria-label": "Rose des vents des rafales" });
+    const point = (angle, length) => [cx + length * Math.sin(angle), cy - length * Math.cos(angle)];
+    for (let percent = maxPercent / 5; percent <= maxPercent; percent += maxPercent / 5) {
+        svg.append(element("circle", { cx, cy, r: r(percent), fill: "none", class: "grid-line" }));
+        svg.append(element("text", { x: cx + 3, y: cy - r(percent) - 2, fill: "#aab4bf", "font-size": 11 }, `${Number.isInteger(percent) ? percent : percent.toFixed(1)} %`));
+    }
+    DIRECTIONS.forEach((direction, index) => {
+        const angle = index * Math.PI / 8;
+        const [x2, y2] = point(angle, radius);
+        svg.append(element("line", { x1: cx, y1: cy, x2, y2, class: "grid-line" }));
+        const [lx, ly] = point(angle, radius + 16);
+        svg.append(element("text", { x: lx, y: ly + 4, "text-anchor": "middle", fill: "#e6edf3", "font-size": index % 2 ? 11 : 14, "font-weight": index % 2 ? 400 : 700 }, direction));
+        let inner = 0;
+        counts[index].forEach((count, classIndex) => {
+            if (!count) return;
+            const outer = inner + count / total * 100;
+            const half = Math.PI / 16 * 0.85;
+            const [ax, ay] = point(angle - half, r(inner));
+            const [bx, by] = point(angle - half, r(outer));
+            const [ex, ey] = point(angle + half, r(outer));
+            const [fx, fy] = point(angle + half, r(inner));
+            const path = `M ${ax} ${ay} L ${bx} ${by} A ${r(outer)} ${r(outer)} 0 0 1 ${ex} ${ey} L ${fx} ${fy} A ${r(inner)} ${r(inner)} 0 0 0 ${ax} ${ay} Z`;
+            const petal = element("path", { d: path, fill: ROSE_CLASSES[classIndex].color, stroke: "#252b33", "stroke-width": 0.5 });
+            petal.append(element("title", {}, `${direction} — ${ROSE_CLASSES[classIndex].label} : ${(count / total * 100).toFixed(1)} % des rafales`));
+            svg.append(petal);
+            inner = outer;
+        });
+    });
+    ROSE_CLASSES.forEach((rose, index) => {
+        const x = 20 + index * 86;
+        svg.append(element("rect", { x, y: size + 12, width: 12, height: 12, fill: rose.color }));
+        svg.append(element("text", { x: x + 16, y: size + 22, fill: "#e6edf3", "font-size": 10 }, rose.label));
+    });
+    card.append(svg);
+    return card;
+}
+
+function windRoseTable(dailyRows) {
+    const { counts, total } = windRoseData(dailyRows);
+    return {
+        headers: ["Direction", ...ROSE_CLASSES.map(rose => `${rose.label} (%)`), "Total (%)"],
+        rows: DIRECTIONS.map((direction, index) => [direction, ...counts[index].map(count => total ? (count / total * 100).toFixed(1) : "—"), total ? (counts[index].reduce((a, b) => a + b, 0) / total * 100).toFixed(1) : "—"])
+    };
+}
+
 function createDirectionChart(points, period) {
     const width = 900;
     const height = 300;
@@ -1066,7 +1156,8 @@ async function render() {
         charts.replaceChildren(
             ...SERIES.map(series => makeEnlargeable(createChart(series, points, period), chartData({ series }, points, period))),
             makeEnlargeable(createRainChart(points, period), chartData({ rain: true }, points, period)),
-            makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period))
+            makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period)),
+            makeEnlargeable(createWindRoseChart(dailyRows), windRoseTable(dailyRows))
         );
         renderDataTable(period, dates, dailyRows);
         status.textContent = measurementCount
