@@ -509,7 +509,7 @@ function createRainChart(points, period) {
     return card;
 }
 
-function createDirectionChart(points, period) {
+function createDirectionChart(points, period, kind = "wind") {
     const width = 900;
     const height = 300;
     const margin = { top: 20, right: 24, bottom: 42, left: 58 };
@@ -518,9 +518,11 @@ function createDirectionChart(points, period) {
     const card = document.createElement("article");
     card.className = "chart-card";
     const heading = document.createElement("h2");
-    heading.textContent = "Direction du vent";
+    heading.textContent = kind === "gust" ? "Direction des rafales" : "Direction du vent";
     card.append(heading);
-    if (!points.some(point => DIRECTIONS.includes(point.values.WindAngle))) {
+    const angleKey = kind === "gust" ? "GustAngle" : "WindAngle";
+    const strengthKey = kind === "gust" ? "GustStrength" : "WindStrength";
+    if (!points.some(point => DIRECTIONS.includes(point.values[angleKey]))) {
         const empty = document.createElement("p");
         empty.className = "empty";
         empty.textContent = "Aucune direction de vent disponible pour cette période.";
@@ -582,40 +584,20 @@ function createDirectionChart(points, period) {
     });
 
     if (period === "quotidien") {
-        // Nuage de points : heure en X, direction en Y, rayon = force (km/h),
-        // anneau orange = rafale (dans sa propre direction)
+        // Nuage de points : heure en X, direction en Y, rayon = force (km/h)
         const maxGust = Math.max(1, ...points.map(p => Math.max(p.values.GustStrength || 0, p.values.WindStrength || 0)));
         const radius = strength => 2 + 6 * Math.sqrt(Math.max(0, strength) / maxGust);
         points.forEach((point, index) => {
-            const { WindAngle, WindStrength, GustAngle, GustStrength } = point.values;
-            if (DIRECTIONS.includes(GustAngle) && Number.isFinite(GustStrength)) {
-                const ring = element("circle", {
-                    cx: x(index), cy: y(GustAngle), r: radius(GustStrength),
-                    fill: "none", stroke: "#ff7188", "stroke-width": 1.2, opacity: "0.8"
-                });
-                ring.append(element("title", {}, `${point.label} — rafale ${GustStrength} km/h, ${GustAngle}`));
-                svg.append(ring);
-            }
-            if (DIRECTIONS.includes(WindAngle) && Number.isFinite(WindStrength)) {
-                const dot = element("circle", {
-                    cx: x(index), cy: y(WindAngle), r: radius(WindStrength),
-                    fill: "#62d6c6", opacity: "0.7"
-                });
-                dot.append(element("title", {}, `${point.label} — vent ${WindStrength} km/h, ${WindAngle}`));
-                svg.append(dot);
-            }
+            const angle = point.values[angleKey];
+            const strength = point.values[strengthKey];
+            if (!DIRECTIONS.includes(angle) || !Number.isFinite(strength)) return;
+            const dot = element("circle", {
+                cx: x(index), cy: y(angle), r: radius(strength),
+                fill: kind === "gust" ? "#ff7188" : "#62d6c6", opacity: "0.7"
+            });
+            dot.append(element("title", {}, `${point.label} — ${kind === "gust" ? "rafale" : "vent"} ${strength} km/h, ${angle}`));
+            svg.append(dot);
         });
-        const legend = document.createElement("div");
-        legend.className = "legend";
-        for (const [label, color] of [["Vent moyen (taille = force)", "#62d6c6"], ["Rafale (taille = force)", "#ff7188"]]) {
-            const item = document.createElement("span");
-            const swatch = document.createElement("i");
-            swatch.className = "legend-bar";
-            swatch.style.backgroundColor = color;
-            item.append(swatch, document.createTextNode(label));
-            legend.append(item);
-        }
-        card.append(legend);
     }
 
     for (let index = 1; index < points.length && period !== "quotidien"; index++) {
@@ -665,7 +647,8 @@ async function render() {
         charts.replaceChildren(
             ...SERIES.map(series => createChart(series, points, period)),
             createRainChart(points, period),
-            createDirectionChart(points, period)
+            createDirectionChart(points, period),
+            ...(period === "quotidien" ? [createDirectionChart(points, period, "gust")] : [])
         );
         status.textContent = measurementCount
             ? `${measurementCount.toLocaleString("fr-FR")} relevés — ${formatPeriod(period, selected)}`
