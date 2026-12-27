@@ -517,7 +517,7 @@ function createDirectionChart(points, period) {
     heading.textContent = "Direction des rafales";
     card.append(heading);
     const angleKey = "GustAngle";
-    if (!points.some(point => DIRECTIONS.includes(point.values[angleKey]))) {
+    if (!points.some(point => period === "quotidien" ? DIRECTIONS.includes(point.values[angleKey]) : point.values.GustShares)) {
         const empty = document.createElement("p");
         empty.className = "empty";
         empty.textContent = "Aucune direction de vent disponible pour cette période.";
