@@ -1121,11 +1121,15 @@ function summaryTable(period, dates, dailyRows, hourly = false) {
     const stats = ({ members, rows }) => {
         const low = extreme(members, "TemperatureMin", (a, b) => a < b);
         const high = extreme(members, "TemperatureMax", (a, b) => a > b);
+        const warmestLow = extreme(members, "TemperatureMin", (a, b) => a > b);
+        const coldestHigh = extreme(members, "TemperatureMax", (a, b) => a < b);
         const gust = extreme(members, "GustStrength", (a, b) => a > b);
         const rain24 = finiteValues(rows, "Rain_24h");
         return {
             low: low && low.agg.TemperatureMin, lowDay: low && low.date,
             lowMean: mean(members.map(day => day.agg.TemperatureMin)),
+            lowMax: warmestLow && warmestLow.agg.TemperatureMin, lowMaxDay: warmestLow && warmestLow.date,
+            highMin: coldestHigh && coldestHigh.agg.TemperatureMax, highMinDay: coldestHigh && coldestHigh.date,
             mean: mean(rows.map(row => row.Temperature)),
             highMean: mean(members.map(day => day.agg.TemperatureMax)),
             high: high && high.agg.TemperatureMax, highDay: high && high.date,
@@ -1154,9 +1158,9 @@ function summaryTable(period, dates, dailyRows, hourly = false) {
     const build = (label, st, cumulative, bilan = false) => [
         cell(label, null, null, bilan ? { bg: "hsl(55 90% 65%)", bold: true } : {}),
         cell(at(st.low, "°C", st.lowDay), "temperature", st.low),
-        ...(monthly ? [cell(unit(st.lowMean, "°C"), "temperature", st.lowMean)] : []),
+        ...(monthly ? [cell(unit(st.lowMean, "°C"), "temperature", st.lowMean), cell(at(st.lowMax, "°C", st.lowMaxDay), "temperature", st.lowMax)] : []),
         cell(unit(st.mean, "°C"), "temperature", st.mean),
-        ...(monthly ? [cell(unit(st.highMean, "°C"), "temperature", st.highMean)] : []),
+        ...(monthly ? [cell(at(st.highMin, "°C", st.highMinDay), "temperature", st.highMin), cell(unit(st.highMean, "°C"), "temperature", st.highMean)] : []),
         cell(at(st.high, "°C", st.highDay), "temperature", st.high),
         cell(unit(st.humidityMin, "%", 0), "humidity", st.humidityMin),
         cell(unit(st.humidity, "%", 0), "humidity", st.humidity),
@@ -1181,7 +1185,7 @@ function summaryTable(period, dates, dailyRows, hourly = false) {
         total.lowMean = mean(mins.map(st => st.lowMean));
         tableRows.push(build("Bilan", { ...total, rain: safe(Math.max, mins.map(st => st.rain)) }, all[all.length - 1].cumulative, true));
     }
-    const temperature = monthly ? ["Tn absolue", "Tn moyenne", "moyenne", "Tx moyenne", "Tx absolue"] : ["minimale", "moyenne", "maximale"];
+    const temperature = monthly ? ["Tn absolue", "Tn moyenne", "Tn maximale", "moyenne", "Tx minimale", "Tx moyenne", "Tx absolue"] : ["minimale", "moyenne", "maximale"];
     return {
         firstHeader: monthly ? "Mois" : hourly ? "Heure" : "Jour",
         groups: [
