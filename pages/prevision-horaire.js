@@ -238,7 +238,7 @@ async function showForecast(path) {
 
 function showStats(stats) {
     statsEl.replaceChildren();
-    statsEl.append(el("p", `${stats.forecasts} prévisions archivées, comparées aux observations. Erreur moyenne absolue : modèle / persistance (dernière heure observée prolongée).`, "note"));
+    statsEl.append(el("p", `${stats.forecasts} prévisions terminées (24 h observées), comparées aux observations. Erreur moyenne absolue : modèle / persistance (dernière heure observée prolongée).`, "note"));
     const rows = VARIABLES.filter(variable => stats.variables[variable.key]).map(variable => {
         const leads = stats.variables[variable.key].echeances;
         return [`${variable.label} (${variable.unit})`, ...STAT_LEADS.map(lead => {
