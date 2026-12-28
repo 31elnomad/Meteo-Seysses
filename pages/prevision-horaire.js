@@ -17,6 +17,19 @@ const angleText = degrees => `${Math.round(degrees)}° (${compass(degrees)})`;
 const hasVariable = (rows, variable) => rows.some(row => Number.isFinite(row[variable.key]));
 const STAT_LEADS = [0, 1, 3, 6, 12, 18, 24];
 const RAIN_HOURS = 24; // le point H+24 ouvre l'heure suivante : le cumul porte sur H … H+23
+// Direction : couleur et taille selon la vitesse du vent (mêmes classes que la rose des vents des observations)
+const SPEED_CLASSES = [
+    { label: "< 5", min: 0, color: "#b3e5fc" },
+    { label: "5–10", min: 5, color: "#4fc3f7" },
+    { label: "10–15", min: 10, color: "#1e88e5" },
+    { label: "15–20", min: 15, color: "#43a047" },
+    { label: "20–30", min: 20, color: "#ffd23f" },
+    { label: "30–40", min: 30, color: "#ff8c1a" },
+    { label: "40–50", min: 40, color: "#e53935" },
+    { label: "> 50", min: 50, color: "#7b1fa2" }
+];
+const speedColor = speed => SPEED_CLASSES.reduce((color, c) => speed >= c.min ? c.color : color, SPEED_CLASSES[0].color);
+const speedRadius = speed => 1.5 + 4 * Math.min(1, Math.max(0, speed) / 50);
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const hourlyEl = document.getElementById("hourly");
@@ -56,12 +69,14 @@ function parseCsv(text) {
 
 // Observations horaires (data/AAAA/MM/AAAA-MM-JJ.csv) des jours couverts par une prévision
 const observationCache = {};
+const fiveCache = {}; // relevés toutes les 5 min d'un jour
 async function loadObservations(day) {
     if (!observationCache[day]) {
         observationCache[day] = fetch(`../data/${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`, { cache: "no-cache" })
             .then(response => response.ok ? response.text() : "")
             .then(text => {
                 const hours = {};
+                fiveCache[day] = [];
                 if (!text) return hours;
                 const [head, ...lines] = text.trim().split(/\r?\n/);
                 const headers = head.split(",");
@@ -70,6 +85,14 @@ async function loadObservations(day) {
                     const row = Object.fromEntries(headers.map((h, i) => [h, values[i]]));
                     const hour = String(row.heure).slice(0, 13);
                     (hours[hour] ||= []).push(row);
+                    const number = key => row[key] === undefined || row[key] === "" ? null : Number(row[key]);
+                    const sector = COMPASS.indexOf(row.WindAngle);
+                    fiveCache[day].push({
+                        t: new Date(String(row.heure).slice(0, 19).replace(" ", "T")).getTime(),
+                        Temperature: number("Temperature"), Humidity: number("Humidity"), Pressure: number("Pressure"),
+                        WindStrength: number("WindStrength"), GustStrength: number("GustStrength"),
+                        WindAngle: sector < 0 ? null : sector * 22.5
+                    });
                 }
                 const mean = (rows, key) => {
                     const numbers = rows.map(r => r[key]).filter(value => value !== undefined && value !== "").map(Number).filter(Number.isFinite);
@@ -104,13 +127,52 @@ async function attachObservations(rows) {
     const days = [...new Set(rows.map(row => row.heure.slice(0, 10)))];
     const observed = Object.assign({}, ...await Promise.all(days.map(loadObservations)));
     rows.forEach(row => { row.obs = observed[row.heure] || null; });
+    rows.obs5 = days.flatMap(day => fiveCache[day] || []);
+}
+
+// Relevés 5 min : ligne blanche fine (courbes) ou points colorés selon la vitesse (direction)
+function addFiveMinutes(svg, variable, points, px, py) {
+    const valid = points.filter(p => Number.isFinite(p.value));
+    if (!valid.length) return;
+    if (variable.angle) {
+        valid.forEach(p => {
+            const dot = svgEl("circle", { cx: px(p.x), cy: py(p.value), r: speedRadius(p.speed), fill: speedColor(p.speed), stroke: "#252b33", "stroke-width": 0.4, opacity: "0.9" });
+            dot.append(svgEl("title", {}, `${p.label} : ${angleText(p.value)}, vent ${p.speed.toFixed(1)} km/h`));
+            svg.append(dot);
+        });
+    } else {
+        svg.append(svgEl("polyline", { points: valid.map(p => `${px(p.x)},${py(p.value)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 1, opacity: "0.8", "stroke-linejoin": "round" }));
+    }
+}
+
+function fivePoints(variable, obs5, toX) {
+    if (variable.bars) return [];
+    return obs5.map(o => ({ x: toX(o.t), value: o[variable.key], speed: o.WindStrength, label: new Date(o.t).toTimeString().slice(0, 5) }))
+        .filter(p => p.x !== null && (!variable.angle || Number.isFinite(p.speed)));
+}
+
+function speedLegend() {
+    const legend = el("div", undefined, "speed-legend");
+    SPEED_CLASSES.forEach(c => {
+        const item = el("span", `${c.label} km/h`);
+        const dot = el("i");
+        dot.style.cssText = `display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;background:${c.color}`;
+        item.prepend(dot);
+        item.style.cssText = "margin-right:8px;white-space:nowrap;display:inline-block";
+        legend.append(item);
+    });
+    legend.style.cssText = "font-size:11px;color:#b7c0ca;margin:2px 0";
+    return legend;
 }
 
 function chart(variable, rows) {
     const width = 420;
     const height = 190;
     const margin = { top: 14, right: 12, bottom: 28, left: 46 };
-    const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null]).filter(Number.isFinite);
+    const t0 = new Date(rows[0].heure.replace(" ", "T") + ":00").getTime();
+    const toX = t => { const i = (t - t0) / 3600000 - 0.5; return i >= -0.5 && i <= rows.length - 0.5 ? i : null; };
+    const five = fivePoints(variable, rows.obs5 || [], toX);
+    const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null]).concat(variable.angle ? [] : five.map(p => p.value)).filter(Number.isFinite);
     let min = Math.min(...values);
     let max = Math.max(...values);
     if (variable.bars) min = 0;
@@ -167,8 +229,10 @@ function chart(variable, rows) {
             });
         }
     }
+    addFiveMinutes(svg, variable, five, px, py);
     const card = el("article", undefined, "chart");
     card.append(el("h3", `${variable.label} (${variable.unit})`), svg);
+    if (variable.angle && five.length) card.append(speedLegend());
     return card;
 }
 
@@ -328,11 +392,13 @@ async function showBalance(paths) {
 // Une journée : toutes les émissions qui la couvrent, superposées aux observations
 const RUN_COLORS = Array.from({ length: 16 }, (_, i) => `hsl(${Math.round(i * 22)}, 80%, 60%)`);
 
-function dayChart(variable, runs, observed, day) {
+function dayChart(variable, runs, observed, day, obs5 = []) {
     const width = 420;
     const height = 220;
     const margin = { top: 14, right: 12, bottom: 28, left: 46 };
-    const all = [...runs.flatMap(run => run.points.map(p => p[variable.key])), ...Object.values(observed).map(o => o[variable.key])].filter(Number.isFinite);
+    const dayStart = new Date(`${day}T00:00:00`).getTime();
+    const five = fivePoints(variable, obs5, t => (t - dayStart) / 3600000 - 0.5);
+    const all = [...runs.flatMap(run => run.points.map(p => p[variable.key])), ...Object.values(observed).map(o => o[variable.key]), ...(variable.angle ? [] : five.map(p => p.value))].filter(Number.isFinite);
     const card = el("article", undefined, "chart");
     card.append(el("h3", `${variable.label} (${variable.unit})`));
     if (!all.length) {
@@ -378,7 +444,9 @@ function dayChart(variable, runs, observed, day) {
     } else if (observedHours.length) {
         svg.append(svgEl("polyline", { points: observedHours.map(o => `${px(o.hour)},${py(o.value)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 2.5 }));
     }
+    addFiveMinutes(svg, variable, five, px, py);
     card.append(svg);
+    if (variable.angle && five.length) card.append(speedLegend());
     return card;
 }
 
@@ -404,7 +472,7 @@ async function showDay(day, index) {
     runs.sort((a, b) => a.emission - b.emission);
     const observations = await loadObservations(day);
     const observed = Object.fromEntries(Object.entries(observations).map(([hour, o]) => [Number(hour.slice(11, 13)), o]));
-    dayChartsEl.replaceChildren(...VARIABLES.map(variable => dayChart(variable, runs, observed, day)));
+    dayChartsEl.replaceChildren(...VARIABLES.map(variable => dayChart(variable, runs, observed, day, fiveCache[day] || [])));
     dayLegendEl.replaceChildren(...runs.map((run, i) => {
         const item = el("span", `Émission ${run.label}`, "legend-item");
         item.style.setProperty("--c", RUN_COLORS[i % RUN_COLORS.length]);
@@ -412,7 +480,9 @@ async function showDay(day, index) {
     }));
     const obsItem = el("span", "Observations", "legend-item");
     obsItem.style.setProperty("--c", "#fff");
-    dayLegendEl.append(obsItem);
+    const fiveItem = el("span", "Relevés toutes les 5 min (direction : couleur selon la vitesse du vent)", "legend-item");
+    fiveItem.style.setProperty("--c", "#bbb");
+    dayLegendEl.append(obsItem, fiveItem);
 }
 
 // Prévisions terminées (24 h observées), listées dans scores.json
