@@ -1,7 +1,7 @@
 {
- "updated": "2026-12-28 09:40",
+ "updated": "2026-12-28 12:01",
  "forecasts": 60,
- "archived": 68,
+ "archived": 69,
  "variables": {
   "Temperature": {
    "n": 1500,
@@ -177,7 +177,7 @@
     {
      "echeance": 24,
      "n": 60,
-     "mae": 2.67,
+     "mae": 2.68,
      "biais": -0.21,
      "mae_persistance": 2.67
     }
@@ -537,7 +537,7 @@
     {
      "echeance": 24,
      "n": 60,
-     "mae": 6.16,
+     "mae": 6.17,
      "biais": -4.05,
      "mae_persistance": 6.41
     }
@@ -718,7 +718,7 @@
      "echeance": 24,
      "n": 60,
      "mae": 1.24,
-     "biais": -0.35,
+     "biais": -0.36,
      "mae_persistance": 1.44
     }
    ]
@@ -1257,9 +1257,9 @@
     {
      "echeance": 24,
      "n": 59,
-     "mae": 32.7,
-     "biais": -2.18,
-     "mae_persistance": 32.19
+     "mae": 32.71,
+     "biais": -2.17,
+     "mae_persistance": 32.2
     }
    ]
   }

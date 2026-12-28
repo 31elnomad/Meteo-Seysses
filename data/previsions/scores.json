@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 09:40",
+ "updated": "2026-12-28 12:01",
  "forecasts": 60,
  "horaire": {
   "Temperature": [
@@ -200,7 +200,7 @@
      "n": 720,
      "biais": -3.215,
      "rmse": 8.208,
-     "mae": 5.708,
+     "mae": 5.709,
      "correlation": 0.781
     },
     "skill": 0.167
@@ -216,7 +216,7 @@
     },
     "persistance": {
      "n": 1500,
-     "biais": -2.222,
+     "biais": -2.223,
      "rmse": 6.375,
      "mae": 4.153,
      "correlation": 0.87
@@ -284,7 +284,7 @@
     "modele": {
      "n": 1500,
      "biais": -0.456,
-     "rmse": 1.527,
+     "rmse": 1.526,
      "mae": 1.214,
      "correlation": 0.106
     },
@@ -491,9 +491,9 @@
     "groupe": "13\u201324 h",
     "modele": {
      "n": 716,
-     "biais": 0.28,
+     "biais": 0.281,
      "rmse": 40.342,
-     "mae": 30.586,
+     "mae": 30.587,
      "correlation": -0.218,
      "bonne_direction": 0.792
     },
@@ -501,7 +501,7 @@
      "n": 716,
      "biais": 2.446,
      "rmse": 42.731,
-     "mae": 32.624,
+     "mae": 32.625,
      "correlation": -0.237,
      "bonne_direction": 0.768
     },
@@ -511,7 +511,7 @@
     "groupe": "0\u201324 h",
     "modele": {
      "n": 1489,
-     "biais": 1.333,
+     "biais": 1.334,
      "rmse": 37.344,
      "mae": 26.327,
      "correlation": -0.017,
@@ -4174,9 +4174,9 @@
    "emission": "2026-12-27 09:00",
    "variables": {
     "Temperature": {
-     "biais": -1.614,
-     "rmse": 2.28,
-     "rmse_persistance": 0.912
+     "biais": -1.623,
+     "rmse": 2.286,
+     "rmse_persistance": 0.914
     },
     "Humidity": {
      "biais": 2.586,
@@ -4184,14 +4184,14 @@
      "rmse_persistance": 5.452
     },
     "Pressure": {
-     "biais": -0.709,
-     "rmse": 1.201,
-     "rmse_persistance": 0.895
+     "biais": -0.713,
+     "rmse": 1.209,
+     "rmse_persistance": 0.896
     },
     "WindStrength": {
-     "biais": -0.246,
-     "rmse": 0.527,
-     "rmse_persistance": 0.606
+     "biais": -0.251,
+     "rmse": 0.524,
+     "rmse_persistance": 0.605
     },
     "GustStrength": {
      "biais": -2.88,
@@ -4204,9 +4204,9 @@
      "rmse_persistance": 0.08
     },
     "WindAngle": {
-     "biais": 5.336,
-     "rmse": 11.279,
-     "rmse_persistance": 8.486
+     "biais": 5.358,
+     "rmse": 11.281,
+     "rmse_persistance": 8.491
     }
    },
    "tmin": [
@@ -4227,5 +4227,5 @@
    ]
   }
  ],
- "archived": 68
+ "archived": 69
 }
