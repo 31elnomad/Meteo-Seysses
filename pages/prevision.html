@@ -17,6 +17,8 @@
     .card { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 14px; }
     .card .label { display: block; font-size: 13px; color: #b7c0ca; margin-bottom: 6px; }
     .card strong { font-size: 24px; color: #8ecbff; }
+    option.good { color: #81c784; }
+    option.bad { color: #ef5350; }
     select { background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; padding: 6px 8px; }
     .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; font-size: 13px; color: #cbd5df; }
     .legend-item::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
@@ -45,7 +47,7 @@
     <p>Prévision du lendemain par régression statistique entraînée sur tes propres observations.</p>
     <section id="hourly">
       <h2>Prévision heure par heure (24 h)</h2>
-      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles).</p>
+      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles). Une fois ses 24 h écoulées, une prévision passe dans les <strong>Archives</strong> : elle est en vert (✔) si Tmin et Tmax sont à moins de 2 °C de l'observation et si la pluie ≥ 1 mm sur 24 h est bien prévue (ou son absence), sinon en rouge (✘).</p>
       <label>Prévision émise le <select id="forecast-picker"></select></label>
       <p id="hourly-status" class="note">Chargement…</p>
       <h2>Bilan de la prévision</h2>
@@ -66,7 +68,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=9"></script>
+  <script src="./prevision-horaire.js?v=10"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>
