@@ -21,7 +21,13 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 OUT = DATA / "previsions"
-HORIZON = 24
+HORIZON = 24  # heures couvertes ; une émission à H h donne les heures H, H+1, …, H+24 (25 points)
+POINTS = HORIZON + 1
+
+
+def rain_total(values):
+    """Cumul sur les 24 heures de H à H+23 (le point H+24 ouvre l'heure suivante)."""
+    return float(np.sum(np.asarray(values, dtype=float)[:HORIZON]))
 RIDGE = 10.0
 DIRECTIONS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
 LEGACY = {"Date": "heure", "Température": "Temperature", "Humidité": "Humidity", "Direction": "WindAngle",
@@ -112,7 +118,7 @@ def ridge_predict(model, x):
 
 
 def forecast(hourly, features, issue):
-    """Prévisions des HORIZON heures de `issue` + 1 h à `issue` + HORIZON h (dernière heure observée : issue - 1 h)."""
+    """Prévisions des heures `issue` à `issue` + HORIZON h, soit POINTS valeurs (dernière heure observée : issue - 1 h)."""
     last = issue - pd.Timedelta(hours=1)
     history = hourly.loc[:last]
     if last not in history.index or history.loc[last].isna().all():
@@ -123,8 +129,8 @@ def forecast(hourly, features, issue):
         # complète les rares trous par la dernière valeur connue
         current = base.ffill().loc[[last]]
     rows = []
-    for lead in range(1, HORIZON + 1):
-        # émise à H h, la prévision va de H+1 h à H+24 h ; la dernière heure observée est H-1 h
+    for lead in range(0, POINTS):
+        # émise à H h, la prévision va de H h à H+24 h ; la dernière heure observée est H-1 h
         step = lead + 1
         target_time = issue + pd.Timedelta(hours=lead)
         x_all = np.column_stack([base.to_numpy(), calendar(base.index + pd.Timedelta(hours=step))])
@@ -189,7 +195,7 @@ def complete_forecasts(allf, hourly):
     """Prévisions terminées : les 24 heures sont passées et observées (les scores ne portent que sur elles)."""
     keep = []
     for emission, group in allf.groupby("emission"):
-        if len(group) != HORIZON:
+        if len(group) != POINTS:
             continue
         observed = hourly.reindex(group["heure"])[list(CORE_KEYS)]
         if not observed.isna().any().any():
@@ -215,7 +221,7 @@ def update_index_and_stats(hourly):
         ok = ~np.isnan(observed) & ~np.isnan(persistence) & ~np.isnan(predicted)
         diff = wrap if column == WIND_ANGLE else np.asarray
         leads = []
-        for lead in range(1, HORIZON + 1):
+        for lead in range(0, POINTS):
             sel = ok & (allf["echeance"].to_numpy() == lead)
             n = int(sel.sum())
             leads.append({
@@ -231,7 +237,7 @@ def update_index_and_stats(hourly):
     (OUT / "scores.json").write_text(json.dumps(scores, indent=1))
 
 
-LEAD_GROUPS = [("1–6 h", 1, 6), ("7–12 h", 7, 12), ("13–24 h", 13, 24), ("1–24 h", 1, 24)]
+LEAD_GROUPS = [("0–6 h", 0, 6), ("7–12 h", 7, 12), ("13–24 h", 13, 24), ("0–24 h", 0, 24)]
 RAIN_THRESHOLDS = (0.1, 1.0)
 GUST_THRESHOLDS = (20.0, 30.0)  # km/h
 
@@ -285,7 +291,7 @@ def forecast_details(allf, hourly):
                                           "rmse_persistance": base["rmse"] if base else None}
         times = group["heure"]
         for name, (column, key, fn) in {"tmin": ("Temperature", "T", np.min), "tmax": ("Temperature", "T", np.max),
-                                        "pluie": ("Rain", "R", np.sum), "rafale_max": ("GustStrength", "G", np.max)}.items():
+                                        "pluie": ("Rain", "R", rain_total), "rafale_max": ("GustStrength", "G", np.max)}.items():
             if column in group and not group[column].isna().any():
                 entry[name] = [round(float(fn(group[column])), 1), round(float(fn(hourly[key].reindex(times))), 1)]
         details.append(entry)
@@ -324,10 +330,10 @@ def compute_scores(allf, hourly):
 
     # Bilan sur 24 h : prévisions dont les 24 heures sont observées (chaque grandeur est jugée sur ses propres données)
     summaries = {"tmin": ("Temperature", "T", np.min), "tmax": ("Temperature", "T", np.max),
-                 "pluie": ("Rain", "R", np.sum), "rafale_max": ("GustStrength", "G", np.max)}
+                 "pluie": ("Rain", "R", rain_total), "rafale_max": ("GustStrength", "G", np.max)}
     rows = {name: ([], [], []) for name in summaries}
     for emission, group in allf.groupby("emission"):
-        if len(group) != 24:
+        if len(group) != POINTS:
             continue
         before = pd.date_range(emission - pd.Timedelta(hours=24), periods=24, freq="h")
         for name, (column, key, fn) in summaries.items():

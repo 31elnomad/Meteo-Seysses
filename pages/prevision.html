@@ -45,7 +45,7 @@
     <p>Prévision du lendemain par régression statistique entraînée sur tes propres observations.</p>
     <section id="hourly">
       <h2>Prévision heure par heure (24 h)</h2>
-      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles). Émise à H h, une prévision couvre de H+1 h à H+24 h (émise à 9 h : de 10 h à 9 h le lendemain). Une fois ses 24 h écoulées et observées, elle passe dans les <strong>Archives</strong>.</p>
+      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles). Émise à H h, une prévision couvre de H h à H+24 h, soit 25 points (émise à 9 h : de 9 h à 9 h le lendemain). Une fois ses 24 h écoulées et observées, elle passe dans les <strong>Archives</strong>.</p>
       <label>Prévision émise le <select id="forecast-picker"></select></label>
       <p id="hourly-status" class="note">Chargement…</p>
       <h2>Bilan de la prévision</h2>
@@ -66,7 +66,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=11"></script>
+  <script src="./prevision-horaire.js?v=12"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>

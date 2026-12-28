@@ -52,7 +52,7 @@
       <li>l'heure de la journée et la période de l'année, sous forme de sinus et cosinus pour tenir compte de leur caractère cyclique.</li>
     </ul>
     <h3>Le modèle : régression ridge</h3>
-    <p>Pour chaque variable et chaque échéance (de +1 h à +24 h), soit 192 modèles (six variables, dont les deux composantes du vent servant à la direction), on ajuste une <strong>régression linéaire avec pénalité ridge</strong> (moindres carrés régularisés, coefficient 10). Le modèle apprend, sur tout l'historique, à retrouver la valeur observée <em>h</em> heures après l'émission à partir de l'état de la station à la dernière heure observée. Une prévision émise à H h couvre ainsi <strong>H+1 h à H+24 h</strong> (émise à 9 h : de 10 h à 9 h le lendemain) ; la dernière heure observée est H−1 h, et l'heure en cours n'est pas prévue. Les variables sont d'abord centrées et réduites, ce qui rend la pénalité équitable entre elles.</p>
+    <p>Pour chaque variable et chaque échéance (de +0 h à +24 h), soit 200 modèles (six variables, dont les deux composantes du vent servant à la direction), on ajuste une <strong>régression linéaire avec pénalité ridge</strong> (moindres carrés régularisés, coefficient 10). Le modèle apprend, sur tout l'historique, à retrouver la valeur observée <em>h</em> heures après l'émission à partir de l'état de la station à la dernière heure observée. Une prévision émise à H h couvre ainsi <strong>de H h à H+24 h</strong>, soit 25 points (émise à 9 h : de 9 h à 9 h le lendemain). La dernière heure observée est H−1 h : l'heure H, en cours à l'émission, est donc elle aussi prévue (échéance 0). Les cumuls de pluie sur 24 h portent sur les heures H à H+23. Les variables sont d'abord centrées et réduites, ce qui rend la pénalité équitable entre elles.</p>
     <pre>valeur(t + h) = b0 + b1·x1(t) + b2·x2(t) + … + bn·xn(t)</pre>
     <p>Le modèle est ré-entraîné à chaque émission, uniquement sur les données <strong>antérieures</strong> à l'heure d'émission : la prévision est donc honnête (pas de fuite d'information du futur).</p>
     <h3>Cas particuliers</h3>
@@ -120,7 +120,7 @@
           <text x="70" y="62" font-weight="bold">1. Relevés</text><text x="70" y="80">toutes les 5 min,</text><text x="70" y="96">moyennes horaires</text>
           <text x="220" y="62" font-weight="bold">2. Variables x</text><text x="220" y="80">état actuel, tendances,</text><text x="220" y="96">heure, saison</text>
           <text x="370" y="62" font-weight="bold">3. Ajustement</text><text x="370" y="80">ridge sur l'historique</text><text x="370" y="96">(1 modèle / échéance)</text>
-          <text x="520" y="62" font-weight="bold">4. Prévision</text><text x="520" y="80">b0 + Σ bi·xi</text><text x="520" y="96">pour +1 h … +24 h</text>
+          <text x="520" y="62" font-weight="bold">4. Prévision</text><text x="520" y="80">b0 + Σ bi·xi</text><text x="520" y="96">pour +0 h … +24 h</text>
           <text x="680" y="62" font-weight="bold">5. Archivage</text><text x="680" y="80">CSV, puis comparaison</text><text x="680" y="96">aux observations</text>
         </g>
       </svg>
@@ -135,7 +135,7 @@
     <h3>Pourquoi ridge ?</h3>
     <ul>
       <li><strong>Stable</strong> : les variables redondantes (températures décalées, pressions) ne produisent pas de coefficients explosifs.</li>
-      <li><strong>Rapide</strong> : résolution directe, 192 modèles ré-entraînés en une à deux minutes.</li>
+      <li><strong>Rapide</strong> : résolution directe, 200 modèles ré-entraînés en une à deux minutes.</li>
       <li><strong>Lisible</strong> : chaque prévision est une somme pondérée de variables, on peut inspecter les coefficients.</li>
       <li><strong>Limite</strong> : le modèle est linéaire ; il ne représente ni les seuils (début de pluie) ni les interactions complexes entre variables.</li>
     </ul>

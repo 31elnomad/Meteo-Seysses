@@ -15,7 +15,8 @@ const MIN_WIND_VECTOR = 2;
 const compass = degrees => COMPASS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
 const angleText = degrees => `${Math.round(degrees)}° (${compass(degrees)})`;
 const hasVariable = (rows, variable) => rows.some(row => Number.isFinite(row[variable.key]));
-const STAT_LEADS = [1, 3, 6, 12, 18, 24];
+const STAT_LEADS = [0, 1, 3, 6, 12, 18, 24];
+const RAIN_HOURS = 24; // le point H+24 ouvre l'heure suivante : le cumul porte sur H … H+23
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const hourlyEl = document.getElementById("hourly");
@@ -191,8 +192,8 @@ function showSummary(rows) {
     const warmest = at("Temperature", (a, b) => a > b);
     const windiest = at("WindStrength", (a, b) => a > b);
     const gustiest = rows.some(row => Number.isFinite(row.GustStrength)) ? at("GustStrength", (a, b) => a > b) : null;
-    const rain = rows.reduce((sum, row) => sum + row.Rain, 0);
-    const rainHours = rows.filter(row => row.Rain >= 0.1).length;
+    const rain = rows.slice(0, RAIN_HOURS).reduce((sum, row) => sum + row.Rain, 0);
+    const rainHours = rows.slice(0, RAIN_HOURS).filter(row => row.Rain >= 0.1).length;
     const mean = key => rows.reduce((sum, row) => sum + row[key], 0) / rows.length;
     const hour = row => `${row.heure.slice(11, 13)} h`;
     const cards = [
@@ -261,7 +262,7 @@ function dayBalance(rows) {
     return {
         tmin: stat("Temperature", values => Math.min(...values)),
         tmax: stat("Temperature", values => Math.max(...values)),
-        rain: stat("Rain", sum),
+        rain: stat("Rain", values => sum(values.slice(0, RAIN_HOURS))),
         humidity: stat("Humidity", mean),
         pressure: stat("Pressure", mean),
         wind: stat("WindStrength", mean),
@@ -276,7 +277,7 @@ async function showBalance(paths) {
         if (!response.ok) continue;
         const rows = parseCsv(await response.text());
         await attachObservations(rows);
-        if (rows.length === 24 && rows.every(row => row.obs && ["Temperature", "Humidity", "Pressure", "WindStrength", "GustStrength", "Rain"].every(key => Number.isFinite(row.obs[key]) && Number.isFinite(row[key])))) {
+        if (rows.length === 25 && rows.every(row => row.obs && ["Temperature", "Humidity", "Pressure", "WindStrength", "GustStrength", "Rain"].every(key => Number.isFinite(row.obs[key]) && Number.isFinite(row[key])))) {
             balances.push({ path, ...dayBalance(rows) });
         }
     }
@@ -390,8 +391,8 @@ async function showDay(day, index) {
         const [, , file] = path.split("/");
         const [date, hourText] = file.replace(".csv", "").split("_");
         const emission = new Date(`${date}T${hourText}:00:00`).getTime();
-        // une émission couvre de émission + 1 h à émission + 24 h inclus
-        if (emission + 3600000 >= dayStart + 86400000 || emission + 86400000 < dayStart) continue;
+        // une émission couvre de émission à émission + 24 h inclus
+        if (emission >= dayStart + 86400000 || emission + 86400000 < dayStart) continue;
         const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
         if (!response.ok) continue;
         const points = parseCsv(await response.text())
