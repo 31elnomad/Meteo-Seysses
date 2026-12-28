@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Méthode | Météo Seysses</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
+    nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
+    nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    main { max-width: 820px; margin: 40px auto; padding: 0 20px; line-height: 1.65; }
+    h1 { text-align: center; }
+    h2 { margin-top: 36px; font-size: 21px; color: #8ecbff; }
+    p, li { color: #cbd5df; }
+    code { background: #252b33; padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
+    pre { background: #252b33; padding: 12px 16px; border-radius: 8px; overflow-x: auto; }
+    table { border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+    th, td { border: 1px solid #3b4652; padding: 6px 10px; text-align: left; }
+    th { background: #252b33; }
+    a { color: #8ecbff; }
+    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } }
+  </style>
+</head>
+<body>
+  <nav aria-label="Navigation principale">
+    <a href="../index.html">Accueil</a>
+    <a href="./graphiques.html">Observations</a>
+    <a href="./prevision.html">Prévision</a>
+    <a href="./scores.html">Scores</a>
+    <a href="./methode.html" aria-current="page">Méthode</a>
+  </nav>
+  <main>
+    <h1>Méthode de prévision</h1>
+    <p>Les prévisions sont produites uniquement à partir des observations de la station Netatmo de Seysses, par une méthode statistique simple et transparente. Elles ne s'appuient ni sur un modèle météorologique physique ni sur des données externes.</p>
+
+    <h2>1. Les données</h2>
+    <p>Les relevés de la station (environ toutes les 5 minutes, depuis juin 2023) sont enregistrés dans <code>data/AAAA/MM/AAAA-MM-JJ.csv</code>. Ils sont regroupés <strong>par heure</strong> : moyenne de la température, de l'humidité, de la pression et du vent, maximum des rafales, somme de la pluie. Une heure comptant moins de 6 relevés est ignorée. La direction du vent est transformée en deux composantes (est et nord) pour pouvoir être utilisée dans un calcul.</p>
+
+    <h2>2. Prévisions heure par heure</h2>
+    <p>Toutes les 3 heures (0 h, 3 h, … 21 h, heure de Paris), le script <code>scripts/forecast.py</code> calcule la prévision des <strong>24 heures suivantes</strong> pour cinq variables : température, humidité, pression, vent moyen et pluie.</p>
+    <h3>Variables explicatives</h3>
+    <ul>
+      <li>les dernières valeurs observées : température, humidité, pression, vent (moyenne, composantes est/nord, rafales) ;</li>
+      <li>l'historique de la température : 1, 3, 6 et 24 heures avant, et la moyenne des 24 dernières heures ;</li>
+      <li>la tendance de la pression sur 3, 6 et 24 heures ;</li>
+      <li>la pluie récente (dernière heure, 3 h, 24 h) ;</li>
+      <li>l'heure de la journée et la période de l'année, sous forme de sinus et cosinus pour tenir compte de leur caractère cyclique.</li>
+    </ul>
+    <h3>Le modèle : régression ridge</h3>
+    <p>Pour chaque variable et chaque échéance (de +1 h à +24 h), soit 120 modèles, on ajuste une <strong>régression linéaire avec pénalité ridge</strong> (moindres carrés régularisés, coefficient 10). Le modèle apprend, sur tout l'historique, à retrouver la valeur observée <em>h</em> heures plus tard à partir de l'état de la station à l'instant de l'émission. Les variables sont d'abord centrées et réduites, ce qui rend la pénalité équitable entre elles.</p>
+    <pre>valeur(t + h) = b0 + b1·x1(t) + b2·x2(t) + … + bn·xn(t)</pre>
+    <p>Le modèle est ré-entraîné à chaque émission, uniquement sur les données <strong>antérieures</strong> à l'heure d'émission : la prévision est donc honnête (pas de fuite d'information du futur).</p>
+    <h3>Cas particuliers</h3>
+    <ul>
+      <li>La <strong>pluie</strong> est apprise en <code>log(1 + pluie)</code> puis reconvertie, ce qui limite l'effet des fortes valeurs ; la prévision ne peut pas être négative.</li>
+      <li>L'humidité est bornée entre 0 et 100 %, le vent et la pluie ne peuvent pas être négatifs.</li>
+    </ul>
+
+    <h2>3. Prévision du lendemain (par jour)</h2>
+    <p>Sur la page Prévision, un second modèle, calculé dans le navigateur, prévoit la température minimale, la température maximale, la pluie et la probabilité d'une pluie ≥ 1 mm du lendemain. Il utilise le même type de régression ridge, entraînée sur des résumés journaliers (jour J et veille). Il est évalué sur les 20 % de jours les plus récents.</p>
+
+    <h2>4. Archivage et automatisation</h2>
+    <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule toutes les 3 heures ; les déclenchements manqués sont rattrapés. Les prévisions archivées servent à calculer les scores, comparées aux observations une fois celles-ci connues. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
+
+    <h2 id="scores">5. Scores</h2>
+    <p>Le modèle est toujours comparé à la <strong>persistance</strong> : la prévision « rien ne change », c'est-à-dire la dernière heure observée avant l'émission (pour les prévisions de 24 h : les 24 heures précédentes). Un modèle n'est utile que s'il fait mieux.</p>
+    <table>
+      <tr><th>Score</th><th>Définition</th><th>Lecture</th></tr>
+      <tr><td>Biais</td><td>moyenne de (prévu − observé)</td><td>0 est idéal ; &gt; 0 : le modèle surestime</td></tr>
+      <tr><td>RMSE</td><td>racine de la moyenne des erreurs au carré</td><td>plus petit = meilleur ; pénalise les grosses erreurs</td></tr>
+      <tr><td>MAE</td><td>moyenne des erreurs en valeur absolue</td><td>erreur typique, plus petit = meilleur</td></tr>
+      <tr><td>Corrélation</td><td>coefficient de Pearson entre prévu et observé</td><td>1 = les variations sont parfaitement suivies</td></tr>
+      <tr><td>Gain RMSE</td><td>1 − RMSE du modèle / RMSE de la persistance</td><td>&gt; 0 : le modèle bat la persistance</td></tr>
+    </table>
+    <p>Pour la pluie, on compte des <strong>événements</strong> (pluie ≥ 0,1 mm ou ≥ 1 mm sur l'heure ; ≥ 1 mm sur 24 h) à partir de la table de contingence : <em>détections</em> (H, prévu et observé), <em>manquées</em> (M, observé mais non prévu), <em>fausses alertes</em> (F, prévu mais non observé) et <em>rejets corrects</em> (N).</p>
+    <table>
+      <tr><th>Score</th><th>Formule</th><th>Lecture</th></tr>
+      <tr><td>Taux de bonne détection (POD)</td><td>H / (H + M)</td><td>part des pluies observées qui avaient été prévues</td></tr>
+      <tr><td>Taux de fausses alertes (FAR)</td><td>F / (H + F)</td><td>part des pluies prévues qui ne se sont pas produites</td></tr>
+      <tr><td>CSI</td><td>H / (H + M + F)</td><td>score global (1 = parfait)</td></tr>
+      <tr><td>Exactitude</td><td>(H + N) / total</td><td>part de bonnes réponses (trompeuse quand la pluie est rare)</td></tr>
+      <tr><td>Biais de fréquence</td><td>(H + F) / (H + M)</td><td>1 = autant de pluies prévues qu'observées ; &lt; 1 : sous-prévision</td></tr>
+    </table>
+
+    <h2>6. Limites</h2>
+    <ul>
+      <li>Le modèle est <strong>linéaire</strong> et ne voit que la station : il ne connaît ni les fronts qui approchent, ni les cartes météo. Au-delà de 12 à 24 h, il ne fait guère mieux que la persistance.</li>
+      <li>La pluie est le point faible : le modèle tend à lisser vers de petites valeurs et sous-estime les fortes pluies, ce que montrent le biais et le taux de détection pour les seuils élevés.</li>
+      <li>Les scores portent sur un historique court de prévisions archivées : ils gagneront en fiabilité avec le temps.</li>
+    </ul>
+    <p>Pistes d'amélioration : données d'autres stations, radar, prévisions de modèles numériques comme variables explicatives, modèle de pluie en deux étapes (occurrence puis quantité), arbres boostés.</p>
+  </main>
+</body>
+</html>
