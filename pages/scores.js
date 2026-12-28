@@ -98,14 +98,14 @@ function leadChart(name, unit, leads) {
     card.append(el("h3", `${name} : erreur moyenne absolue (${unit}) selon l'échéance`));
     if (!values.length) return card;
     const hi = Math.max(...values) * 1.1 || 1;
-    const px = lead => margin.left + (lead - 1) / 23 * (width - margin.left - margin.right);
+    const px = lead => margin.left + lead / 24 * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - v / hi) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}` });
     [0, hi / 2, hi].forEach(v => {
         svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }));
         svg.append(svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 10, fill: "#b7c0ca" }, v.toFixed(2)));
     });
-    [1, 6, 12, 18, 24].forEach(lead => svg.append(svgEl("text", { x: px(lead), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `+${lead} h`)));
+    [0, 6, 12, 18, 24].forEach(lead => svg.append(svgEl("text", { x: px(lead), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `+${lead} h`)));
     for (const [key, color] of [["mae_persistance", "#b7c0ca"], ["mae", "#ff8c1a"]]) {
         const points = leads.filter(l => Number.isFinite(l[key])).map(l => `${px(l.echeance)},${py(l[key])}`);
         svg.append(svgEl("polyline", { points: points.join(" "), fill: "none", stroke: color, "stroke-width": 2 }));
