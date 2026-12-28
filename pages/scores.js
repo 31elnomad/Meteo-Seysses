@@ -121,7 +121,7 @@ async function init() {
     if (!scoresResponse.ok) throw new Error("Aucun score disponible pour l'instant.");
     const scores = await scoresResponse.json();
     const stats = statsResponse.ok ? await statsResponse.json() : null;
-    statusEl.textContent = `${scores.forecasts} prévisions archivées — mis à jour le ${scores.updated}. En vert : le meilleur des deux (modèle ou persistance).`;
+    statusEl.textContent = `${scores.forecasts} prévisions terminées sur ${scores.archived ?? scores.forecasts} archivées (les scores ne portent que sur celles dont les 24 h sont observées) — mis à jour le ${scores.updated}. En vert : le meilleur des deux (modèle ou persistance).`;
 
     content.append(el("h2", "Prévisions de 24 h (Tmin, Tmax, pluie cumulée)"));
     content.append(el("p", "Une valeur par prévision entièrement observée. Pour la persistance : les 24 h précédant l'émission.", "note"));
@@ -135,6 +135,28 @@ async function init() {
         }
     } else {
         content.append(el("p", "Pas encore assez de prévisions entièrement observées.", "note"));
+    }
+
+    content.append(el("h2", "Score de chaque prévision terminée"));
+    content.append(el("p", "RMSE de chaque variable sur les 24 h (modèle / persistance), puis extrêmes et cumul 24 h (prévu / observé). En vert : le meilleur des deux. Direction : écart angulaire quadratique moyen en °.", "note"));
+    const details = [...(scores.detail || [])].reverse();
+    if (details.length) {
+        const rmse = (entry, column, digits) => {
+            const v = entry.variables[column];
+            return v ? { text: `${num(v.rmse, digits)} / ${num(v.rmse_persistance, digits)}`, better: better(v.rmse, v.rmse_persistance) } : "—";
+        };
+        const pair = (values, digits = 1) => values ? `${num(values[0], digits)} / ${num(values[1], digits)}` : "—";
+        content.append(table(
+            ["Émission", "Température (°C)", "Humidité (%)", "Pression (hPa)", "Vent (km/h)", "Rafales (km/h)", "Direction (°)", "Pluie horaire (mm)", "Tmin (°C)", "Tmax (°C)", "Pluie 24 h (mm)", "Rafale max (km/h)"],
+            details.map(d => [
+                `${d.emission.slice(8, 10)}/${d.emission.slice(5, 7)} ${d.emission.slice(11, 13)} h`,
+                rmse(d, "Temperature", 2), rmse(d, "Humidity", 1), rmse(d, "Pressure", 2), rmse(d, "WindStrength", 2),
+                rmse(d, "GustStrength", 1), rmse(d, "WindAngle", 0), rmse(d, "Rain", 2),
+                pair(d.tmin), pair(d.tmax), pair(d.pluie), pair(d.rafale_max)
+            ])
+        ));
+    } else {
+        content.append(el("p", "Aucune prévision terminée pour l'instant.", "note"));
     }
 
     content.append(el("h2", "Prévisions heure par heure"));

@@ -180,6 +180,21 @@ def series(allf, hourly, column):
     return pred, hourly[key].reindex(allf["heure"]).to_numpy(), hourly[key].reindex(persistence_time).to_numpy()
 
 
+CORE_KEYS = ("T", "H", "P", "W", "G", "R")
+
+
+def complete_forecasts(allf, hourly):
+    """Prévisions terminées : les 24 heures sont passées et observées (les scores ne portent que sur elles)."""
+    keep = []
+    for emission, group in allf.groupby("emission"):
+        if len(group) != HORIZON:
+            continue
+        observed = hourly.reindex(group["heure"])[list(CORE_KEYS)]
+        if not observed.isna().any().any():
+            keep.append(emission)
+    return allf[allf["emission"].isin(keep)].reset_index(drop=True)
+
+
 def update_index_and_stats(hourly):
     files = sorted(OUT.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))
     (OUT / "index.json").write_text(json.dumps([str(p.relative_to(OUT)) for p in files], indent=1))
@@ -189,8 +204,10 @@ def update_index_and_stats(hourly):
     allf = pd.concat(frames, ignore_index=True)
     allf["emission"] = pd.to_datetime(allf["emission"])
     allf["heure"] = pd.to_datetime(allf["heure"])
+    archived = len(files)
+    allf = complete_forecasts(allf, hourly)
     stats = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
-             "forecasts": len(files), "variables": {}}
+             "forecasts": int(allf["emission"].nunique()), "archived": archived, "variables": {}}
     for column in SCORED:
         predicted, observed, persistence = series(allf, hourly, column)
         ok = ~np.isnan(observed) & ~np.isnan(persistence) & ~np.isnan(predicted)
@@ -207,7 +224,9 @@ def update_index_and_stats(hourly):
             })
         stats["variables"][column] = {"n": int(ok.sum()), "echeances": leads}
     (OUT / "stats.json").write_text(json.dumps(stats, indent=1))
-    (OUT / "scores.json").write_text(json.dumps(compute_scores(allf, hourly), indent=1))
+    scores = compute_scores(allf, hourly)
+    scores["archived"] = archived
+    (OUT / "scores.json").write_text(json.dumps(scores, indent=1))
 
 
 LEAD_GROUPS = [("1–6 h", 1, 6), ("7–12 h", 7, 12), ("13–24 h", 13, 24), ("1–24 h", 1, 24)]
@@ -245,6 +264,32 @@ def contingency(pred_event, obs_event):
             "false_alarms": int((pred_event & ~obs_event).sum()), "correct_negatives": int((~pred_event & ~obs_event).sum())}
 
 
+def forecast_details(allf, hourly):
+    """Une ligne par prévision terminée : erreurs de chaque variable (RMSE modèle / persistance) et extrêmes 24 h."""
+    details = []
+    for emission, group in allf.groupby("emission"):
+        sub = allf.loc[group.index]
+        entry = {"emission": emission.strftime("%Y-%m-%d %H:%M"), "variables": {}}
+        for column in SCORED:
+            pred, obs, pers = series(sub, hourly, column)
+            ok = ~np.isnan(obs) & ~np.isnan(pred)
+            if ok.sum() < 3:
+                continue
+            circular = column == WIND_ANGLE
+            model = error_scores(pred[ok], obs[ok], circular)
+            ok_p = ok & ~np.isnan(pers)
+            base = error_scores(pers[ok_p], obs[ok_p], circular) if ok_p.sum() >= 3 else None
+            entry["variables"][column] = {"biais": model["biais"], "rmse": model["rmse"],
+                                          "rmse_persistance": base["rmse"] if base else None}
+        times = group["heure"]
+        for name, (column, key, fn) in {"tmin": ("Temperature", "T", np.min), "tmax": ("Temperature", "T", np.max),
+                                        "pluie": ("Rain", "R", np.sum), "rafale_max": ("GustStrength", "G", np.max)}.items():
+            if column in group and not group[column].isna().any():
+                entry[name] = [round(float(fn(group[column])), 1), round(float(fn(hourly[key].reindex(times))), 1)]
+        details.append(entry)
+    return details
+
+
 def compute_scores(allf, hourly):
     """Scores des prévisions archivées : horaires par groupe d'échéances, et sur 24 h (Tmin, Tmax, pluie)."""
     scores = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
@@ -252,6 +297,7 @@ def compute_scores(allf, hourly):
     leads = allf["echeance"].to_numpy()
     events = {"Rain": ("pluie", RAIN_THRESHOLDS), "GustStrength": ("rafales", GUST_THRESHOLDS)}
     scores["rafales"] = {}
+    scores["detail"] = forecast_details(allf, hourly)
     for column in SCORED:
         pred, obs, pers = series(allf, hourly, column)
         circular = column == WIND_ANGLE
