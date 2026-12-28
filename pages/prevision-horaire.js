@@ -91,7 +91,8 @@ async function loadObservations(day) {
                         t: new Date(String(row.heure).slice(0, 19).replace(" ", "T")).getTime(),
                         Temperature: number("Temperature"), Humidity: number("Humidity"), Pressure: number("Pressure"),
                         WindStrength: number("WindStrength"), GustStrength: number("GustStrength"),
-                        WindAngle: sector < 0 ? null : sector * 22.5
+                        WindAngle: sector < 0 ? null : sector * 22.5,
+                        Rain: number("Rain_1h") // cumul glissant sur 1 h, comparable aux barres horaires
                     });
                 }
                 const mean = (rows, key) => {
@@ -146,8 +147,7 @@ function addFiveMinutes(svg, variable, points, px, py) {
 }
 
 function fivePoints(variable, obs5, toX) {
-    if (variable.bars) return [];
-    return obs5.map(o => ({ x: toX(o.t), value: o[variable.key], speed: o.WindStrength, label: new Date(o.t).toTimeString().slice(0, 5) }))
+    return obs5.map(o => ({ x: toX(variable.bars ? o.t - 1800000 : o.t), value: o[variable.key], speed: o.WindStrength, label: new Date(o.t).toTimeString().slice(0, 5) }))
         .filter(p => p.x !== null && (!variable.angle || Number.isFinite(p.speed)));
 }
 
