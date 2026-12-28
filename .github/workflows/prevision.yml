@@ -2,7 +2,10 @@ name: Prévision horaire
 
 on:
   schedule:
-    - cron: "20 * * * *"   # toutes les heures (UTC) ; le script ne tourne qu'à 0 h, 6 h, 12 h, 18 h (Paris)
+    # 0 h, 6 h, 12 h, 18 h à Paris : 23/5/11/17 h UTC en hiver, 22/4/10/16 h UTC en été.
+    # Les déclenchements GitHub pouvant être retardés ou perdus, on lance 2 fois par créneau ;
+    # l'étape suivante ne garde que ceux qui tombent à H ou H+1 h (Paris) et ignore une prévision déjà faite.
+    - cron: "5,35 22,23,4,5,10,11,16,17 * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -23,8 +26,15 @@ jobs:
         id: hour
         run: |
           H=$(date +%-H)
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ $((H % 6)) -eq 0 ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [ $((H % 6)) -le 1 ]; then
+            ISSUE="$(date +%Y-%m-%d) $(printf '%02d' $((H - H % 6)))"
+            F="data/previsions/$(date +%Y)/$(date +%m)/$(date +%Y-%m-%d)_$(printf '%02d' $((H - H % 6))).csv"
+            if [ ! -f "$F" ]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "issue=$ISSUE" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
       - uses: actions/setup-python@v6
@@ -38,7 +48,9 @@ jobs:
 
       - name: Calculer la prévision des 24 prochaines heures
         if: steps.hour.outputs.run == 'true'
-        run: python scripts/forecast.py
+        env:
+          ISSUE: ${{ steps.hour.outputs.issue }}
+        run: python scripts/forecast.py ${ISSUE:+--issue "$ISSUE"}
 
       - name: Enregistrer les prévisions dans le dépôt
         if: steps.hour.outputs.run == 'true'
