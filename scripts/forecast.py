@@ -112,7 +112,7 @@ def ridge_predict(model, x):
 
 
 def forecast(hourly, features, issue):
-    """Prévisions des HORIZON heures commençant à `issue` (dernière heure observée : issue - 1 h)."""
+    """Prévisions des HORIZON heures de `issue` + 1 h à `issue` + HORIZON h (dernière heure observée : issue - 1 h)."""
     last = issue - pd.Timedelta(hours=1)
     history = hourly.loc[:last]
     if last not in history.index or history.loc[last].isna().all():
@@ -124,12 +124,14 @@ def forecast(hourly, features, issue):
         current = base.ffill().loc[[last]]
     rows = []
     for lead in range(1, HORIZON + 1):
-        target_time = issue + pd.Timedelta(hours=lead - 1)
-        x_all = np.column_stack([base.to_numpy(), calendar(base.index + pd.Timedelta(hours=lead))])
+        # émise à H h, la prévision va de H+1 h à H+24 h ; la dernière heure observée est H-1 h
+        step = lead + 1
+        target_time = issue + pd.Timedelta(hours=lead)
+        x_all = np.column_stack([base.to_numpy(), calendar(base.index + pd.Timedelta(hours=step))])
         x_now = np.column_stack([current.to_numpy(), calendar(pd.DatetimeIndex([target_time]))])
         row = {"emission": issue.strftime("%Y-%m-%d %H:%M"), "heure": target_time.strftime("%Y-%m-%d %H:%M"), "echeance": lead}
         for column, (key, transform) in VARIABLES.items():
-            y_all = history[key].shift(-lead).reindex(base.index)
+            y_all = history[key].shift(-step).reindex(base.index)
             if transform == "log1p":
                 y_all = np.log1p(y_all.clip(lower=0))
             valid = ~(np.isnan(x_all).any(axis=1) | y_all.isna().to_numpy())
@@ -145,7 +147,7 @@ def forecast(hourly, features, issue):
         row["GustStrength"] = max(row["GustStrength"], row["WindStrength"])
         components = []
         for key in WIND_COMPONENTS:
-            y_all = history[key].shift(-lead).reindex(base.index)
+            y_all = history[key].shift(-step).reindex(base.index)
             valid = ~(np.isnan(x_all).any(axis=1) | y_all.isna().to_numpy())
             components.append(float(ridge_predict(ridge_fit(x_all[valid], y_all.to_numpy()[valid]), x_now)[0]))
         row[WIND_ANGLE] = int(round(np.degrees(np.arctan2(components[0], components[1])))) % 360

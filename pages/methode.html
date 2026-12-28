@@ -52,7 +52,7 @@
       <li>l'heure de la journée et la période de l'année, sous forme de sinus et cosinus pour tenir compte de leur caractère cyclique.</li>
     </ul>
     <h3>Le modèle : régression ridge</h3>
-    <p>Pour chaque variable et chaque échéance (de +1 h à +24 h), soit 192 modèles (six variables, dont les deux composantes du vent servant à la direction), on ajuste une <strong>régression linéaire avec pénalité ridge</strong> (moindres carrés régularisés, coefficient 10). Le modèle apprend, sur tout l'historique, à retrouver la valeur observée <em>h</em> heures plus tard à partir de l'état de la station à l'instant de l'émission. Les variables sont d'abord centrées et réduites, ce qui rend la pénalité équitable entre elles.</p>
+    <p>Pour chaque variable et chaque échéance (de +1 h à +24 h), soit 192 modèles (six variables, dont les deux composantes du vent servant à la direction), on ajuste une <strong>régression linéaire avec pénalité ridge</strong> (moindres carrés régularisés, coefficient 10). Le modèle apprend, sur tout l'historique, à retrouver la valeur observée <em>h</em> heures après l'émission à partir de l'état de la station à la dernière heure observée. Une prévision émise à H h couvre ainsi <strong>H+1 h à H+24 h</strong> (émise à 9 h : de 10 h à 9 h le lendemain) ; la dernière heure observée est H−1 h, et l'heure en cours n'est pas prévue. Les variables sont d'abord centrées et réduites, ce qui rend la pénalité équitable entre elles.</p>
     <pre>valeur(t + h) = b0 + b1·x1(t) + b2·x2(t) + … + bn·xn(t)</pre>
     <p>Le modèle est ré-entraîné à chaque émission, uniquement sur les données <strong>antérieures</strong> à l'heure d'émission : la prévision est donc honnête (pas de fuite d'information du futur).</p>
     <h3>Cas particuliers</h3>
