@@ -172,13 +172,90 @@ def update_index_and_stats(hourly):
             })
         stats["variables"][column] = {"n": int(ok.sum()), "echeances": leads}
     (OUT / "stats.json").write_text(json.dumps(stats, indent=1))
+    (OUT / "scores.json").write_text(json.dumps(compute_scores(allf, hourly), indent=1))
+
+
+LEAD_GROUPS = [("1–6 h", 1, 6), ("7–12 h", 7, 12), ("13–24 h", 13, 24), ("1–24 h", 1, 24)]
+RAIN_THRESHOLDS = (0.1, 1.0)
+
+
+def error_scores(pred, obs):
+    err = pred - obs
+    n = len(err)
+    corr = None
+    if n > 2 and pred.std() > 0 and obs.std() > 0:
+        corr = round(float(np.corrcoef(pred, obs)[0, 1]), 3)
+    return {"n": n, "biais": round(float(err.mean()), 3), "rmse": round(float(np.sqrt((err ** 2).mean())), 3),
+            "mae": round(float(np.abs(err).mean()), 3), "correlation": corr}
+
+
+def contingency(pred_event, obs_event):
+    return {"hits": int((pred_event & obs_event).sum()), "misses": int((~pred_event & obs_event).sum()),
+            "false_alarms": int((pred_event & ~obs_event).sum()), "correct_negatives": int((~pred_event & ~obs_event).sum())}
+
+
+def compute_scores(allf, hourly):
+    """Scores des prévisions archivées : horaires par groupe d'échéances, et sur 24 h (Tmin, Tmax, pluie)."""
+    scores = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
+              "forecasts": int(allf["emission"].nunique()), "horaire": {}, "pluie": {}, "journalier": {}}
+    leads = allf["echeance"].to_numpy()
+    persistence_time = allf["emission"] - pd.Timedelta(hours=1)
+    for column, (key, _) in VARIABLES.items():
+        obs = hourly[key].reindex(allf["heure"]).to_numpy()
+        pers = hourly[key].reindex(persistence_time).to_numpy()
+        pred = allf[column].to_numpy()
+        ok = ~np.isnan(obs) & ~np.isnan(pers)
+        groups = []
+        for label, lo, hi in LEAD_GROUPS:
+            sel = ok & (leads >= lo) & (leads <= hi)
+            if sel.sum() < 3:
+                continue
+            model = error_scores(pred[sel], obs[sel])
+            base = error_scores(pers[sel], obs[sel])
+            groups.append({"groupe": label, "modele": model, "persistance": base,
+                           "skill": round(1 - model["rmse"] / base["rmse"], 3) if base["rmse"] else None})
+            if column == "Rain":
+                for threshold in RAIN_THRESHOLDS:
+                    scores["pluie"].setdefault(str(threshold), []).append({
+                        "groupe": label,
+                        "modele": contingency(pred[sel] >= threshold, obs[sel] >= threshold),
+                        "persistance": contingency(pers[sel] >= threshold, obs[sel] >= threshold)})
+        scores["horaire"][column] = groups
+
+    # Bilan sur 24 h : prévisions dont les 24 heures sont observées
+    rows = {"tmin": ([], [], []), "tmax": ([], [], []), "pluie": ([], [], [])}
+    for emission, group in allf.groupby("emission"):
+        obs_t = hourly["T"].reindex(group["heure"]).to_numpy()
+        obs_r = hourly["R"].reindex(group["heure"]).to_numpy()
+        before = pd.date_range(emission - pd.Timedelta(hours=24), periods=24, freq="h")
+        prev_t = hourly["T"].reindex(before).to_numpy()
+        prev_r = hourly["R"].reindex(before).to_numpy()
+        if len(group) != 24 or np.isnan(obs_t).any() or np.isnan(obs_r).any() or np.isnan(prev_t).any() or np.isnan(prev_r).any():
+            continue
+        pred_t = group["Temperature"].to_numpy()
+        for name, fn, pr, ob, pe in (
+                ("tmin", np.min, pred_t, obs_t, prev_t), ("tmax", np.max, pred_t, obs_t, prev_t),
+                ("pluie", np.sum, group["Rain"].to_numpy(), obs_r, prev_r)):
+            rows[name][0].append(fn(pr))
+            rows[name][1].append(fn(ob))
+            rows[name][2].append(fn(pe))
+    for name, (pred, obs, pers) in rows.items():
+        if len(pred) < 3:
+            continue
+        pred, obs, pers = map(np.array, (pred, obs, pers))
+        entry = {"modele": error_scores(pred, obs), "persistance": error_scores(pers, obs)}
+        entry["skill"] = round(1 - entry["modele"]["rmse"] / entry["persistance"]["rmse"], 3) if entry["persistance"]["rmse"] else None
+        if name == "pluie":
+            entry["detection_1mm"] = {"modele": contingency(pred >= 1, obs >= 1), "persistance": contingency(pers >= 1, obs >= 1)}
+        scores["journalier"][name] = entry
+    return scores
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--issue", help='Heure d\'émission "AAAA-MM-JJ HH" (heure de Paris), défaut : heure courante')
     parser.add_argument("--backfill-days", type=int, default=0,
-                        help="génère aussi rétroactivement les émissions de 0 h, 6 h, 12 h, 18 h des N derniers jours")
+                        help="génère aussi rétroactivement les émissions de 0 h, 3 h, … 21 h des N derniers jours")
     args = parser.parse_args()
     if args.issue:
         issue = pd.Timestamp(datetime.strptime(args.issue, "%Y-%m-%d %H"))
@@ -190,7 +267,7 @@ def main():
     issues = [issue]
     if args.backfill_days:
         start = (issue - pd.Timedelta(days=args.backfill_days)).normalize()
-        issues = [t for t in pd.date_range(start, issue, freq="6h") if t <= issue]
+        issues = [t for t in pd.date_range(start, issue, freq="3h") if t <= issue]
     for when in issues:
         if forecast_path(when).exists() and when != issue:
             continue

@@ -37,13 +37,15 @@
     <a href="../index.html">Accueil</a>
     <a href="./graphiques.html">Observations</a>
     <a href="./prevision.html" aria-current="page">Prévision</a>
+    <a href="./scores.html">Scores</a>
+    <a href="./methode.html">Méthode</a>
   </nav>
   <main>
     <h1>Prévision météo</h1>
     <p>Prévision du lendemain par régression statistique entraînée sur tes propres observations.</p>
     <section id="hourly">
       <h2>Prévision heure par heure (24 h)</h2>
-      <p class="note">Émise à 0 h, 6 h, 12 h et 18 h (heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles).</p>
+      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles).</p>
       <label>Prévision émise le <select id="forecast-picker"></select></label>
       <p id="hourly-status" class="note">Chargement…</p>
       <h2>Bilan de la prévision</h2>
@@ -51,7 +53,7 @@
       <div id="hourly-charts" class="charts"></div>
       <div id="hourly-table" class="table-wrap"></div>
       <h2>Journée par journée : toutes les émissions superposées</h2>
-      <p class="note">Pour la journée choisie (0 h → 24 h), chaque couleur est une prévision émise à 0 h, 6 h, 12 h ou 18 h (la veille ou le jour même) ; trait blanc : observations.</p>
+      <p class="note">Pour la journée choisie (0 h → 24 h), chaque couleur est une prévision émise toutes les 3 h (la veille ou le jour même) ; trait blanc : observations.</p>
       <label>Journée <select id="day-picker"></select></label>
       <div id="day-legend" class="legend"></div>
       <div id="day-charts" class="charts"></div>
@@ -64,7 +66,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=6"></script>
+  <script src="./prevision-horaire.js?v=7"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>

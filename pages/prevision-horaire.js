@@ -1,4 +1,4 @@
-// Prévisions heure par heure (data/previsions, générées par scripts/forecast.py à 0 h, 6 h, 12 h, 18 h)
+// Prévisions heure par heure (data/previsions, générées par scripts/forecast.py toutes les 3 h)
 // et statistiques d'erreur des prévisions passées.
 const FORECAST_ROOT = "../data/previsions";
 const VARIABLES = [
@@ -285,7 +285,7 @@ async function showBalance(paths) {
 }
 
 // Une journée : toutes les émissions qui la couvrent, superposées aux observations
-const RUN_COLORS = ["#8e9aaf", "#cdb4db", "#ffafcc", "#ff8c1a", "#ffd23f", "#43a047", "#4fc3f7", "#e53935"];
+const RUN_COLORS = Array.from({ length: 16 }, (_, i) => `hsl(${Math.round(i * 22)}, 80%, 60%)`);
 
 function dayChart(variable, runs, observed, day) {
     const width = 420;
