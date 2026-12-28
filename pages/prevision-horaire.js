@@ -414,6 +414,19 @@ async function showDay(day, index) {
     dayLegendEl.append(obsItem);
 }
 
+// Une prévision terminée est « correcte » si Tmin et Tmax sont à moins de 2 °C, et si la pluie ≥ 1 mm sur 24 h est bien prévue (présence ou absence)
+const GOOD_TEMPERATURE_ERROR = 2;
+async function loadVerdicts() {
+    const response = await fetch(`${FORECAST_ROOT}/scores.json`, { cache: "no-cache" });
+    if (!response.ok) return {};
+    const { detail = [] } = await response.json();
+    return Object.fromEntries(detail.map(item => {
+        const ok = ["tmin", "tmax"].every(key => item[key] && Math.abs(item[key][0] - item[key][1]) <= GOOD_TEMPERATURE_ERROR)
+            && item.pluie && (item.pluie[0] >= 1) === (item.pluie[1] >= 1);
+        return [`${item.emission.slice(0, 10)} ${item.emission.slice(11, 13)}`, Boolean(ok)];
+    }));
+}
+
 async function init() {
     const index = await (await fetch(`${FORECAST_ROOT}/index.json`, { cache: "no-cache" })).json();
     if (!index.length) {
@@ -421,12 +434,32 @@ async function init() {
         return;
     }
     const sorted = [...index].sort().reverse();
+    const verdicts = await loadVerdicts();
+    const current = document.createElement("optgroup");
+    current.label = "En cours";
+    const archives = document.createElement("optgroup");
+    archives.label = "Archives (prévisions terminées) — vert : correcte, rouge : non";
     sorted.forEach(path => {
         const [, , file] = path.split("/");
         const [date, hour] = file.replace(".csv", "").split("_");
-        picker.append(new Option(`${date.split("-").reverse().join("/")} à ${hour} h`, path));
+        const label = `${date.split("-").reverse().join("/")} à ${hour} h`;
+        const verdict = verdicts[`${date} ${hour}`];
+        if (verdict === undefined) {
+            current.append(new Option(label, path));
+            return;
+        }
+        const option = new Option(`${verdict ? "✔" : "✘"} ${label}`, path);
+        option.className = verdict ? "good" : "bad";
+        archives.append(option);
     });
-    picker.addEventListener("change", () => showForecast(picker.value).catch(e => { hourlyStatus.textContent = e.message; }));
+    picker.append(...[current, archives].filter(group => group.children.length));
+    const colorSelect = () => {
+        const option = picker.selectedOptions[0];
+        picker.style.color = option && option.className === "good" ? "#81c784" : option && option.className === "bad" ? "#ef5350" : "";
+    };
+    picker.addEventListener("change", () => { colorSelect(); showForecast(picker.value).catch(e => { hourlyStatus.textContent = e.message; }); });
+    picker.value = sorted[0];
+    colorSelect();
     await showForecast(sorted[0]);
     const days = [...new Set(index.flatMap(path => {
         const date = path.split("/")[2].slice(0, 10);
