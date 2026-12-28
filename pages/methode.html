@@ -168,6 +168,25 @@
       <tr><td>Biais de fréquence</td><td>(H + F) / (H + M)</td><td>1 = autant d'événements prévus qu'observés ; &lt; 1 : sous-prévision</td></tr>
     </table>
 
+    <h2 id="exemples">Mise en place et exemples</h2>
+    <p><strong>Date de mise en place :</strong> les prévisions horaires ont été mises en service le <strong>27/12/2026</strong>. Les émissions du <strong>20/12/2026</strong> au 27/12/2026 ont été reconstituées après coup (rétroactives) avec les seules données disponibles avant chaque heure d'émission ; l'automatisation toutes les 3 heures date du 28/12/2026. Les scores ne couvrent donc qu'un historique très court.</p>
+    <p>Exemples : les dernières prévisions terminées, comparées aux observations.</p>
+    <div id="exemples-prevision">Chargement…</div>
+    <script>
+      (async () => {
+        const box = document.getElementById("exemples-prevision");
+        try {
+          const r = await fetch("../data/previsions/scores.json", { cache: "no-cache" });
+          const d = (await r.json()).detail.slice(-6).reverse();
+          const f = (v, u) => v == null ? "–" : String(v).replace(".", ",") + u;
+          const dt = e => { const [a, h] = e.split(" "); const [y, m, j] = a.split("-"); return `${j}/${m}/${y} ${h.slice(0, 2)} h`; };
+          box.innerHTML = "<table><tr><th>Émission</th><th>Tmin prévue / observée</th><th>Tmax prévue / observée</th><th>Pluie 24 h prévue / observée</th><th>Rafale max prévue / observée</th></tr>" +
+            d.map(x => `<tr><td>${dt(x.emission)}</td><td>${f(x.tmin[0], " °C")} / ${f(x.tmin[1], " °C")}</td><td>${f(x.tmax[0], " °C")} / ${f(x.tmax[1], " °C")}</td><td>${f(x.pluie[0], " mm")} / ${f(x.pluie[1], " mm")}</td><td>${f(x.rafale_max[0], " km/h")} / ${f(x.rafale_max[1], " km/h")}</td></tr>`).join("") + "</table>" +
+            "<p>Chaque ligne est une prévision de 24 h ; la page Prévision (sélecteur « Archives ») montre les courbes heure par heure correspondantes.</p>";
+        } catch (e) { box.textContent = "Exemples indisponibles."; }
+      })();
+    </script>
+
     <h2>7. Limites</h2>
     <ul>
       <li>Le modèle est <strong>linéaire</strong> et ne voit que la station : il ne connaît ni les fronts qui approchent, ni les cartes météo. Au-delà de 12 à 24 h, il ne fait guère mieux que la persistance.</li>
