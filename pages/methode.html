@@ -39,7 +39,7 @@
     <p>Les relevés de la station (environ toutes les 5 minutes, depuis juin 2023) sont enregistrés dans <code>data/AAAA/MM/AAAA-MM-JJ.csv</code>. Ils sont regroupés <strong>par heure</strong> : moyenne de la température, de l'humidité, de la pression et du vent, maximum des rafales, somme de la pluie. Une heure comptant moins de 6 relevés est ignorée. La direction du vent est transformée en deux composantes (est et nord) pour pouvoir être utilisée dans un calcul.</p>
 
     <h2>2. Prévisions heure par heure</h2>
-    <p>Toutes les 3 heures (0 h, 3 h, … 21 h, heure de Paris), le script <code>scripts/forecast.py</code> calcule la prévision des <strong>24 heures suivantes</strong> pour cinq variables : température, humidité, pression, vent moyen et pluie.</p>
+    <p>Toutes les 3 heures (0 h, 3 h, … 21 h, heure de Paris), le script <code>scripts/forecast.py</code> calcule la prévision des <strong>24 heures suivantes</strong> pour sept variables : température, humidité, pression, vent moyen, rafales, direction du vent et pluie.</p>
     <h3>Variables explicatives</h3>
     <ul>
       <li>les dernières valeurs observées : température, humidité, pression, vent (moyenne, composantes est/nord, rafales) ;</li>
@@ -49,13 +49,15 @@
       <li>l'heure de la journée et la période de l'année, sous forme de sinus et cosinus pour tenir compte de leur caractère cyclique.</li>
     </ul>
     <h3>Le modèle : régression ridge</h3>
-    <p>Pour chaque variable et chaque échéance (de +1 h à +24 h), soit 120 modèles, on ajuste une <strong>régression linéaire avec pénalité ridge</strong> (moindres carrés régularisés, coefficient 10). Le modèle apprend, sur tout l'historique, à retrouver la valeur observée <em>h</em> heures plus tard à partir de l'état de la station à l'instant de l'émission. Les variables sont d'abord centrées et réduites, ce qui rend la pénalité équitable entre elles.</p>
+    <p>Pour chaque variable et chaque échéance (de +1 h à +24 h), soit 192 modèles (six variables, dont les deux composantes du vent servant à la direction), on ajuste une <strong>régression linéaire avec pénalité ridge</strong> (moindres carrés régularisés, coefficient 10). Le modèle apprend, sur tout l'historique, à retrouver la valeur observée <em>h</em> heures plus tard à partir de l'état de la station à l'instant de l'émission. Les variables sont d'abord centrées et réduites, ce qui rend la pénalité équitable entre elles.</p>
     <pre>valeur(t + h) = b0 + b1·x1(t) + b2·x2(t) + … + bn·xn(t)</pre>
     <p>Le modèle est ré-entraîné à chaque émission, uniquement sur les données <strong>antérieures</strong> à l'heure d'émission : la prévision est donc honnête (pas de fuite d'information du futur).</p>
     <h3>Cas particuliers</h3>
     <ul>
       <li>La <strong>pluie</strong> est apprise en <code>log(1 + pluie)</code> puis reconvertie, ce qui limite l'effet des fortes valeurs ; la prévision ne peut pas être négative.</li>
-      <li>L'humidité est bornée entre 0 et 100 %, le vent et la pluie ne peuvent pas être négatifs.</li>
+      <li>L'humidité est bornée entre 0 et 100 %, le vent, les rafales et la pluie ne peuvent pas être négatifs.</li>
+      <li>Les <strong>rafales</strong> sont le maximum horaire des rafales mesurées ; la prévision est ramenée au moins au niveau du vent moyen prévu.</li>
+      <li>La <strong>direction du vent</strong> n'est pas prévue directement (359° et 1° sont voisins) : on prévoit la moyenne horaire des composantes est (U) et nord (V) du vent, puis la direction est <code>atan2(U, V)</code>, en degrés depuis le nord (0° = nord, 90° = est). Quand le vent est faible, cette direction est peu fiable.</li>
     </ul>
 
     <h2>3. Prévision du lendemain (par jour)</h2>
@@ -74,19 +76,21 @@
       <tr><td>Corrélation</td><td>coefficient de Pearson entre prévu et observé</td><td>1 = les variations sont parfaitement suivies</td></tr>
       <tr><td>Gain RMSE</td><td>1 − RMSE du modèle / RMSE de la persistance</td><td>&gt; 0 : le modèle bat la persistance</td></tr>
     </table>
-    <p>Pour la pluie, on compte des <strong>événements</strong> (pluie ≥ 0,1 mm ou ≥ 1 mm sur l'heure ; ≥ 1 mm sur 24 h) à partir de la table de contingence : <em>détections</em> (H, prévu et observé), <em>manquées</em> (M, observé mais non prévu), <em>fausses alertes</em> (F, prévu mais non observé) et <em>rejets corrects</em> (N).</p>
+    <p><strong>Direction du vent</strong> : les écarts sont des écarts angulaires ramenés entre −180° et +180° (le biais est la moyenne de ces écarts), la corrélation est la corrélation circulaire, et on ajoute la part des prévisions à moins de 45° de la direction observée. Les heures où le vent moyen vectoriel est inférieur à 2 km/h sont écartées, car la direction n'y a pas de sens. La rafale maximale sur 24 h est évaluée comme la température extrême (un maximum prévu comparé à un maximum observé).</p>
+    <p>Pour la pluie et les rafales, on compte des <strong>événements</strong> (pluie ≥ 0,1 mm ou ≥ 1 mm sur l'heure ; ≥ 1 mm sur 24 h ; rafale horaire ≥ 20 ou ≥ 30 km/h) à partir de la table de contingence : <em>détections</em> (H, prévu et observé), <em>manquées</em> (M, observé mais non prévu), <em>fausses alertes</em> (F, prévu mais non observé) et <em>rejets corrects</em> (N).</p>
     <table>
       <tr><th>Score</th><th>Formule</th><th>Lecture</th></tr>
-      <tr><td>Taux de bonne détection (POD)</td><td>H / (H + M)</td><td>part des pluies observées qui avaient été prévues</td></tr>
-      <tr><td>Taux de fausses alertes (FAR)</td><td>F / (H + F)</td><td>part des pluies prévues qui ne se sont pas produites</td></tr>
+      <tr><td>Taux de bonne détection (POD)</td><td>H / (H + M)</td><td>part des événements observés qui avaient été prévus</td></tr>
+      <tr><td>Taux de fausses alertes (FAR)</td><td>F / (H + F)</td><td>part des événements prévus qui ne se sont pas produits</td></tr>
       <tr><td>CSI</td><td>H / (H + M + F)</td><td>score global (1 = parfait)</td></tr>
       <tr><td>Exactitude</td><td>(H + N) / total</td><td>part de bonnes réponses (trompeuse quand la pluie est rare)</td></tr>
-      <tr><td>Biais de fréquence</td><td>(H + F) / (H + M)</td><td>1 = autant de pluies prévues qu'observées ; &lt; 1 : sous-prévision</td></tr>
+      <tr><td>Biais de fréquence</td><td>(H + F) / (H + M)</td><td>1 = autant d'événements prévus qu'observés ; &lt; 1 : sous-prévision</td></tr>
     </table>
 
     <h2>6. Limites</h2>
     <ul>
       <li>Le modèle est <strong>linéaire</strong> et ne voit que la station : il ne connaît ni les fronts qui approchent, ni les cartes météo. Au-delà de 12 à 24 h, il ne fait guère mieux que la persistance.</li>
+      <li>Les rafales fortes sont rares et sous-estimées par une régression qui tend vers la moyenne ; la direction n'est bien prévue qu'à courte échéance, car elle est surtout stable d'une heure à l'autre.</li>
       <li>La pluie est le point faible : le modèle tend à lisser vers de petites valeurs et sous-estime les fortes pluies, ce que montrent le biais et le taux de détection pour les seuils élevés.</li>
       <li>Les scores portent sur un historique court de prévisions archivées : ils gagneront en fiabilité avec le temps.</li>
     </ul>

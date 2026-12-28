@@ -2,9 +2,13 @@
 const ROOT = "../data/previsions";
 const NAMES = {
     Temperature: ["Température", "°C"], Humidity: ["Humidité", "%"], Pressure: ["Pression", "hPa"],
-    WindStrength: ["Vent moyen", "km/h"], Rain: ["Pluie horaire", "mm"]
+    WindStrength: ["Vent moyen", "km/h"], GustStrength: ["Rafales (maximum horaire)", "km/h"], WindAngle: ["Direction du vent", "°"],
+    Rain: ["Pluie horaire", "mm"]
 };
-const DAILY = { tmin: ["Température minimale 24 h", "°C"], tmax: ["Température maximale 24 h", "°C"], pluie: ["Pluie cumulée 24 h", "mm"] };
+const DAILY = {
+    tmin: ["Température minimale 24 h", "°C"], tmax: ["Température maximale 24 h", "°C"], pluie: ["Pluie cumulée 24 h", "mm"],
+    rafale_max: ["Rafale maximale 24 h", "km/h"]
+};
 const SVG_NS = "http://www.w3.org/2000/svg";
 const statusEl = document.getElementById("status");
 const content = document.getElementById("content");
@@ -140,6 +144,12 @@ async function init() {
         if (!groups || !groups.length) continue;
         content.append(el("h3", `${label} (${unit})`));
         content.append(table(ERROR_HEADERS, groups.map(g => errorRow(g.groupe, g))));
+        if (column === "WindAngle") {
+            content.append(el("p", "Écarts angulaires (modulo 360°) calculés sur les heures où le vent moyen vectoriel atteint 2 km/h ; corrélation circulaire. Part des prévisions à moins de 45° de la direction observée : modèle / persistance.", "note"));
+            content.append(table(["", "Direction correcte (écart ≤ 45°)"], groups.map(g => [
+                g.groupe, { text: `${pct(g.modele.bonne_direction)} / ${pct(g.persistance.bonne_direction)}`, better: better(g.modele.bonne_direction, g.persistance.bonne_direction, false) }
+            ])));
+        }
     }
 
     if (stats) {
@@ -162,6 +172,13 @@ async function init() {
     content.append(el("p", "Un événement est une heure avec une pluie supérieure ou égale au seuil. Format : modèle / persistance.", "note"));
     for (const [threshold, items] of Object.entries(scores.pluie)) {
         content.append(el("h3", `Pluie horaire ≥ ${threshold.replace(".", ",")} mm`));
+        content.append(table(DETECTION_HEADERS, detectionRows(items)));
+    }
+
+    content.append(el("h2", "Détection des rafales, heure par heure"));
+    content.append(el("p", "Un événement est une heure dont la rafale maximale atteint le seuil. Format : modèle / persistance.", "note"));
+    for (const [threshold, items] of Object.entries(scores.rafales || {})) {
+        content.append(el("h3", `Rafale ≥ ${threshold.replace(".0", "")} km/h`));
         content.append(table(DETECTION_HEADERS, detectionRows(items)));
     }
 }
