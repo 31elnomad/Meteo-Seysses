@@ -1,531 +1,531 @@
 {
- "updated": "2026-12-28 09:13",
- "forecasts": 60,
+ "updated": "2026-12-28 09:31",
+ "forecasts": 59,
  "horaire": {
   "Temperature": [
    {
     "groupe": "1\u20136 h",
     "modele": {
-     "n": 360,
-     "biais": -0.239,
-     "rmse": 2.069,
-     "mae": 1.558,
-     "correlation": 0.745
+     "n": 354,
+     "biais": -0.282,
+     "rmse": 2.421,
+     "mae": 1.904,
+     "correlation": 0.65
     },
     "persistance": {
-     "n": 360,
-     "biais": -0.124,
-     "rmse": 2.7,
-     "mae": 1.979,
-     "correlation": 0.546
+     "n": 354,
+     "biais": -0.144,
+     "rmse": 3.107,
+     "mae": 2.347,
+     "correlation": 0.394
     },
-    "skill": 0.234
+    "skill": 0.221
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 360,
-     "biais": -0.338,
-     "rmse": 3.177,
-     "mae": 2.557,
-     "correlation": 0.483
+     "n": 354,
+     "biais": -0.331,
+     "rmse": 3.262,
+     "mae": 2.658,
+     "correlation": 0.462
     },
     "persistance": {
-     "n": 360,
-     "biais": -0.311,
-     "rmse": 3.995,
-     "mae": 3.151,
-     "correlation": 0.036
+     "n": 354,
+     "biais": -0.327,
+     "rmse": 4.087,
+     "mae": 3.271,
+     "correlation": -0.01
     },
-    "skill": 0.205
+    "skill": 0.202
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 720,
-     "biais": -0.321,
-     "rmse": 3.205,
-     "mae": 2.73,
-     "correlation": 0.409
+     "n": 708,
+     "biais": -0.266,
+     "rmse": 3.174,
+     "mae": 2.708,
+     "correlation": 0.411
     },
     "persistance": {
-     "n": 720,
-     "biais": -0.373,
-     "rmse": 4.037,
-     "mae": 3.324,
-     "correlation": 0.033
+     "n": 708,
+     "biais": -0.381,
+     "rmse": 4.008,
+     "mae": 3.313,
+     "correlation": 0.046
     },
-    "skill": 0.206
+    "skill": 0.208
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
-     "n": 1440,
-     "biais": -0.305,
-     "rmse": 2.955,
-     "mae": 2.394,
-     "correlation": 0.508
+     "n": 1416,
+     "biais": -0.286,
+     "rmse": 3.027,
+     "mae": 2.494,
+     "correlation": 0.481
     },
     "persistance": {
-     "n": 1440,
-     "biais": -0.295,
-     "rmse": 3.737,
-     "mae": 2.945,
-     "correlation": 0.159
+     "n": 1416,
+     "biais": -0.308,
+     "rmse": 3.824,
+     "mae": 3.061,
+     "correlation": 0.116
     },
-    "skill": 0.209
+    "skill": 0.208
    }
   ],
   "Humidity": [
    {
     "groupe": "1\u20136 h",
     "modele": {
-     "n": 360,
-     "biais": -0.355,
-     "rmse": 4.645,
-     "mae": 3.463,
-     "correlation": 0.713
+     "n": 354,
+     "biais": -0.606,
+     "rmse": 5.347,
+     "mae": 4.141,
+     "correlation": 0.658
     },
     "persistance": {
-     "n": 360,
-     "biais": 0.168,
-     "rmse": 5.407,
-     "mae": 3.541,
-     "correlation": 0.386
+     "n": 354,
+     "biais": 0.08,
+     "rmse": 6.007,
+     "mae": 4.113,
+     "correlation": 0.242
     },
-    "skill": 0.141
+    "skill": 0.11
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 360,
-     "biais": -1.501,
-     "rmse": 6.972,
-     "mae": 5.662,
-     "correlation": 0.48
+     "n": 354,
+     "biais": -1.693,
+     "rmse": 7.236,
+     "mae": 5.906,
+     "correlation": 0.454
     },
     "persistance": {
-     "n": 360,
-     "biais": 0.387,
-     "rmse": 7.41,
-     "mae": 5.844,
-     "correlation": -0.141
+     "n": 354,
+     "biais": 0.31,
+     "rmse": 7.473,
+     "mae": 5.922,
+     "correlation": -0.159
     },
-    "skill": 0.059
+    "skill": 0.032
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 720,
-     "biais": -1.957,
-     "rmse": 6.271,
-     "mae": 4.994,
-     "correlation": 0.537
+     "n": 708,
+     "biais": -2.075,
+     "rmse": 6.022,
+     "mae": 4.786,
+     "correlation": 0.561
     },
     "persistance": {
-     "n": 720,
-     "biais": 0.201,
-     "rmse": 6.603,
-     "mae": 4.877,
-     "correlation": 0.108
+     "n": 708,
+     "biais": 0.175,
+     "rmse": 6.428,
+     "mae": 4.713,
+     "correlation": 0.156
     },
-    "skill": 0.05
+    "skill": 0.063
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
-     "n": 1440,
-     "biais": -1.443,
-     "rmse": 6.1,
-     "mae": 4.778,
-     "correlation": 0.559
+     "n": 1416,
+     "biais": -1.612,
+     "rmse": 6.195,
+     "mae": 4.905,
+     "correlation": 0.553
     },
     "persistance": {
-     "n": 1440,
-     "biais": 0.239,
-     "rmse": 6.545,
-     "mae": 4.785,
-     "correlation": 0.114
+     "n": 1416,
+     "biais": 0.185,
+     "rmse": 6.606,
+     "mae": 4.865,
+     "correlation": 0.099
     },
-    "skill": 0.068
+    "skill": 0.062
    }
   ],
   "Pressure": [
    {
     "groupe": "1\u20136 h",
     "modele": {
-     "n": 360,
-     "biais": -0.299,
-     "rmse": 1.726,
-     "mae": 1.167,
-     "correlation": 0.989
+     "n": 354,
+     "biais": -0.411,
+     "rmse": 2.096,
+     "mae": 1.474,
+     "correlation": 0.984
     },
     "persistance": {
-     "n": 360,
-     "biais": -0.664,
-     "rmse": 2.225,
-     "mae": 1.568,
-     "correlation": 0.985
+     "n": 354,
+     "biais": -0.853,
+     "rmse": 2.704,
+     "mae": 1.974,
+     "correlation": 0.978
     },
-    "skill": 0.224
+    "skill": 0.225
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 360,
-     "biais": -1.213,
-     "rmse": 3.672,
-     "mae": 2.72,
-     "correlation": 0.949
+     "n": 354,
+     "biais": -1.419,
+     "rmse": 4.034,
+     "mae": 3.031,
+     "correlation": 0.938
     },
     "persistance": {
-     "n": 360,
-     "biais": -1.776,
-     "rmse": 4.822,
-     "mae": 3.562,
-     "correlation": 0.931
+     "n": 354,
+     "biais": -1.995,
+     "rmse": 5.27,
+     "mae": 3.896,
+     "correlation": 0.919
     },
-    "skill": 0.238
+    "skill": 0.235
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 720,
-     "biais": -2.859,
-     "rmse": 6.585,
-     "mae": 4.965,
-     "correlation": 0.804
+     "n": 708,
+     "biais": -3.077,
+     "rmse": 6.894,
+     "mae": 5.238,
+     "correlation": 0.785
     },
     "persistance": {
-     "n": 720,
-     "biais": -3.089,
-     "rmse": 7.952,
-     "mae": 5.553,
-     "correlation": 0.796
+     "n": 708,
+     "biais": -3.278,
+     "rmse": 8.276,
+     "mae": 5.795,
+     "correlation": 0.781
     },
-    "skill": 0.172
+    "skill": 0.167
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
-     "n": 1440,
-     "biais": -1.808,
-     "rmse": 5.079,
-     "mae": 3.454,
-     "correlation": 0.896
+     "n": 1416,
+     "biais": -1.996,
+     "rmse": 5.379,
+     "mae": 3.745,
+     "correlation": 0.883
     },
     "persistance": {
-     "n": 1440,
-     "biais": -2.155,
-     "rmse": 6.218,
-     "mae": 4.059,
-     "correlation": 0.876
+     "n": 1416,
+     "biais": -2.351,
+     "rmse": 6.559,
+     "mae": 4.365,
+     "correlation": 0.864
     },
-    "skill": 0.183
+    "skill": 0.18
    }
   ],
   "WindStrength": [
    {
     "groupe": "1\u20136 h",
     "modele": {
-     "n": 360,
-     "biais": -0.297,
-     "rmse": 1.315,
-     "mae": 0.971,
-     "correlation": 0.394
+     "n": 354,
+     "biais": -0.371,
+     "rmse": 1.453,
+     "mae": 1.105,
+     "correlation": 0.224
     },
     "persistance": {
-     "n": 360,
-     "biais": 0.061,
-     "rmse": 1.328,
-     "mae": 0.958,
-     "correlation": 0.478
+     "n": 354,
+     "biais": 0.074,
+     "rmse": 1.491,
+     "mae": 1.117,
+     "correlation": 0.342
     },
-    "skill": 0.01
+    "skill": 0.025
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 360,
-     "biais": -0.578,
-     "rmse": 1.647,
-     "mae": 1.333,
-     "correlation": -0.128
+     "n": 354,
+     "biais": -0.594,
+     "rmse": 1.661,
+     "mae": 1.349,
+     "correlation": -0.142
     },
     "persistance": {
-     "n": 360,
-     "biais": 0.059,
-     "rmse": 1.829,
-     "mae": 1.474,
-     "correlation": 0.003
+     "n": 354,
+     "biais": 0.072,
+     "rmse": 1.861,
+     "mae": 1.496,
+     "correlation": -0.032
     },
-    "skill": 0.1
+    "skill": 0.107
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 720,
-     "biais": -0.482,
-     "rmse": 1.563,
-     "mae": 1.274,
-     "correlation": 0.021
+     "n": 708,
+     "biais": -0.469,
+     "rmse": 1.558,
+     "mae": 1.279,
+     "correlation": 0.018
     },
     "persistance": {
-     "n": 720,
-     "biais": 0.134,
-     "rmse": 1.854,
-     "mae": 1.528,
-     "correlation": -0.002
+     "n": 708,
+     "biais": 0.147,
+     "rmse": 1.857,
+     "mae": 1.541,
+     "correlation": -0.009
     },
-    "skill": 0.157
+    "skill": 0.161
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
-     "n": 1440,
-     "biais": -0.46,
-     "rmse": 1.527,
-     "mae": 1.213,
-     "correlation": 0.105
+     "n": 1416,
+     "biais": -0.476,
+     "rmse": 1.559,
+     "mae": 1.253,
+     "correlation": 0.044
     },
     "persistance": {
-     "n": 1440,
-     "biais": 0.097,
-     "rmse": 1.731,
-     "mae": 1.372,
-     "correlation": 0.118
+     "n": 1416,
+     "biais": 0.11,
+     "rmse": 1.774,
+     "mae": 1.424,
+     "correlation": 0.073
     },
-    "skill": 0.118
+    "skill": 0.121
    }
   ],
   "GustStrength": [
    {
     "groupe": "1\u20136 h",
     "modele": {
-     "n": 360,
-     "biais": -1.05,
-     "rmse": 3.728,
-     "mae": 2.631,
-     "correlation": 0.509
+     "n": 354,
+     "biais": -1.213,
+     "rmse": 3.943,
+     "mae": 2.748,
+     "correlation": 0.442
     },
     "persistance": {
-     "n": 360,
-     "biais": 0.161,
-     "rmse": 4.015,
-     "mae": 2.717,
-     "correlation": 0.536
+     "n": 354,
+     "biais": 0.201,
+     "rmse": 4.204,
+     "mae": 2.884,
+     "correlation": 0.494
     },
-    "skill": 0.071
+    "skill": 0.062
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 360,
-     "biais": -1.659,
-     "rmse": 4.464,
-     "mae": 3.098,
-     "correlation": 0.229
+     "n": 354,
+     "biais": -1.634,
+     "rmse": 4.452,
+     "mae": 3.111,
+     "correlation": 0.236
     },
     "persistance": {
-     "n": 360,
-     "biais": 0.108,
-     "rmse": 4.939,
-     "mae": 3.331,
-     "correlation": 0.281
+     "n": 354,
+     "biais": 0.198,
+     "rmse": 4.989,
+     "mae": 3.328,
+     "correlation": 0.271
     },
-    "skill": 0.096
+    "skill": 0.108
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 720,
-     "biais": -1.33,
-     "rmse": 4.19,
-     "mae": 2.805,
-     "correlation": 0.122
+     "n": 708,
+     "biais": -1.222,
+     "rmse": 4.089,
+     "mae": 2.72,
+     "correlation": 0.102
     },
     "persistance": {
-     "n": 720,
-     "biais": 0.432,
+     "n": 708,
+     "biais": 0.54,
      "rmse": 5.439,
-     "mae": 3.56,
-     "correlation": 0.079
+     "mae": 3.565,
+     "correlation": 0.067
     },
-    "skill": 0.23
+    "skill": 0.248
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
-     "n": 1440,
-     "biais": -1.342,
-     "rmse": 4.151,
-     "mae": 2.835,
-     "correlation": 0.273
+     "n": 1416,
+     "biais": -1.323,
+     "rmse": 4.148,
+     "mae": 2.825,
+     "correlation": 0.247
     },
     "persistance": {
-     "n": 1440,
-     "biais": 0.283,
-     "rmse": 4.992,
-     "mae": 3.292,
-     "correlation": 0.251
+     "n": 1416,
+     "biais": 0.369,
+     "rmse": 5.043,
+     "mae": 3.335,
+     "correlation": 0.233
     },
-    "skill": 0.168
+    "skill": 0.177
    }
   ],
   "Rain": [
    {
     "groupe": "1\u20136 h",
     "modele": {
-     "n": 360,
-     "biais": -0.042,
-     "rmse": 0.305,
-     "mae": 0.105,
-     "correlation": 0.478
+     "n": 354,
+     "biais": -0.053,
+     "rmse": 0.315,
+     "mae": 0.106,
+     "correlation": 0.466
     },
     "persistance": {
-     "n": 360,
-     "biais": 0.048,
-     "rmse": 0.425,
-     "mae": 0.154,
-     "correlation": 0.476
+     "n": 354,
+     "biais": 0.047,
+     "rmse": 0.445,
+     "mae": 0.164,
+     "correlation": 0.432
     },
-    "skill": 0.282
+    "skill": 0.292
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 360,
+     "n": 354,
      "biais": -0.062,
-     "rmse": 0.329,
-     "mae": 0.107,
-     "correlation": 0.354
+     "rmse": 0.331,
+     "mae": 0.109,
+     "correlation": 0.361
     },
     "persistance": {
-     "n": 360,
-     "biais": 0.051,
-     "rmse": 0.552,
-     "mae": 0.222,
-     "correlation": 0.083
+     "n": 354,
+     "biais": 0.053,
+     "rmse": 0.565,
+     "mae": 0.228,
+     "correlation": 0.05
     },
-    "skill": 0.404
+    "skill": 0.414
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 720,
-     "biais": -0.044,
-     "rmse": 0.273,
-     "mae": 0.088,
-     "correlation": 0.363
+     "n": 708,
+     "biais": -0.041,
+     "rmse": 0.267,
+     "mae": 0.086,
+     "correlation": 0.353
     },
     "persistance": {
-     "n": 720,
-     "biais": 0.075,
-     "rmse": 0.552,
-     "mae": 0.219,
-     "correlation": -0.028
+     "n": 708,
+     "biais": 0.08,
+     "rmse": 0.555,
+     "mae": 0.221,
+     "correlation": -0.038
     },
-    "skill": 0.505
+    "skill": 0.519
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
-     "n": 1440,
-     "biais": -0.048,
+     "n": 1416,
+     "biais": -0.049,
      "rmse": 0.296,
      "mae": 0.097,
-     "correlation": 0.39
+     "correlation": 0.393
     },
     "persistance": {
-     "n": 1440,
-     "biais": 0.062,
-     "rmse": 0.523,
-     "mae": 0.204,
-     "correlation": 0.139
+     "n": 1416,
+     "biais": 0.065,
+     "rmse": 0.532,
+     "mae": 0.209,
+     "correlation": 0.116
     },
-    "skill": 0.434
+    "skill": 0.444
    }
   ],
   "WindAngle": [
    {
     "groupe": "1\u20136 h",
     "modele": {
-     "n": 356,
-     "biais": 3.251,
-     "rmse": 31.914,
-     "mae": 18.8,
-     "correlation": 0.426,
-     "bonne_direction": 0.924
+     "n": 350,
+     "biais": 3.101,
+     "rmse": 34.972,
+     "mae": 21.396,
+     "correlation": 0.293,
+     "bonne_direction": 0.903
     },
     "persistance": {
-     "n": 356,
-     "biais": 4.227,
-     "rmse": 33.71,
-     "mae": 20.602,
-     "correlation": 0.406,
-     "bonne_direction": 0.907
+     "n": 350,
+     "biais": 4.424,
+     "rmse": 37.295,
+     "mae": 23.74,
+     "correlation": 0.274,
+     "bonne_direction": 0.889
     },
-    "skill": 0.053
+    "skill": 0.062
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 358,
-     "biais": 1.586,
-     "rmse": 36.164,
-     "mae": 25.376,
-     "correlation": -0.008,
-     "bonne_direction": 0.83
+     "n": 352,
+     "biais": 1.32,
+     "rmse": 35.8,
+     "mae": 25.684,
+     "correlation": -0.044,
+     "bonne_direction": 0.824
     },
     "persistance": {
-     "n": 358,
-     "biais": 2.778,
-     "rmse": 41.002,
-     "mae": 29.831,
-     "correlation": -0.054,
-     "bonne_direction": 0.802
+     "n": 352,
+     "biais": 2.661,
+     "rmse": 40.943,
+     "mae": 30.338,
+     "correlation": -0.099,
+     "bonne_direction": 0.784
     },
-    "skill": 0.118
+    "skill": 0.126
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 716,
-     "biais": 0.543,
-     "rmse": 39.944,
-     "mae": 30.02,
-     "correlation": -0.212,
-     "bonne_direction": 0.799
+     "n": 704,
+     "biais": 0.19,
+     "rmse": 40.67,
+     "mae": 30.994,
+     "correlation": -0.235,
+     "bonne_direction": 0.788
     },
     "persistance": {
-     "n": 716,
-     "biais": 2.469,
-     "rmse": 42.762,
-     "mae": 32.396,
-     "correlation": -0.232,
-     "bonne_direction": 0.768
+     "n": 704,
+     "biais": 2.453,
+     "rmse": 43.088,
+     "mae": 33.106,
+     "correlation": -0.258,
+     "bonne_direction": 0.764
     },
-    "skill": 0.066
+    "skill": 0.056
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
-     "n": 1430,
-     "biais": 1.478,
-     "rmse": 37.147,
-     "mae": 26.064,
-     "correlation": -0.007,
-     "bonne_direction": 0.838
+     "n": 1406,
+     "biais": 1.198,
+     "rmse": 38.125,
+     "mae": 27.276,
+     "correlation": -0.062,
+     "bonne_direction": 0.826
     },
     "persistance": {
-     "n": 1430,
-     "biais": 2.984,
-     "rmse": 40.241,
-     "mae": 28.818,
-     "correlation": -0.026,
-     "bonne_direction": 0.811
+     "n": 1406,
+     "biais": 2.996,
+     "rmse": 41.177,
+     "mae": 30.081,
+     "correlation": -0.083,
+     "bonne_direction": 0.8
     },
-    "skill": 0.077
+    "skill": 0.074
    }
   ]
  },
@@ -534,61 +534,61 @@
    {
     "groupe": "1\u20136 h",
     "modele": {
-     "hits": 69,
-     "misses": 16,
-     "false_alarms": 56,
-     "correct_negatives": 219
+     "hits": 70,
+     "misses": 14,
+     "false_alarms": 49,
+     "correct_negatives": 221
     },
     "persistance": {
-     "hits": 47,
+     "hits": 46,
      "misses": 38,
-     "false_alarms": 43,
+     "false_alarms": 38,
      "correct_negatives": 232
     }
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "hits": 66,
+     "hits": 61,
      "misses": 19,
-     "false_alarms": 57,
-     "correct_negatives": 218
+     "false_alarms": 59,
+     "correct_negatives": 215
     },
     "persistance": {
-     "hits": 40,
-     "misses": 45,
+     "hits": 34,
+     "misses": 46,
      "false_alarms": 50,
-     "correct_negatives": 225
+     "correct_negatives": 224
     }
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "hits": 108,
-     "misses": 53,
-     "false_alarms": 146,
-     "correct_negatives": 413
+     "hits": 105,
+     "misses": 50,
+     "false_alarms": 148,
+     "correct_negatives": 405
     },
     "persistance": {
-     "hits": 51,
-     "misses": 110,
-     "false_alarms": 129,
-     "correct_negatives": 430
+     "hits": 43,
+     "misses": 112,
+     "false_alarms": 125,
+     "correct_negatives": 428
     }
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
-     "hits": 243,
-     "misses": 88,
-     "false_alarms": 259,
-     "correct_negatives": 850
+     "hits": 236,
+     "misses": 83,
+     "false_alarms": 256,
+     "correct_negatives": 841
     },
     "persistance": {
-     "hits": 138,
-     "misses": 193,
-     "false_alarms": 222,
-     "correct_negatives": 887
+     "hits": 123,
+     "misses": 196,
+     "false_alarms": 213,
+     "correct_negatives": 884
     }
    }
   ],
@@ -598,14 +598,14 @@
     "modele": {
      "hits": 0,
      "misses": 12,
-     "false_alarms": 1,
-     "correct_negatives": 347
+     "false_alarms": 0,
+     "correct_negatives": 342
     },
     "persistance": {
-     "hits": 7,
-     "misses": 5,
-     "false_alarms": 17,
-     "correct_negatives": 331
+     "hits": 6,
+     "misses": 6,
+     "false_alarms": 18,
+     "correct_negatives": 324
     }
    },
    {
@@ -614,43 +614,43 @@
      "hits": 0,
      "misses": 12,
      "false_alarms": 0,
-     "correct_negatives": 348
+     "correct_negatives": 342
     },
     "persistance": {
      "hits": 0,
      "misses": 12,
      "false_alarms": 24,
-     "correct_negatives": 324
+     "correct_negatives": 318
     }
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
      "hits": 0,
-     "misses": 16,
+     "misses": 15,
      "false_alarms": 0,
-     "correct_negatives": 704
+     "correct_negatives": 693
     },
     "persistance": {
      "hits": 0,
-     "misses": 16,
+     "misses": 15,
      "false_alarms": 48,
-     "correct_negatives": 656
+     "correct_negatives": 645
     }
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
      "hits": 0,
-     "misses": 40,
-     "false_alarms": 1,
-     "correct_negatives": 1399
+     "misses": 39,
+     "false_alarms": 0,
+     "correct_negatives": 1377
     },
     "persistance": {
-     "hits": 7,
+     "hits": 6,
      "misses": 33,
-     "false_alarms": 89,
-     "correct_negatives": 1311
+     "false_alarms": 90,
+     "correct_negatives": 1287
     }
    }
   ]
@@ -658,85 +658,85 @@
  "journalier": {
   "tmin": {
    "modele": {
-    "n": 60,
-    "biais": -0.147,
-    "rmse": 2.652,
-    "mae": 2.077,
-    "correlation": 0.232
+    "n": 59,
+    "biais": -0.086,
+    "rmse": 2.696,
+    "mae": 2.128,
+    "correlation": 0.131
    },
    "persistance": {
-    "n": 60,
-    "biais": -0.119,
-    "rmse": 2.974,
-    "mae": 2.142,
-    "correlation": 0.113
+    "n": 59,
+    "biais": 0.022,
+    "rmse": 2.871,
+    "mae": 2.097,
+    "correlation": 0.133
    },
-   "skill": 0.108
+   "skill": 0.061
   },
   "tmax": {
    "modele": {
-    "n": 60,
-    "biais": -0.619,
-    "rmse": 1.996,
-    "mae": 1.693,
-    "correlation": 0.128
+    "n": 59,
+    "biais": -0.593,
+    "rmse": 2.027,
+    "mae": 1.732,
+    "correlation": 0.086
    },
    "persistance": {
-    "n": 60,
-    "biais": 0.263,
-    "rmse": 2.32,
-    "mae": 1.915,
-    "correlation": -0.255
+    "n": 59,
+    "biais": 0.312,
+    "rmse": 2.323,
+    "mae": 1.927,
+    "correlation": -0.26
    },
-   "skill": 0.14
+   "skill": 0.127
   },
   "pluie": {
    "modele": {
-    "n": 60,
-    "biais": -1.148,
-    "rmse": 3.121,
-    "mae": 1.712,
+    "n": 59,
+    "biais": -1.178,
+    "rmse": 3.149,
+    "mae": 1.734,
     "correlation": 0.658
    },
    "persistance": {
-    "n": 60,
-    "biais": 0.768,
-    "rmse": 3.856,
-    "mae": 2.462,
-    "correlation": 0.529
+    "n": 59,
+    "biais": 0.841,
+    "rmse": 3.91,
+    "mae": 2.488,
+    "correlation": 0.52
    },
-   "skill": 0.191,
+   "skill": 0.195,
    "detection_1mm": {
     "modele": {
-     "hits": 19,
-     "misses": 4,
+     "hits": 18,
+     "misses": 5,
      "false_alarms": 4,
-     "correct_negatives": 33
+     "correct_negatives": 32
     },
     "persistance": {
      "hits": 18,
      "misses": 5,
      "false_alarms": 8,
-     "correct_negatives": 29
+     "correct_negatives": 28
     }
    }
   },
   "rafale_max": {
    "modele": {
-    "n": 60,
-    "biais": -6.273,
-    "rmse": 8.217,
+    "n": 59,
+    "biais": -6.293,
+    "rmse": 8.266,
     "mae": 6.293,
-    "correlation": 0.554
+    "correlation": 0.57
    },
    "persistance": {
-    "n": 60,
-    "biais": 0.817,
-    "rmse": 5.252,
-    "mae": 4.183,
-    "correlation": 0.674
+    "n": 59,
+    "biais": 1.0,
+    "rmse": 5.258,
+    "mae": 4.119,
+    "correlation": 0.68
    },
-   "skill": -0.565
+   "skill": -0.572
   }
  },
  "rafales": {
@@ -744,61 +744,61 @@
    {
     "groupe": "1\u20136 h",
     "modele": {
-     "hits": 7,
-     "misses": 39,
-     "false_alarms": 5,
-     "correct_negatives": 309
+     "hits": 6,
+     "misses": 40,
+     "false_alarms": 3,
+     "correct_negatives": 305
     },
     "persistance": {
-     "hits": 21,
-     "misses": 25,
-     "false_alarms": 21,
-     "correct_negatives": 293
+     "hits": 20,
+     "misses": 26,
+     "false_alarms": 22,
+     "correct_negatives": 286
     }
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
      "hits": 0,
-     "misses": 45,
-     "false_alarms": 1,
-     "correct_negatives": 314
+     "misses": 44,
+     "false_alarms": 2,
+     "correct_negatives": 308
     },
     "persistance": {
-     "hits": 12,
-     "misses": 33,
-     "false_alarms": 30,
-     "correct_negatives": 285
+     "hits": 10,
+     "misses": 34,
+     "false_alarms": 32,
+     "correct_negatives": 278
     }
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
      "hits": 0,
-     "misses": 73,
-     "false_alarms": 2,
-     "correct_negatives": 645
+     "misses": 68,
+     "false_alarms": 1,
+     "correct_negatives": 639
     },
     "persistance": {
      "hits": 8,
-     "misses": 65,
+     "misses": 60,
      "false_alarms": 76,
-     "correct_negatives": 571
+     "correct_negatives": 564
     }
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
-     "hits": 7,
-     "misses": 157,
-     "false_alarms": 8,
-     "correct_negatives": 1268
+     "hits": 6,
+     "misses": 152,
+     "false_alarms": 6,
+     "correct_negatives": 1252
     },
     "persistance": {
-     "hits": 41,
-     "misses": 123,
-     "false_alarms": 127,
-     "correct_negatives": 1149
+     "hits": 38,
+     "misses": 120,
+     "false_alarms": 130,
+     "correct_negatives": 1128
     }
    }
   ],
@@ -809,13 +809,13 @@
      "hits": 0,
      "misses": 4,
      "false_alarms": 0,
-     "correct_negatives": 356
+     "correct_negatives": 350
     },
     "persistance": {
      "hits": 0,
      "misses": 4,
      "false_alarms": 6,
-     "correct_negatives": 350
+     "correct_negatives": 344
     }
    },
    {
@@ -824,43 +824,43 @@
      "hits": 0,
      "misses": 4,
      "false_alarms": 0,
-     "correct_negatives": 356
+     "correct_negatives": 350
     },
     "persistance": {
      "hits": 0,
      "misses": 4,
      "false_alarms": 6,
-     "correct_negatives": 350
+     "correct_negatives": 344
     }
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
      "hits": 0,
-     "misses": 8,
+     "misses": 7,
      "false_alarms": 0,
-     "correct_negatives": 712
+     "correct_negatives": 701
     },
     "persistance": {
      "hits": 0,
-     "misses": 8,
+     "misses": 7,
      "false_alarms": 12,
-     "correct_negatives": 700
+     "correct_negatives": 689
     }
    },
    {
     "groupe": "1\u201324 h",
     "modele": {
      "hits": 0,
-     "misses": 16,
+     "misses": 15,
      "false_alarms": 0,
-     "correct_negatives": 1424
+     "correct_negatives": 1401
     },
     "persistance": {
      "hits": 0,
-     "misses": 16,
+     "misses": 15,
      "false_alarms": 24,
-     "correct_negatives": 1400
+     "correct_negatives": 1377
     }
    }
   ]
@@ -870,43 +870,43 @@
    "emission": "2026-12-20 00:00",
    "variables": {
     "Temperature": {
-     "biais": 0.73,
-     "rmse": 1.636,
-     "rmse_persistance": 2.972
+     "biais": 0.546,
+     "rmse": 1.824,
+     "rmse_persistance": 3.019
     },
     "Humidity": {
-     "biais": -5.103,
-     "rmse": 6.873,
-     "rmse_persistance": 2.319
+     "biais": -4.965,
+     "rmse": 6.923,
+     "rmse_persistance": 2.357
     },
     "Pressure": {
-     "biais": -5.429,
-     "rmse": 7.337,
-     "rmse_persistance": 8.214
+     "biais": -6.047,
+     "rmse": 7.907,
+     "rmse_persistance": 8.971
     },
     "WindStrength": {
-     "biais": -0.993,
-     "rmse": 1.221,
+     "biais": -0.996,
+     "rmse": 1.222,
      "rmse_persistance": 1.266
     },
     "GustStrength": {
-     "biais": -7.121,
-     "rmse": 9.101,
-     "rmse_persistance": 12.242
+     "biais": -7.333,
+     "rmse": 9.139,
+     "rmse_persistance": 12.303
     },
     "Rain": {
-     "biais": -0.412,
-     "rmse": 0.817,
-     "rmse_persistance": 0.883
+     "biais": -0.421,
+     "rmse": 0.818,
+     "rmse_persistance": 0.885
     },
     "WindAngle": {
-     "biais": 46.896,
-     "rmse": 58.765,
-     "rmse_persistance": 67.423
+     "biais": 47.701,
+     "rmse": 59.069,
+     "rmse_persistance": 68.2
     }
    },
    "tmin": [
-    4.4,
+    3.7,
     3.1
    ],
    "tmax": [
@@ -915,7 +915,7 @@
    ],
    "pluie": [
     2.9,
-    12.8
+    13.0
    ],
    "rafale_max": [
     14.2,
@@ -926,44 +926,44 @@
    "emission": "2026-12-20 03:00",
    "variables": {
     "Temperature": {
-     "biais": -0.84,
-     "rmse": 2.222,
-     "rmse_persistance": 4.779
+     "biais": -1.002,
+     "rmse": 2.442,
+     "rmse_persistance": 4.84
     },
     "Humidity": {
-     "biais": -6.027,
-     "rmse": 8.904,
-     "rmse_persistance": 2.619
+     "biais": -5.794,
+     "rmse": 8.97,
+     "rmse_persistance": 2.651
     },
     "Pressure": {
-     "biais": -7.67,
-     "rmse": 9.359,
-     "rmse_persistance": 11.097
+     "biais": -8.327,
+     "rmse": 9.889,
+     "rmse_persistance": 11.824
     },
     "WindStrength": {
-     "biais": -0.739,
-     "rmse": 1.035,
-     "rmse_persistance": 1.034
+     "biais": -0.758,
+     "rmse": 1.034,
+     "rmse_persistance": 1.032
     },
     "GustStrength": {
-     "biais": -6.883,
-     "rmse": 8.635,
-     "rmse_persistance": 9.385
+     "biais": -7.583,
+     "rmse": 9.023,
+     "rmse_persistance": 9.665
     },
     "Rain": {
-     "biais": -0.421,
+     "biais": -0.429,
      "rmse": 0.795,
-     "rmse_persistance": 0.885
+     "rmse_persistance": 0.886
     },
     "WindAngle": {
-     "biais": 30.271,
-     "rmse": 43.642,
-     "rmse_persistance": 48.292
+     "biais": 31.016,
+     "rmse": 43.743,
+     "rmse_persistance": 48.559
     }
    },
    "tmin": [
-    2.3,
-    4.1
+    1.9,
+    4.3
    ],
    "tmax": [
     11.3,
@@ -971,7 +971,7 @@
    ],
    "pluie": [
     3.0,
-    13.1
+    13.3
    ],
    "rafale_max": [
     15.5,
@@ -982,52 +982,52 @@
    "emission": "2026-12-20 06:00",
    "variables": {
     "Temperature": {
-     "biais": -1.149,
-     "rmse": 2.668,
-     "rmse_persistance": 2.859
+     "biais": -1.255,
+     "rmse": 2.724,
+     "rmse_persistance": 2.869
     },
     "Humidity": {
-     "biais": -2.452,
-     "rmse": 7.336,
-     "rmse_persistance": 3.722
+     "biais": -2.307,
+     "rmse": 7.366,
+     "rmse_persistance": 3.761
     },
     "Pressure": {
-     "biais": -10.157,
-     "rmse": 11.171,
-     "rmse_persistance": 13.773
+     "biais": -10.788,
+     "rmse": 11.625,
+     "rmse_persistance": 14.438
     },
     "WindStrength": {
-     "biais": -0.767,
-     "rmse": 1.018,
-     "rmse_persistance": 1.151
+     "biais": -0.804,
+     "rmse": 1.002,
+     "rmse_persistance": 1.141
     },
     "GustStrength": {
-     "biais": -7.021,
-     "rmse": 8.318,
-     "rmse_persistance": 6.282
+     "biais": -7.208,
+     "rmse": 8.404,
+     "rmse_persistance": 6.295
     },
     "Rain": {
-     "biais": -0.342,
-     "rmse": 0.775,
-     "rmse_persistance": 0.698
+     "biais": -0.346,
+     "rmse": 0.774,
+     "rmse_persistance": 0.7
     },
     "WindAngle": {
-     "biais": 27.383,
-     "rmse": 41.344,
-     "rmse_persistance": 46.308
+     "biais": 21.564,
+     "rmse": 29.463,
+     "rmse_persistance": 35.643
     }
    },
    "tmin": [
     2.1,
-    5.9
+    6.6
    ],
    "tmax": [
     11.2,
     10.0
    ],
    "pluie": [
-    4.7,
-    12.9
+    4.5,
+    12.8
    ],
    "rafale_max": [
     16.4,
@@ -1038,39 +1038,39 @@
    "emission": "2026-12-20 09:00",
    "variables": {
     "Temperature": {
-     "biais": -1.628,
+     "biais": -1.733,
      "rmse": 3.725,
-     "rmse_persistance": 0.967
+     "rmse_persistance": 0.987
     },
     "Humidity": {
-     "biais": -2.651,
-     "rmse": 9.03,
-     "rmse_persistance": 2.417
+     "biais": -2.497,
+     "rmse": 8.982,
+     "rmse_persistance": 2.388
     },
     "Pressure": {
-     "biais": -6.322,
-     "rmse": 6.956,
-     "rmse_persistance": 13.268
+     "biais": -6.672,
+     "rmse": 7.225,
+     "rmse_persistance": 13.835
     },
     "WindStrength": {
-     "biais": 0.294,
-     "rmse": 0.771,
-     "rmse_persistance": 1.233
+     "biais": 0.315,
+     "rmse": 0.805,
+     "rmse_persistance": 1.322
     },
     "GustStrength": {
-     "biais": -3.4,
-     "rmse": 6.274,
-     "rmse_persistance": 6.354
+     "biais": -3.558,
+     "rmse": 6.249,
+     "rmse_persistance": 6.445
     },
     "Rain": {
-     "biais": -0.408,
-     "rmse": 0.813,
-     "rmse_persistance": 0.877
+     "biais": -0.388,
+     "rmse": 0.81,
+     "rmse_persistance": 0.872
     },
     "WindAngle": {
-     "biais": 1.35,
-     "rmse": 15.782,
-     "rmse_persistance": 17.665
+     "biais": 1.019,
+     "rmse": 15.919,
+     "rmse_persistance": 17.742
     }
    },
    "tmin": [
@@ -1083,10 +1083,10 @@
    ],
    "pluie": [
     2.8,
-    12.6
+    12.1
    ],
    "rafale_max": [
-    21.9,
+    21.5,
     33.0
    ]
   },
@@ -1094,39 +1094,39 @@
    "emission": "2026-12-20 12:00",
    "variables": {
     "Temperature": {
-     "biais": -3.485,
-     "rmse": 4.598,
-     "rmse_persistance": 1.066
+     "biais": -3.605,
+     "rmse": 4.635,
+     "rmse_persistance": 1.11
     },
     "Humidity": {
-     "biais": 1.423,
-     "rmse": 6.53,
-     "rmse_persistance": 1.906
+     "biais": 1.537,
+     "rmse": 6.528,
+     "rmse_persistance": 2.421
     },
     "Pressure": {
-     "biais": -1.037,
-     "rmse": 2.191,
-     "rmse_persistance": 10.039
+     "biais": -1.134,
+     "rmse": 2.209,
+     "rmse_persistance": 10.385
     },
     "WindStrength": {
-     "biais": -0.862,
-     "rmse": 1.157,
-     "rmse_persistance": 0.949
+     "biais": -0.837,
+     "rmse": 1.147,
+     "rmse_persistance": 0.946
     },
     "GustStrength": {
-     "biais": -6.867,
-     "rmse": 8.735,
-     "rmse_persistance": 5.236
+     "biais": -6.579,
+     "rmse": 8.647,
+     "rmse_persistance": 5.28
     },
     "Rain": {
-     "biais": -0.375,
-     "rmse": 0.809,
+     "biais": -0.383,
+     "rmse": 0.808,
      "rmse_persistance": 0.744
     },
     "WindAngle": {
-     "biais": -14.989,
-     "rmse": 21.175,
-     "rmse_persistance": 32.934
+     "biais": -17.577,
+     "rmse": 22.842,
+     "rmse_persistance": 33.995
     }
    },
    "tmin": [
@@ -1138,11 +1138,11 @@
     10.0
    ],
    "pluie": [
-    2.7,
+    2.5,
     11.7
    ],
    "rafale_max": [
-    17.9,
+    17.6,
     33.0
    ]
   },
@@ -1150,39 +1150,39 @@
    "emission": "2026-12-20 15:00",
    "variables": {
     "Temperature": {
-     "biais": -4.342,
-     "rmse": 4.955,
-     "rmse_persistance": 2.007
+     "biais": -4.373,
+     "rmse": 4.958,
+     "rmse_persistance": 2.016
     },
     "Humidity": {
-     "biais": 6.122,
-     "rmse": 6.777,
-     "rmse_persistance": 4.381
+     "biais": 6.216,
+     "rmse": 6.757,
+     "rmse_persistance": 4.713
     },
     "Pressure": {
-     "biais": -5.864,
-     "rmse": 6.243,
-     "rmse_persistance": 10.613
+     "biais": -6.034,
+     "rmse": 6.317,
+     "rmse_persistance": 10.816
     },
     "WindStrength": {
-     "biais": -0.442,
-     "rmse": 0.885,
-     "rmse_persistance": 1.539
+     "biais": -0.425,
+     "rmse": 0.896,
+     "rmse_persistance": 1.589
     },
     "GustStrength": {
-     "biais": -6.758,
-     "rmse": 8.874,
-     "rmse_persistance": 5.849
+     "biais": -6.425,
+     "rmse": 8.871,
+     "rmse_persistance": 5.92
     },
     "Rain": {
-     "biais": -0.192,
-     "rmse": 0.628,
-     "rmse_persistance": 1.817
+     "biais": -0.217,
+     "rmse": 0.612,
+     "rmse_persistance": 1.826
     },
     "WindAngle": {
-     "biais": -21.808,
-     "rmse": 24.526,
-     "rmse_persistance": 23.979
+     "biais": -23.706,
+     "rmse": 25.668,
+     "rmse_persistance": 25.358
     }
    },
    "tmin": [
@@ -1190,15 +1190,15 @@
     6.5
    ],
    "tmax": [
-    9.8,
+    9.9,
     11.1
    ],
    "pluie": [
-    5.0,
-    9.6
+    4.2,
+    9.4
    ],
    "rafale_max": [
-    16.9,
+    15.9,
     33.0
    ]
   },
@@ -1206,39 +1206,39 @@
    "emission": "2026-12-20 18:00",
    "variables": {
     "Temperature": {
-     "biais": -3.239,
-     "rmse": 3.781,
-     "rmse_persistance": 1.567
+     "biais": -3.288,
+     "rmse": 3.788,
+     "rmse_persistance": 1.564
     },
     "Humidity": {
-     "biais": 5.195,
-     "rmse": 6.382,
-     "rmse_persistance": 5.522
+     "biais": 4.993,
+     "rmse": 6.471,
+     "rmse_persistance": 5.523
     },
     "Pressure": {
-     "biais": -2.608,
-     "rmse": 3.077,
-     "rmse_persistance": 8.187
+     "biais": -2.512,
+     "rmse": 3.103,
+     "rmse_persistance": 8.265
     },
     "WindStrength": {
-     "biais": 0.737,
-     "rmse": 0.96,
-     "rmse_persistance": 2.087
+     "biais": 0.778,
+     "rmse": 0.984,
+     "rmse_persistance": 2.144
     },
     "GustStrength": {
-     "biais": -2.471,
-     "rmse": 6.062,
-     "rmse_persistance": 8.236
+     "biais": -2.283,
+     "rmse": 6.057,
+     "rmse_persistance": 8.534
     },
     "Rain": {
-     "biais": -0.154,
-     "rmse": 0.541,
-     "rmse_persistance": 1.067
+     "biais": -0.1,
+     "rmse": 0.483,
+     "rmse_persistance": 1.088
     },
     "WindAngle": {
-     "biais": 5.668,
-     "rmse": 9.82,
-     "rmse_persistance": 17.945
+     "biais": 7.386,
+     "rmse": 13.647,
+     "rmse_persistance": 20.807
     }
    },
    "tmin": [
@@ -1246,15 +1246,15 @@
     6.5
    ],
    "tmax": [
-    8.4,
+    8.1,
     11.1
    ],
    "pluie": [
-    4.4,
-    8.1
+    3.9,
+    6.3
    ],
    "rafale_max": [
-    20.6,
+    19.5,
     33.0
    ]
   },
@@ -1262,39 +1262,39 @@
    "emission": "2026-12-20 21:00",
    "variables": {
     "Temperature": {
-     "biais": -3.404,
-     "rmse": 3.793,
-     "rmse_persistance": 1.436
+     "biais": -3.464,
+     "rmse": 3.811,
+     "rmse_persistance": 1.441
     },
     "Humidity": {
-     "biais": 4.915,
-     "rmse": 7.249,
-     "rmse_persistance": 6.914
+     "biais": 4.582,
+     "rmse": 7.368,
+     "rmse_persistance": 6.925
     },
     "Pressure": {
-     "biais": 1.549,
-     "rmse": 3.089,
+     "biais": 1.908,
+     "rmse": 3.565,
      "rmse_persistance": 4.769
     },
     "WindStrength": {
-     "biais": 0.512,
-     "rmse": 0.683,
-     "rmse_persistance": 1.654
+     "biais": 0.565,
+     "rmse": 0.718,
+     "rmse_persistance": 1.712
     },
     "GustStrength": {
-     "biais": -2.742,
-     "rmse": 6.036,
-     "rmse_persistance": 7.059
+     "biais": -2.146,
+     "rmse": 5.58,
+     "rmse_persistance": 7.115
     },
     "Rain": {
-     "biais": 0.121,
-     "rmse": 0.157,
-     "rmse_persistance": 2.204
+     "biais": 0.112,
+     "rmse": 0.151,
+     "rmse_persistance": 2.231
     },
     "WindAngle": {
-     "biais": 2.777,
-     "rmse": 14.938,
-     "rmse_persistance": 15.137
+     "biais": 4.137,
+     "rmse": 16.522,
+     "rmse_persistance": 16.632
     }
    },
    "tmin": [
@@ -1306,11 +1306,11 @@
     11.1
    ],
    "pluie": [
-    5.4,
-    2.5
+    4.4,
+    1.7
    ],
    "rafale_max": [
-    18.4,
+    17.2,
     33.0
    ]
   },
@@ -1318,39 +1318,39 @@
    "emission": "2026-12-21 00:00",
    "variables": {
     "Temperature": {
-     "biais": -2.652,
-     "rmse": 2.77,
-     "rmse_persistance": 1.474
+     "biais": -2.792,
+     "rmse": 2.872,
+     "rmse_persistance": 1.49
     },
     "Humidity": {
-     "biais": 2.908,
-     "rmse": 5.757,
+     "biais": 2.806,
+     "rmse": 5.773,
      "rmse_persistance": 5.632
     },
     "Pressure": {
-     "biais": 4.415,
-     "rmse": 5.966,
-     "rmse_persistance": 3.023
+     "biais": 5.009,
+     "rmse": 6.588,
+     "rmse_persistance": 3.331
     },
     "WindStrength": {
-     "biais": 1.597,
-     "rmse": 1.645,
-     "rmse_persistance": 1.866
+     "biais": 1.588,
+     "rmse": 1.637,
+     "rmse_persistance": 1.889
     },
     "GustStrength": {
-     "biais": 4.679,
-     "rmse": 5.743,
+     "biais": 4.321,
+     "rmse": 5.335,
      "rmse_persistance": 18.248
     },
     "Rain": {
-     "biais": 0.025,
+     "biais": 0.033,
      "rmse": 0.173,
-     "rmse_persistance": 0.201
+     "rmse_persistance": 0.204
     },
     "WindAngle": {
-     "biais": -7.122,
-     "rmse": 16.99,
-     "rmse_persistance": 14.973
+     "biais": -6.172,
+     "rmse": 17.588,
+     "rmse_persistance": 16.137
     }
    },
    "tmin": [
@@ -1362,11 +1362,11 @@
     11.1
    ],
    "pluie": [
-    2.9,
-    2.3
+    2.8,
+    2.0
    ],
    "rafale_max": [
-    25.6,
+    23.7,
     25.0
    ]
   },
@@ -1374,43 +1374,43 @@
    "emission": "2026-12-21 03:00",
    "variables": {
     "Temperature": {
-     "biais": -1.372,
-     "rmse": 1.742,
-     "rmse_persistance": 1.82
+     "biais": -1.525,
+     "rmse": 1.914,
+     "rmse_persistance": 1.839
     },
     "Humidity": {
-     "biais": -1.369,
-     "rmse": 3.951,
-     "rmse_persistance": 4.851
+     "biais": -1.302,
+     "rmse": 3.952,
+     "rmse_persistance": 4.847
     },
     "Pressure": {
-     "biais": 6.581,
-     "rmse": 8.113,
-     "rmse_persistance": 4.674
+     "biais": 7.2,
+     "rmse": 8.679,
+     "rmse_persistance": 5.142
     },
     "WindStrength": {
-     "biais": 1.142,
-     "rmse": 1.281,
-     "rmse_persistance": 1.209
+     "biais": 1.013,
+     "rmse": 1.36,
+     "rmse_persistance": 1.272
     },
     "GustStrength": {
-     "biais": 2.05,
-     "rmse": 4.016,
-     "rmse_persistance": 9.693
+     "biais": 1.729,
+     "rmse": 4.697,
+     "rmse_persistance": 9.725
     },
     "Rain": {
-     "biais": -0.058,
-     "rmse": 0.333,
-     "rmse_persistance": 0.334
+     "biais": -0.079,
+     "rmse": 0.354,
+     "rmse_persistance": 0.355
     },
     "WindAngle": {
-     "biais": 5.901,
-     "rmse": 18.524,
-     "rmse_persistance": 20.947
+     "biais": 6.752,
+     "rmse": 19.188,
+     "rmse_persistance": 22.144
     }
    },
    "tmin": [
-    5.1,
+    4.8,
     6.5
    ],
    "tmax": [
@@ -1419,50 +1419,50 @@
    ],
    "pluie": [
     2.3,
-    3.7
+    4.2
    ],
    "rafale_max": [
-    19.6,
-    25.0
+    18.6,
+    28.0
    ]
   },
   {
    "emission": "2026-12-21 06:00",
    "variables": {
     "Temperature": {
-     "biais": -1.338,
-     "rmse": 1.882,
+     "biais": -1.367,
+     "rmse": 1.891,
      "rmse_persistance": 2.405
     },
     "Humidity": {
-     "biais": -0.679,
-     "rmse": 5.221,
-     "rmse_persistance": 5.58
+     "biais": -0.644,
+     "rmse": 5.226,
+     "rmse_persistance": 5.585
     },
     "Pressure": {
-     "biais": 6.142,
-     "rmse": 7.682,
-     "rmse_persistance": 6.093
+     "biais": 6.538,
+     "rmse": 7.914,
+     "rmse_persistance": 6.31
     },
     "WindStrength": {
-     "biais": 0.162,
-     "rmse": 0.876,
-     "rmse_persistance": 0.85
+     "biais": 0.18,
+     "rmse": 0.881,
+     "rmse_persistance": 0.851
     },
     "GustStrength": {
-     "biais": -1.417,
-     "rmse": 4.811,
-     "rmse_persistance": 4.311
+     "biais": -1.321,
+     "rmse": 4.738,
+     "rmse_persistance": 4.267
     },
     "Rain": {
      "biais": -0.121,
      "rmse": 0.362,
-     "rmse_persistance": 0.401
+     "rmse_persistance": 0.403
     },
     "WindAngle": {
-     "biais": 1.129,
-     "rmse": 17.231,
-     "rmse_persistance": 19.235
+     "biais": 0.88,
+     "rmse": 17.41,
+     "rmse_persistance": 19.142
     }
    },
    "tmin": [
@@ -1474,8 +1474,8 @@
     11.1
    ],
    "pluie": [
-    1.7,
-    4.6
+    1.8,
+    4.7
    ],
    "rafale_max": [
     15.3,
@@ -1486,39 +1486,39 @@
    "emission": "2026-12-21 09:00",
    "variables": {
     "Temperature": {
-     "biais": -1.749,
-     "rmse": 2.25,
+     "biais": -1.699,
+     "rmse": 2.257,
      "rmse_persistance": 2.514
     },
     "Humidity": {
-     "biais": -0.764,
-     "rmse": 3.953,
-     "rmse_persistance": 5.187
+     "biais": -0.912,
+     "rmse": 3.996,
+     "rmse_persistance": 5.185
     },
     "Pressure": {
-     "biais": 7.719,
-     "rmse": 8.802,
-     "rmse_persistance": 7.498
+     "biais": 8.019,
+     "rmse": 8.936,
+     "rmse_persistance": 7.623
     },
     "WindStrength": {
-     "biais": -0.346,
+     "biais": -0.353,
      "rmse": 0.909,
-     "rmse_persistance": 1.123
+     "rmse_persistance": 1.13
     },
     "GustStrength": {
-     "biais": -3.329,
-     "rmse": 5.547,
-     "rmse_persistance": 5.404
+     "biais": -3.125,
+     "rmse": 5.442,
+     "rmse_persistance": 5.311
     },
     "Rain": {
      "biais": -0.138,
      "rmse": 0.377,
-     "rmse_persistance": 0.402
+     "rmse_persistance": 0.403
     },
     "WindAngle": {
-     "biais": 5.76,
-     "rmse": 20.457,
-     "rmse_persistance": 19.407
+     "biais": 5.088,
+     "rmse": 20.801,
+     "rmse_persistance": 19.414
     }
    },
    "tmin": [
@@ -1530,8 +1530,8 @@
     11.1
    ],
    "pluie": [
-    1.3,
-    4.6
+    1.4,
+    4.7
    ],
    "rafale_max": [
     13.2,
@@ -1542,39 +1542,39 @@
    "emission": "2026-12-21 12:00",
    "variables": {
     "Temperature": {
-     "biais": -1.127,
-     "rmse": 2.409,
-     "rmse_persistance": 1.491
+     "biais": -1.06,
+     "rmse": 2.436,
+     "rmse_persistance": 1.492
     },
     "Humidity": {
-     "biais": -1.647,
-     "rmse": 4.785,
-     "rmse_persistance": 5.324
+     "biais": -1.695,
+     "rmse": 4.793,
+     "rmse_persistance": 5.321
     },
     "Pressure": {
-     "biais": 7.506,
-     "rmse": 8.275,
-     "rmse_persistance": 7.922
+     "biais": 7.609,
+     "rmse": 8.304,
+     "rmse_persistance": 7.957
     },
     "WindStrength": {
-     "biais": -0.073,
-     "rmse": 0.889,
+     "biais": -0.056,
+     "rmse": 0.89,
      "rmse_persistance": 0.877
     },
     "GustStrength": {
-     "biais": -2.967,
-     "rmse": 5.56,
-     "rmse_persistance": 4.791
+     "biais": -3.212,
+     "rmse": 5.698,
+     "rmse_persistance": 5.0
     },
     "Rain": {
-     "biais": -0.125,
+     "biais": -0.121,
      "rmse": 0.362,
      "rmse_persistance": 0.403
     },
     "WindAngle": {
-     "biais": 21.113,
-     "rmse": 27.227,
-     "rmse_persistance": 30.723
+     "biais": 21.529,
+     "rmse": 27.346,
+     "rmse_persistance": 30.971
     }
    },
    "tmin": [
@@ -1586,11 +1586,11 @@
     11.1
    ],
    "pluie": [
-    1.7,
+    1.8,
     4.7
    ],
    "rafale_max": [
-    13.7,
+    13.9,
     28.0
    ]
   },
@@ -1598,39 +1598,39 @@
    "emission": "2026-12-21 15:00",
    "variables": {
     "Temperature": {
-     "biais": -0.843,
-     "rmse": 2.498,
-     "rmse_persistance": 2.958
+     "biais": -0.714,
+     "rmse": 2.593,
+     "rmse_persistance": 3.002
     },
     "Humidity": {
-     "biais": -1.708,
-     "rmse": 4.988,
-     "rmse_persistance": 12.22
+     "biais": -1.854,
+     "rmse": 5.106,
+     "rmse_persistance": 12.254
     },
     "Pressure": {
-     "biais": 3.646,
-     "rmse": 4.738,
-     "rmse_persistance": 5.639
+     "biais": 3.511,
+     "rmse": 4.772,
+     "rmse_persistance": 5.636
     },
     "WindStrength": {
-     "biais": 0.099,
-     "rmse": 0.861,
-     "rmse_persistance": 0.85
+     "biais": 0.08,
+     "rmse": 0.86,
+     "rmse_persistance": 0.854
     },
     "GustStrength": {
-     "biais": -1.321,
-     "rmse": 4.886,
-     "rmse_persistance": 4.514
+     "biais": -1.5,
+     "rmse": 4.818,
+     "rmse_persistance": 4.349
     },
     "Rain": {
-     "biais": -0.113,
-     "rmse": 0.362,
+     "biais": -0.108,
+     "rmse": 0.363,
      "rmse_persistance": 0.404
     },
     "WindAngle": {
-     "biais": -1.767,
-     "rmse": 19.27,
-     "rmse_persistance": 20.072
+     "biais": -2.358,
+     "rmse": 20.17,
+     "rmse_persistance": 20.459
     }
    },
    "tmin": [
@@ -1639,10 +1639,10 @@
    ],
    "tmax": [
     12.2,
-    10.7
+    10.0
    ],
    "pluie": [
-    2.2,
+    2.3,
     4.9
    ],
    "rafale_max": [
@@ -1654,29 +1654,29 @@
    "emission": "2026-12-21 18:00",
    "variables": {
     "Temperature": {
-     "biais": -0.451,
-     "rmse": 2.551,
-     "rmse_persistance": 1.45
+     "biais": -0.232,
+     "rmse": 2.736,
+     "rmse_persistance": 1.733
     },
     "Humidity": {
-     "biais": 2.345,
-     "rmse": 4.145,
-     "rmse_persistance": 4.589
+     "biais": 2.328,
+     "rmse": 4.151,
+     "rmse_persistance": 4.534
     },
     "Pressure": {
-     "biais": 1.353,
-     "rmse": 4.085,
-     "rmse_persistance": 4.351
+     "biais": 1.024,
+     "rmse": 4.355,
+     "rmse_persistance": 4.488
     },
     "WindStrength": {
-     "biais": -0.659,
-     "rmse": 1.215,
-     "rmse_persistance": 1.34
+     "biais": -0.774,
+     "rmse": 1.376,
+     "rmse_persistance": 1.517
     },
     "GustStrength": {
-     "biais": -3.721,
-     "rmse": 5.644,
-     "rmse_persistance": 5.668
+     "biais": -3.733,
+     "rmse": 5.649,
+     "rmse_persistance": 5.697
     },
     "Rain": {
      "biais": -0.1,
@@ -1684,14 +1684,14 @@
      "rmse_persistance": 0.364
     },
     "WindAngle": {
-     "biais": 9.898,
-     "rmse": 23.627,
-     "rmse_persistance": 31.85
+     "biais": 7.253,
+     "rmse": 21.883,
+     "rmse_persistance": 30.271
     }
    },
    "tmin": [
     4.7,
-    5.8
+    4.4
    ],
    "tmax": [
     12.3,
@@ -1710,39 +1710,39 @@
    "emission": "2026-12-21 21:00",
    "variables": {
     "Temperature": {
-     "biais": 1.087,
-     "rmse": 3.35,
-     "rmse_persistance": 2.264
+     "biais": 1.299,
+     "rmse": 3.495,
+     "rmse_persistance": 2.516
     },
     "Humidity": {
-     "biais": 3.557,
-     "rmse": 4.779,
-     "rmse_persistance": 5.343
+     "biais": 3.462,
+     "rmse": 4.794,
+     "rmse_persistance": 5.344
     },
     "Pressure": {
-     "biais": -1.659,
-     "rmse": 5.371,
-     "rmse_persistance": 4.728
+     "biais": -2.223,
+     "rmse": 5.935,
+     "rmse_persistance": 5.216
     },
     "WindStrength": {
-     "biais": -1.016,
-     "rmse": 1.563,
-     "rmse_persistance": 1.747
+     "biais": -1.143,
+     "rmse": 1.676,
+     "rmse_persistance": 1.862
     },
     "GustStrength": {
-     "biais": -3.592,
-     "rmse": 5.592,
-     "rmse_persistance": 6.5
+     "biais": -3.571,
+     "rmse": 5.593,
+     "rmse_persistance": 6.503
     },
     "Rain": {
-     "biais": -0.1,
+     "biais": -0.092,
      "rmse": 0.365,
-     "rmse_persistance": 0.403
+     "rmse_persistance": 0.402
     },
     "WindAngle": {
-     "biais": -24.046,
-     "rmse": 31.182,
-     "rmse_persistance": 28.719
+     "biais": -25.63,
+     "rmse": 31.855,
+     "rmse_persistance": 29.814
     }
    },
    "tmin": [
@@ -1754,8 +1754,8 @@
     9.4
    ],
    "pluie": [
-    2.3,
-    4.7
+    2.4,
+    4.6
    ],
    "rafale_max": [
     14.6,
@@ -1766,39 +1766,39 @@
    "emission": "2026-12-22 00:00",
    "variables": {
     "Temperature": {
-     "biais": 1.659,
-     "rmse": 3.886,
-     "rmse_persistance": 2.59
+     "biais": 1.859,
+     "rmse": 3.941,
+     "rmse_persistance": 2.779
     },
     "Humidity": {
-     "biais": 4.069,
-     "rmse": 5.74,
-     "rmse_persistance": 6.102
+     "biais": 3.99,
+     "rmse": 5.712,
+     "rmse_persistance": 6.094
     },
     "Pressure": {
-     "biais": -7.161,
-     "rmse": 9.353,
-     "rmse_persistance": 8.184
+     "biais": -7.951,
+     "rmse": 10.092,
+     "rmse_persistance": 8.898
     },
     "WindStrength": {
-     "biais": -0.858,
-     "rmse": 1.59,
-     "rmse_persistance": 1.549
+     "biais": -0.991,
+     "rmse": 1.67,
+     "rmse_persistance": 1.62
     },
     "GustStrength": {
-     "biais": -1.292,
-     "rmse": 4.561,
-     "rmse_persistance": 3.802
+     "biais": -1.242,
+     "rmse": 4.558,
+     "rmse_persistance": 3.846
     },
     "Rain": {
-     "biais": 0.033,
-     "rmse": 0.328,
+     "biais": 0.025,
+     "rmse": 0.323,
      "rmse_persistance": 0.366
     },
     "WindAngle": {
-     "biais": -26.491,
-     "rmse": 32.527,
-     "rmse_persistance": 29.206
+     "biais": -28.428,
+     "rmse": 33.115,
+     "rmse_persistance": 30.149
     }
    },
    "tmin": [
@@ -1810,7 +1810,7 @@
     9.4
    ],
    "pluie": [
-    4.3,
+    4.1,
     3.5
    ],
    "rafale_max": [
@@ -1822,95 +1822,95 @@
    "emission": "2026-12-22 03:00",
    "variables": {
     "Temperature": {
-     "biais": 3.221,
-     "rmse": 3.837,
-     "rmse_persistance": 4.171
+     "biais": 3.438,
+     "rmse": 3.983,
+     "rmse_persistance": 4.519
     },
     "Humidity": {
-     "biais": 4.567,
-     "rmse": 5.54,
-     "rmse_persistance": 5.578
+     "biais": 4.58,
+     "rmse": 5.547,
+     "rmse_persistance": 5.573
     },
     "Pressure": {
-     "biais": -10.011,
-     "rmse": 11.53,
-     "rmse_persistance": 11.957
+     "biais": -10.827,
+     "rmse": 12.202,
+     "rmse_persistance": 12.705
     },
     "WindStrength": {
-     "biais": -0.214,
-     "rmse": 1.437,
-     "rmse_persistance": 1.433
+     "biais": -0.192,
+     "rmse": 1.423,
+     "rmse_persistance": 1.419
     },
     "GustStrength": {
-     "biais": 1.638,
-     "rmse": 3.731,
-     "rmse_persistance": 5.986
+     "biais": 2.275,
+     "rmse": 3.363,
+     "rmse_persistance": 6.181
     },
     "Rain": {
      "biais": 0.163,
      "rmse": 0.195,
-     "rmse_persistance": 1.439
+     "rmse_persistance": 1.462
     },
     "WindAngle": {
-     "biais": -32.461,
-     "rmse": 34.314,
-     "rmse_persistance": 37.318
+     "biais": -34.291,
+     "rmse": 35.211,
+     "rmse_persistance": 38.493
     }
    },
    "tmin": [
-    6.8,
-    1.4
+    6.1,
+    0.9
    ],
    "tmax": [
     11.7,
     9.4
    ],
    "pluie": [
-    5.6,
-    1.7
+    4.9,
+    1.0
    ],
    "rafale_max": [
     18.3,
-    28.0
+    23.0
    ]
   },
   {
    "emission": "2026-12-22 06:00",
    "variables": {
     "Temperature": {
-     "biais": 3.113,
-     "rmse": 3.254,
-     "rmse_persistance": 4.446
+     "biais": 3.194,
+     "rmse": 3.312,
+     "rmse_persistance": 4.664
     },
     "Humidity": {
-     "biais": 0.446,
-     "rmse": 2.069,
-     "rmse_persistance": 4.55
+     "biais": 0.432,
+     "rmse": 2.065,
+     "rmse_persistance": 4.631
     },
     "Pressure": {
-     "biais": -7.192,
-     "rmse": 8.508,
-     "rmse_persistance": 12.58
+     "biais": -7.795,
+     "rmse": 9.026,
+     "rmse_persistance": 13.31
     },
     "WindStrength": {
-     "biais": -0.686,
-     "rmse": 1.656,
-     "rmse_persistance": 1.345
+     "biais": -0.823,
+     "rmse": 1.674,
+     "rmse_persistance": 1.325
     },
     "GustStrength": {
-     "biais": 1.529,
-     "rmse": 2.489,
-     "rmse_persistance": 6.445
+     "biais": 1.396,
+     "rmse": 2.484,
+     "rmse_persistance": 6.474
     },
     "Rain": {
-     "biais": 0.142,
-     "rmse": 0.155,
-     "rmse_persistance": 0.482
+     "biais": 0.137,
+     "rmse": 0.151,
+     "rmse_persistance": 0.489
     },
     "WindAngle": {
-     "biais": -12.2,
-     "rmse": 15.191,
-     "rmse_persistance": 18.015
+     "biais": -12.154,
+     "rmse": 15.188,
+     "rmse_persistance": 18.016
     }
    },
    "tmin": [
@@ -1922,11 +1922,11 @@
     9.4
    ],
    "pluie": [
-    3.9,
-    0.5
+    3.6,
+    0.3
    ],
    "rafale_max": [
-    17.7,
+    17.5,
     20.0
    ]
   },
@@ -1934,39 +1934,39 @@
    "emission": "2026-12-22 09:00",
    "variables": {
     "Temperature": {
-     "biais": 2.156,
-     "rmse": 2.779,
-     "rmse_persistance": 3.234
+     "biais": 2.256,
+     "rmse": 2.823,
+     "rmse_persistance": 3.307
     },
     "Humidity": {
-     "biais": -1.231,
-     "rmse": 4.033,
-     "rmse_persistance": 5.08
+     "biais": -1.324,
+     "rmse": 4.069,
+     "rmse_persistance": 5.142
     },
     "Pressure": {
-     "biais": -8.187,
-     "rmse": 9.33,
-     "rmse_persistance": 12.76
+     "biais": -8.784,
+     "rmse": 9.817,
+     "rmse_persistance": 13.441
     },
     "WindStrength": {
-     "biais": -2.076,
-     "rmse": 2.514,
-     "rmse_persistance": 2.668
+     "biais": -1.989,
+     "rmse": 2.528,
+     "rmse_persistance": 2.678
     },
     "GustStrength": {
-     "biais": -2.313,
-     "rmse": 3.186,
-     "rmse_persistance": 3.102
+     "biais": -2.121,
+     "rmse": 3.252,
+     "rmse_persistance": 3.202
     },
     "Rain": {
-     "biais": 0.083,
-     "rmse": 0.091,
-     "rmse_persistance": 0.041
+     "biais": 0.088,
+     "rmse": 0.094,
+     "rmse_persistance": 0.035
     },
     "WindAngle": {
-     "biais": -7.378,
-     "rmse": 14.194,
-     "rmse_persistance": 18.957
+     "biais": -4.969,
+     "rmse": 18.244,
+     "rmse_persistance": 21.994
     }
    },
    "tmin": [
@@ -1979,7 +1979,7 @@
    ],
    "pluie": [
     2.4,
-    0.4
+    0.3
    ],
    "rafale_max": [
     12.5,
@@ -1990,38 +1990,38 @@
    "emission": "2026-12-22 12:00",
    "variables": {
     "Temperature": {
-     "biais": 2.399,
-     "rmse": 2.845,
+     "biais": 2.324,
+     "rmse": 2.84,
      "rmse_persistance": 5.244
     },
     "Humidity": {
-     "biais": -5.226,
-     "rmse": 6.028,
-     "rmse_persistance": 8.219
+     "biais": -5.324,
+     "rmse": 6.094,
+     "rmse_persistance": 8.253
     },
     "Pressure": {
-     "biais": -6.217,
-     "rmse": 7.383,
-     "rmse_persistance": 11.423
+     "biais": -6.712,
+     "rmse": 7.759,
+     "rmse_persistance": 12.009
     },
     "WindStrength": {
-     "biais": -1.438,
-     "rmse": 2.175,
-     "rmse_persistance": 2.14
+     "biais": -1.42,
+     "rmse": 2.177,
+     "rmse_persistance": 2.142
     },
     "GustStrength": {
-     "biais": -1.037,
-     "rmse": 2.67,
-     "rmse_persistance": 3.594
+     "biais": -0.767,
+     "rmse": 2.453,
+     "rmse_persistance": 3.5
     },
     "Rain": {
-     "biais": 0.054,
-     "rmse": 0.074,
+     "biais": 0.05,
+     "rmse": 0.071,
      "rmse_persistance": 0.035
     },
     "WindAngle": {
-     "biais": -5.087,
-     "rmse": 18.185,
+     "biais": -4.934,
+     "rmse": 18.223,
      "rmse_persistance": 23.201
     }
    },
@@ -2034,51 +2034,51 @@
     9.4
    ],
    "pluie": [
-    1.6,
+    1.5,
     0.3
    ],
    "rafale_max": [
     14.9,
-    20.0
+    17.0
    ]
   },
   {
    "emission": "2026-12-22 15:00",
    "variables": {
     "Temperature": {
-     "biais": 0.784,
-     "rmse": 1.938,
-     "rmse_persistance": 5.115
+     "biais": 0.708,
+     "rmse": 1.995,
+     "rmse_persistance": 5.14
     },
     "Humidity": {
-     "biais": 1.153,
-     "rmse": 2.525,
-     "rmse_persistance": 6.625
+     "biais": 1.18,
+     "rmse": 2.572,
+     "rmse_persistance": 6.888
     },
     "Pressure": {
-     "biais": -8.141,
-     "rmse": 8.991,
-     "rmse_persistance": 12.101
+     "biais": -8.687,
+     "rmse": 9.409,
+     "rmse_persistance": 12.62
     },
     "WindStrength": {
-     "biais": -1.559,
-     "rmse": 2.273,
-     "rmse_persistance": 1.95
+     "biais": -1.571,
+     "rmse": 2.276,
+     "rmse_persistance": 1.951
     },
     "GustStrength": {
-     "biais": -1.379,
-     "rmse": 2.706,
+     "biais": -1.421,
+     "rmse": 2.748,
      "rmse_persistance": 3.524
     },
     "Rain": {
-     "biais": 0.079,
-     "rmse": 0.089,
+     "biais": 0.075,
+     "rmse": 0.087,
      "rmse_persistance": 0.098
     },
     "WindAngle": {
-     "biais": 8.464,
-     "rmse": 20.888,
-     "rmse_persistance": 27.119
+     "biais": 9.852,
+     "rmse": 21.581,
+     "rmse_persistance": 27.71
     }
    },
    "tmin": [
@@ -2086,15 +2086,15 @@
     0.4
    ],
    "tmax": [
-    8.1,
-    10.7
+    8.4,
+    10.8
    ],
    "pluie": [
-    2.0,
+    1.9,
     0.1
    ],
    "rafale_max": [
-    13.8,
+    13.1,
     17.0
    ]
   },
@@ -2102,28 +2102,28 @@
    "emission": "2026-12-22 18:00",
    "variables": {
     "Temperature": {
-     "biais": 0.78,
-     "rmse": 2.121,
-     "rmse_persistance": 3.862
+     "biais": 0.723,
+     "rmse": 2.114,
+     "rmse_persistance": 3.846
     },
     "Humidity": {
-     "biais": -4.57,
-     "rmse": 6.203,
-     "rmse_persistance": 8.619
+     "biais": -4.713,
+     "rmse": 6.28,
+     "rmse_persistance": 8.594
     },
     "Pressure": {
-     "biais": -7.526,
-     "rmse": 8.277,
-     "rmse_persistance": 10.977
+     "biais": -7.992,
+     "rmse": 8.615,
+     "rmse_persistance": 11.424
     },
     "WindStrength": {
-     "biais": 0.46,
-     "rmse": 1.725,
-     "rmse_persistance": 2.877
+     "biais": 0.451,
+     "rmse": 1.726,
+     "rmse_persistance": 2.89
     },
     "GustStrength": {
-     "biais": 0.992,
-     "rmse": 2.821,
+     "biais": 0.938,
+     "rmse": 2.828,
      "rmse_persistance": 3.708
     },
     "Rain": {
@@ -2132,9 +2132,9 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": 18.726,
-     "rmse": 27.676,
-     "rmse_persistance": 27.674
+     "biais": 19.552,
+     "rmse": 27.919,
+     "rmse_persistance": 27.82
     }
    },
    "tmin": [
@@ -2150,7 +2150,7 @@
     0.1
    ],
    "rafale_max": [
-    15.3,
+    14.8,
     17.0
    ]
   },
@@ -2158,29 +2158,29 @@
    "emission": "2026-12-22 21:00",
    "variables": {
     "Temperature": {
-     "biais": -0.714,
-     "rmse": 1.759,
-     "rmse_persistance": 4.134
+     "biais": -0.78,
+     "rmse": 1.829,
+     "rmse_persistance": 4.199
     },
     "Humidity": {
-     "biais": -4.431,
-     "rmse": 6.141,
-     "rmse_persistance": 6.244
+     "biais": -4.559,
+     "rmse": 6.187,
+     "rmse_persistance": 6.257
     },
     "Pressure": {
-     "biais": -4.588,
-     "rmse": 5.308,
-     "rmse_persistance": 8.499
+     "biais": -4.928,
+     "rmse": 5.565,
+     "rmse_persistance": 8.87
     },
     "WindStrength": {
-     "biais": 0.329,
-     "rmse": 1.544,
-     "rmse_persistance": 2.294
+     "biais": 0.343,
+     "rmse": 1.541,
+     "rmse_persistance": 2.306
     },
     "GustStrength": {
-     "biais": 1.192,
-     "rmse": 2.811,
-     "rmse_persistance": 4.505
+     "biais": 1.05,
+     "rmse": 2.729,
+     "rmse_persistance": 4.472
     },
     "Rain": {
      "biais": -0.004,
@@ -2188,9 +2188,9 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": 17.973,
-     "rmse": 26.473,
-     "rmse_persistance": 25.599
+     "biais": 20.153,
+     "rmse": 28.515,
+     "rmse_persistance": 27.392
     }
    },
    "tmin": [
@@ -2206,7 +2206,7 @@
     0.1
    ],
    "rafale_max": [
-    15.3,
+    14.7,
     17.0
    ]
   },
@@ -2214,28 +2214,28 @@
    "emission": "2026-12-23 00:00",
    "variables": {
     "Temperature": {
-     "biais": 0.078,
-     "rmse": 1.593,
-     "rmse_persistance": 3.655
+     "biais": 0.013,
+     "rmse": 1.598,
+     "rmse_persistance": 3.664
     },
     "Humidity": {
-     "biais": -3.729,
-     "rmse": 4.942,
-     "rmse_persistance": 6.655
+     "biais": -3.672,
+     "rmse": 4.931,
+     "rmse_persistance": 6.754
     },
     "Pressure": {
-     "biais": -4.328,
-     "rmse": 4.955,
-     "rmse_persistance": 7.013
+     "biais": -4.631,
+     "rmse": 5.194,
+     "rmse_persistance": 7.281
     },
     "WindStrength": {
-     "biais": 0.421,
-     "rmse": 1.401,
-     "rmse_persistance": 2.21
+     "biais": 0.44,
+     "rmse": 1.396,
+     "rmse_persistance": 2.218
     },
     "GustStrength": {
-     "biais": 0.479,
-     "rmse": 2.571,
+     "biais": 0.446,
+     "rmse": 2.568,
      "rmse_persistance": 2.685
     },
     "Rain": {
@@ -2244,9 +2244,9 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": 14.157,
-     "rmse": 26.301,
-     "rmse_persistance": 24.223
+     "biais": 15.145,
+     "rmse": 26.25,
+     "rmse_persistance": 24.099
     }
    },
    "tmin": [
@@ -2270,28 +2270,28 @@
    "emission": "2026-12-23 03:00",
    "variables": {
     "Temperature": {
-     "biais": -1.408,
-     "rmse": 1.805,
-     "rmse_persistance": 5.277
+     "biais": -1.45,
+     "rmse": 1.822,
+     "rmse_persistance": 5.297
     },
     "Humidity": {
-     "biais": -3.467,
-     "rmse": 4.88,
-     "rmse_persistance": 6.863
+     "biais": -3.526,
+     "rmse": 4.877,
+     "rmse_persistance": 6.893
     },
     "Pressure": {
-     "biais": -3.964,
-     "rmse": 4.534,
-     "rmse_persistance": 6.261
+     "biais": -4.277,
+     "rmse": 4.819,
+     "rmse_persistance": 6.496
     },
     "WindStrength": {
-     "biais": 0.166,
-     "rmse": 1.332,
-     "rmse_persistance": 1.783
+     "biais": 0.196,
+     "rmse": 1.34,
+     "rmse_persistance": 1.811
     },
     "GustStrength": {
-     "biais": -0.854,
-     "rmse": 2.697,
+     "biais": -1.025,
+     "rmse": 2.687,
      "rmse_persistance": 2.979
     },
     "Rain": {
@@ -2300,9 +2300,9 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": 34.597,
-     "rmse": 41.142,
-     "rmse_persistance": 38.964
+     "biais": 37.836,
+     "rmse": 43.947,
+     "rmse_persistance": 42.07
     }
    },
    "tmin": [
@@ -2326,29 +2326,29 @@
    "emission": "2026-12-23 06:00",
    "variables": {
     "Temperature": {
-     "biais": -1.958,
-     "rmse": 2.472,
-     "rmse_persistance": 6.126
+     "biais": -1.892,
+     "rmse": 2.466,
+     "rmse_persistance": 6.132
     },
     "Humidity": {
-     "biais": -4.127,
-     "rmse": 5.709,
-     "rmse_persistance": 7.93
+     "biais": -4.238,
+     "rmse": 5.747,
+     "rmse_persistance": 7.94
     },
     "Pressure": {
-     "biais": -3.315,
-     "rmse": 3.814,
-     "rmse_persistance": 4.906
+     "biais": -3.578,
+     "rmse": 4.049,
+     "rmse_persistance": 5.085
     },
     "WindStrength": {
-     "biais": 1.436,
-     "rmse": 1.988,
-     "rmse_persistance": 3.152
+     "biais": 1.494,
+     "rmse": 2.026,
+     "rmse_persistance": 3.226
     },
     "GustStrength": {
-     "biais": 1.208,
-     "rmse": 2.969,
-     "rmse_persistance": 3.47
+     "biais": 1.275,
+     "rmse": 2.984,
+     "rmse_persistance": 3.524
     },
     "Rain": {
      "biais": -0.004,
@@ -2356,14 +2356,14 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": 37.282,
-     "rmse": 42.55,
-     "rmse_persistance": 41.333
+     "biais": 37.584,
+     "rmse": 42.693,
+     "rmse_persistance": 41.543
     }
    },
    "tmin": [
-    0.4,
-    1.4
+    0.6,
+    1.6
    ],
    "tmax": [
     6.3,
@@ -2374,7 +2374,7 @@
     0.1
    ],
    "rafale_max": [
-    14.9,
+    14.7,
     17.0
    ]
   },
@@ -2382,29 +2382,29 @@
    "emission": "2026-12-23 09:00",
    "variables": {
     "Temperature": {
-     "biais": -2.08,
-     "rmse": 2.711,
-     "rmse_persistance": 5.151
+     "biais": -1.992,
+     "rmse": 2.729,
+     "rmse_persistance": 5.156
     },
     "Humidity": {
-     "biais": -0.355,
-     "rmse": 3.801,
-     "rmse_persistance": 8.146
+     "biais": -0.415,
+     "rmse": 3.843,
+     "rmse_persistance": 8.151
     },
     "Pressure": {
-     "biais": -2.269,
-     "rmse": 2.811,
-     "rmse_persistance": 3.382
+     "biais": -2.533,
+     "rmse": 3.085,
+     "rmse_persistance": 3.554
     },
     "WindStrength": {
-     "biais": -1.535,
-     "rmse": 1.777,
-     "rmse_persistance": 2.432
+     "biais": -1.6,
+     "rmse": 1.795,
+     "rmse_persistance": 2.469
     },
     "GustStrength": {
-     "biais": -3.925,
-     "rmse": 4.41,
-     "rmse_persistance": 5.188
+     "biais": -4.054,
+     "rmse": 4.449,
+     "rmse_persistance": 5.288
     },
     "Rain": {
      "biais": 0.0,
@@ -2412,9 +2412,9 @@
      "rmse_persistance": 0.0
     },
     "WindAngle": {
-     "biais": -0.722,
-     "rmse": 23.983,
-     "rmse_persistance": 22.507
+     "biais": -4.43,
+     "rmse": 25.96,
+     "rmse_persistance": 21.727
     }
    },
    "tmin": [
@@ -2430,7 +2430,7 @@
     0.0
    ],
    "rafale_max": [
-    9.7,
+    10.1,
     17.0
    ]
   },
@@ -2438,29 +2438,29 @@
    "emission": "2026-12-23 12:00",
    "variables": {
     "Temperature": {
-     "biais": -1.49,
-     "rmse": 2.296,
-     "rmse_persistance": 2.925
+     "biais": -1.541,
+     "rmse": 2.325,
+     "rmse_persistance": 3.022
     },
     "Humidity": {
-     "biais": 5.264,
-     "rmse": 6.916,
-     "rmse_persistance": 9.466
+     "biais": 5.356,
+     "rmse": 6.967,
+     "rmse_persistance": 9.916
     },
     "Pressure": {
-     "biais": -1.231,
-     "rmse": 1.839,
-     "rmse_persistance": 2.377
+     "biais": -1.422,
+     "rmse": 2.033,
+     "rmse_persistance": 2.474
     },
     "WindStrength": {
-     "biais": -0.414,
-     "rmse": 0.884,
-     "rmse_persistance": 0.872
+     "biais": -0.373,
+     "rmse": 0.938,
+     "rmse_persistance": 0.93
     },
     "GustStrength": {
-     "biais": -0.804,
-     "rmse": 2.163,
-     "rmse_persistance": 4.435
+     "biais": -0.704,
+     "rmse": 2.353,
+     "rmse_persistance": 4.69
     },
     "Rain": {
      "biais": 0.0,
@@ -2468,9 +2468,9 @@
      "rmse_persistance": 0.0
     },
     "WindAngle": {
-     "biais": 28.201,
-     "rmse": 37.302,
-     "rmse_persistance": 44.669
+     "biais": 28.756,
+     "rmse": 37.968,
+     "rmse_persistance": 45.524
     }
    },
    "tmin": [
@@ -2479,14 +2479,14 @@
    ],
    "tmax": [
     9.3,
-    10.8
+    11.0
    ],
    "pluie": [
     0.0,
     0.0
    ],
    "rafale_max": [
-    15.1,
+    14.8,
     16.0
    ]
   },
@@ -2494,29 +2494,29 @@
    "emission": "2026-12-23 15:00",
    "variables": {
     "Temperature": {
-     "biais": -0.856,
-     "rmse": 1.871,
-     "rmse_persistance": 5.56
+     "biais": -0.88,
+     "rmse": 1.877,
+     "rmse_persistance": 5.573
     },
     "Humidity": {
-     "biais": 2.91,
-     "rmse": 6.224,
-     "rmse_persistance": 9.695
+     "biais": 2.685,
+     "rmse": 6.275,
+     "rmse_persistance": 9.682
     },
     "Pressure": {
-     "biais": -1.545,
-     "rmse": 2.056,
-     "rmse_persistance": 2.246
+     "biais": -1.693,
+     "rmse": 2.186,
+     "rmse_persistance": 2.259
     },
     "WindStrength": {
-     "biais": -0.245,
-     "rmse": 0.964,
-     "rmse_persistance": 0.905
+     "biais": -0.242,
+     "rmse": 0.963,
+     "rmse_persistance": 0.903
     },
     "GustStrength": {
-     "biais": -0.646,
-     "rmse": 2.488,
-     "rmse_persistance": 3.873
+     "biais": -0.479,
+     "rmse": 2.514,
+     "rmse_persistance": 3.958
     },
     "Rain": {
      "biais": 0.0,
@@ -2524,9 +2524,9 @@
      "rmse_persistance": 0.0
     },
     "WindAngle": {
-     "biais": 9.496,
-     "rmse": 38.651,
-     "rmse_persistance": 40.183
+     "biais": 5.164,
+     "rmse": 43.758,
+     "rmse_persistance": 44.034
     }
    },
    "tmin": [
@@ -2534,8 +2534,8 @@
     1.9
    ],
    "tmax": [
-    11.6,
-    12.5
+    11.8,
+    12.6
    ],
    "pluie": [
     0.0,
@@ -2550,29 +2550,29 @@
    "emission": "2026-12-23 18:00",
    "variables": {
     "Temperature": {
-     "biais": -0.556,
-     "rmse": 1.616,
-     "rmse_persistance": 4.494
+     "biais": -0.492,
+     "rmse": 1.694,
+     "rmse_persistance": 4.489
     },
     "Humidity": {
-     "biais": 3.262,
-     "rmse": 6.391,
-     "rmse_persistance": 7.908
+     "biais": 2.93,
+     "rmse": 6.718,
+     "rmse_persistance": 8.085
     },
     "Pressure": {
-     "biais": -1.66,
-     "rmse": 2.153,
-     "rmse_persistance": 1.73
+     "biais": -1.81,
+     "rmse": 2.276,
+     "rmse_persistance": 1.731
     },
     "WindStrength": {
-     "biais": -1.147,
-     "rmse": 1.489,
-     "rmse_persistance": 1.526
+     "biais": -1.183,
+     "rmse": 1.564,
+     "rmse_persistance": 1.64
     },
     "GustStrength": {
-     "biais": -2.271,
-     "rmse": 3.573,
-     "rmse_persistance": 2.236
+     "biais": -2.117,
+     "rmse": 3.438,
+     "rmse_persistance": 2.121
     },
     "Rain": {
      "biais": 0.0,
@@ -2580,9 +2580,9 @@
      "rmse_persistance": 0.0
     },
     "WindAngle": {
-     "biais": -9.296,
-     "rmse": 52.391,
-     "rmse_persistance": 46.74
+     "biais": -11.369,
+     "rmse": 53.864,
+     "rmse_persistance": 47.701
     }
    },
    "tmin": [
@@ -2606,29 +2606,29 @@
    "emission": "2026-12-23 21:00",
    "variables": {
     "Temperature": {
-     "biais": 0.14,
-     "rmse": 1.577,
-     "rmse_persistance": 3.509
+     "biais": 0.157,
+     "rmse": 1.57,
+     "rmse_persistance": 3.525
     },
     "Humidity": {
-     "biais": 1.668,
-     "rmse": 6.577,
-     "rmse_persistance": 6.567
+     "biais": 1.29,
+     "rmse": 6.649,
+     "rmse_persistance": 6.562
     },
     "Pressure": {
-     "biais": -0.975,
-     "rmse": 1.563,
-     "rmse_persistance": 0.775
+     "biais": -1.094,
+     "rmse": 1.638,
+     "rmse_persistance": 0.793
     },
     "WindStrength": {
-     "biais": 0.205,
-     "rmse": 0.967,
-     "rmse_persistance": 1.532
+     "biais": 0.144,
+     "rmse": 1.016,
+     "rmse_persistance": 1.539
     },
     "GustStrength": {
-     "biais": 0.742,
-     "rmse": 2.483,
-     "rmse_persistance": 1.882
+     "biais": 0.792,
+     "rmse": 2.497,
+     "rmse_persistance": 1.893
     },
     "Rain": {
      "biais": 0.0,
@@ -2636,9 +2636,9 @@
      "rmse_persistance": 0.0
     },
     "WindAngle": {
-     "biais": -14.762,
-     "rmse": 52.24,
-     "rmse_persistance": 49.85
+     "biais": -17.041,
+     "rmse": 52.688,
+     "rmse_persistance": 50.272
     }
    },
    "tmin": [
@@ -2662,39 +2662,39 @@
    "emission": "2026-12-24 00:00",
    "variables": {
     "Temperature": {
-     "biais": 0.907,
-     "rmse": 1.695,
-     "rmse_persistance": 3.453
+     "biais": 0.899,
+     "rmse": 1.691,
+     "rmse_persistance": 3.444
     },
     "Humidity": {
-     "biais": -2.035,
-     "rmse": 6.66,
-     "rmse_persistance": 5.963
+     "biais": -2.363,
+     "rmse": 6.857,
+     "rmse_persistance": 6.235
     },
     "Pressure": {
-     "biais": -2.298,
-     "rmse": 2.535,
-     "rmse_persistance": 0.863
+     "biais": -2.439,
+     "rmse": 2.64,
+     "rmse_persistance": 0.904
     },
     "WindStrength": {
-     "biais": -0.194,
-     "rmse": 1.165,
-     "rmse_persistance": 1.261
+     "biais": -0.274,
+     "rmse": 1.256,
+     "rmse_persistance": 1.318
     },
     "GustStrength": {
-     "biais": 1.117,
+     "biais": 1.142,
      "rmse": 2.367,
      "rmse_persistance": 1.607
     },
     "Rain": {
-     "biais": 0.0,
-     "rmse": 0.0,
-     "rmse_persistance": 0.0
+     "biais": -0.004,
+     "rmse": 0.02,
+     "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": -51.468,
-     "rmse": 72.638,
-     "rmse_persistance": 70.071
+     "biais": -52.9,
+     "rmse": 73.81,
+     "rmse_persistance": 71.315
     }
    },
    "tmin": [
@@ -2707,7 +2707,7 @@
    ],
    "pluie": [
     0.0,
-    0.0
+    0.1
    ],
    "rafale_max": [
     14.4,
@@ -2718,39 +2718,39 @@
    "emission": "2026-12-24 03:00",
    "variables": {
     "Temperature": {
-     "biais": 0.802,
-     "rmse": 2.025,
-     "rmse_persistance": 4.206
+     "biais": 0.748,
+     "rmse": 2.036,
+     "rmse_persistance": 4.215
     },
     "Humidity": {
-     "biais": -3.907,
-     "rmse": 6.392,
-     "rmse_persistance": 6.023
+     "biais": -4.056,
+     "rmse": 6.38,
+     "rmse_persistance": 6.112
     },
     "Pressure": {
-     "biais": -1.108,
-     "rmse": 1.383,
-     "rmse_persistance": 1.05
+     "biais": -1.188,
+     "rmse": 1.443,
+     "rmse_persistance": 1.127
     },
     "WindStrength": {
-     "biais": -0.522,
-     "rmse": 1.44,
-     "rmse_persistance": 1.369
+     "biais": -0.597,
+     "rmse": 1.47,
+     "rmse_persistance": 1.385
     },
     "GustStrength": {
-     "biais": 1.258,
-     "rmse": 2.286,
-     "rmse_persistance": 1.607
+     "biais": 1.3,
+     "rmse": 2.283,
+     "rmse_persistance": 1.594
     },
     "Rain": {
-     "biais": -0.004,
-     "rmse": 0.02,
-     "rmse_persistance": 0.02
+     "biais": -0.008,
+     "rmse": 0.029,
+     "rmse_persistance": 0.029
     },
     "WindAngle": {
-     "biais": -69.004,
-     "rmse": 82.824,
-     "rmse_persistance": 82.226
+     "biais": -71.792,
+     "rmse": 83.939,
+     "rmse_persistance": 83.42
     }
    },
    "tmin": [
@@ -2763,7 +2763,7 @@
    ],
    "pluie": [
     0.0,
-    0.1
+    0.2
    ],
    "rafale_max": [
     14.2,
@@ -2774,29 +2774,29 @@
    "emission": "2026-12-24 06:00",
    "variables": {
     "Temperature": {
-     "biais": -0.353,
-     "rmse": 1.828,
-     "rmse_persistance": 5.586
+     "biais": -0.378,
+     "rmse": 1.832,
+     "rmse_persistance": 5.598
     },
     "Humidity": {
-     "biais": -6.502,
-     "rmse": 9.453,
-     "rmse_persistance": 6.298
+     "biais": -6.57,
+     "rmse": 9.457,
+     "rmse_persistance": 6.363
     },
     "Pressure": {
-     "biais": -0.878,
-     "rmse": 1.004,
-     "rmse_persistance": 1.42
+     "biais": -0.938,
+     "rmse": 1.056,
+     "rmse_persistance": 1.501
     },
     "WindStrength": {
-     "biais": -0.97,
-     "rmse": 1.635,
-     "rmse_persistance": 1.767
+     "biais": -1.059,
+     "rmse": 1.685,
+     "rmse_persistance": 1.821
     },
     "GustStrength": {
-     "biais": 0.529,
-     "rmse": 1.996,
-     "rmse_persistance": 1.848
+     "biais": 0.496,
+     "rmse": 2.006,
+     "rmse_persistance": 1.837
     },
     "Rain": {
      "biais": -0.008,
@@ -2804,13 +2804,13 @@
      "rmse_persistance": 0.029
     },
     "WindAngle": {
-     "biais": -31.41,
-     "rmse": 50.021,
-     "rmse_persistance": 50.705
+     "biais": -32.975,
+     "rmse": 50.71,
+     "rmse_persistance": 51.131
     }
    },
    "tmin": [
-    2.1,
+    2.4,
     1.9
    ],
    "tmax": [
@@ -2830,28 +2830,28 @@
    "emission": "2026-12-24 09:00",
    "variables": {
     "Temperature": {
-     "biais": -1.265,
-     "rmse": 2.331,
-     "rmse_persistance": 5.989
+     "biais": -1.122,
+     "rmse": 2.4,
+     "rmse_persistance": 5.986
     },
     "Humidity": {
-     "biais": -5.904,
-     "rmse": 9.198,
-     "rmse_persistance": 6.692
+     "biais": -6.008,
+     "rmse": 9.216,
+     "rmse_persistance": 6.709
     },
     "Pressure": {
-     "biais": -0.54,
-     "rmse": 0.775,
-     "rmse_persistance": 1.803
+     "biais": -0.597,
+     "rmse": 0.874,
+     "rmse_persistance": 1.836
     },
     "WindStrength": {
-     "biais": -1.472,
-     "rmse": 1.906,
-     "rmse_persistance": 2.058
+     "biais": -1.551,
+     "rmse": 1.965,
+     "rmse_persistance": 2.118
     },
     "GustStrength": {
-     "biais": -0.05,
-     "rmse": 2.048,
+     "biais": -0.037,
+     "rmse": 2.043,
      "rmse_persistance": 1.871
     },
     "Rain": {
@@ -2860,14 +2860,14 @@
      "rmse_persistance": 0.035
     },
     "WindAngle": {
-     "biais": -45.015,
-     "rmse": 58.368,
-     "rmse_persistance": 61.241
+     "biais": -46.324,
+     "rmse": 58.967,
+     "rmse_persistance": 61.592
     }
    },
    "tmin": [
-    2.4,
-    3.0
+    3.2,
+    1.9
    ],
    "tmax": [
     9.8,
@@ -2886,29 +2886,29 @@
    "emission": "2026-12-24 12:00",
    "variables": {
     "Temperature": {
-     "biais": 1.018,
-     "rmse": 2.554,
-     "rmse_persistance": 3.262
+     "biais": 1.209,
+     "rmse": 2.666,
+     "rmse_persistance": 3.207
     },
     "Humidity": {
-     "biais": -7.28,
-     "rmse": 10.014,
-     "rmse_persistance": 9.246
+     "biais": -7.71,
+     "rmse": 10.255,
+     "rmse_persistance": 9.288
     },
     "Pressure": {
-     "biais": 0.024,
-     "rmse": 0.901,
-     "rmse_persistance": 2.616
+     "biais": -0.077,
+     "rmse": 1.002,
+     "rmse_persistance": 2.655
     },
     "WindStrength": {
-     "biais": -1.538,
-     "rmse": 2.065,
-     "rmse_persistance": 1.857
+     "biais": -1.575,
+     "rmse": 2.041,
+     "rmse_persistance": 1.836
     },
     "GustStrength": {
-     "biais": -0.692,
-     "rmse": 2.205,
-     "rmse_persistance": 3.725
+     "biais": -0.763,
+     "rmse": 2.091,
+     "rmse_persistance": 3.742
     },
     "Rain": {
      "biais": -0.013,
@@ -2916,9 +2916,9 @@
      "rmse_persistance": 0.035
     },
     "WindAngle": {
-     "biais": -87.989,
-     "rmse": 119.845,
-     "rmse_persistance": 138.656
+     "biais": -89.089,
+     "rmse": 119.622,
+     "rmse_persistance": 137.38
     }
    },
    "tmin": [
@@ -2934,7 +2934,7 @@
     0.3
    ],
    "rafale_max": [
-    13.5,
+    13.6,
     16.0
    ]
   },
@@ -2942,28 +2942,28 @@
    "emission": "2026-12-24 15:00",
    "variables": {
     "Temperature": {
-     "biais": 0.427,
-     "rmse": 2.167,
-     "rmse_persistance": 6.475
+     "biais": 0.473,
+     "rmse": 2.169,
+     "rmse_persistance": 6.476
     },
     "Humidity": {
-     "biais": -2.267,
-     "rmse": 5.648,
-     "rmse_persistance": 14.794
+     "biais": -2.325,
+     "rmse": 5.666,
+     "rmse_persistance": 14.793
     },
     "Pressure": {
-     "biais": -1.118,
-     "rmse": 1.41,
-     "rmse_persistance": 0.813
+     "biais": -1.255,
+     "rmse": 1.601,
+     "rmse_persistance": 0.83
     },
     "WindStrength": {
-     "biais": -1.34,
-     "rmse": 1.84,
-     "rmse_persistance": 1.6
+     "biais": -1.278,
+     "rmse": 1.856,
+     "rmse_persistance": 1.62
     },
     "GustStrength": {
-     "biais": -0.662,
-     "rmse": 2.027,
+     "biais": -0.688,
+     "rmse": 2.004,
      "rmse_persistance": 3.697
     },
     "Rain": {
@@ -2972,9 +2972,9 @@
      "rmse_persistance": 0.035
     },
     "WindAngle": {
-     "biais": 39.307,
-     "rmse": 52.262,
-     "rmse_persistance": 68.211
+     "biais": 44.138,
+     "rmse": 56.232,
+     "rmse_persistance": 72.034
     }
    },
    "tmin": [
@@ -2983,14 +2983,14 @@
    ],
    "tmax": [
     12.5,
-    12.6
+    11.9
    ],
    "pluie": [
     0.0,
     0.3
    ],
    "rafale_max": [
-    14.1,
+    13.8,
     15.0
    ]
   },
@@ -2998,29 +2998,29 @@
    "emission": "2026-12-24 18:00",
    "variables": {
     "Temperature": {
-     "biais": -0.096,
-     "rmse": 2.449,
-     "rmse_persistance": 3.473
+     "biais": 0.053,
+     "rmse": 2.55,
+     "rmse_persistance": 3.547
     },
     "Humidity": {
-     "biais": 1.618,
-     "rmse": 3.952,
-     "rmse_persistance": 7.328
+     "biais": 1.418,
+     "rmse": 4.0,
+     "rmse_persistance": 7.31
     },
     "Pressure": {
-     "biais": -0.789,
-     "rmse": 1.679,
-     "rmse_persistance": 0.637
+     "biais": -0.966,
+     "rmse": 1.872,
+     "rmse_persistance": 0.645
     },
     "WindStrength": {
-     "biais": -1.736,
-     "rmse": 2.235,
-     "rmse_persistance": 1.861
+     "biais": -1.687,
+     "rmse": 2.174,
+     "rmse_persistance": 1.792
     },
     "GustStrength": {
-     "biais": -2.525,
-     "rmse": 3.144,
-     "rmse_persistance": 1.958
+     "biais": -2.579,
+     "rmse": 3.204,
+     "rmse_persistance": 2.082
     },
     "Rain": {
      "biais": -0.013,
@@ -3028,9 +3028,9 @@
      "rmse_persistance": 0.035
     },
     "WindAngle": {
-     "biais": 29.69,
-     "rmse": 43.428,
-     "rmse_persistance": 51.375
+     "biais": 30.549,
+     "rmse": 43.66,
+     "rmse_persistance": 51.827
     }
    },
    "tmin": [
@@ -3054,29 +3054,29 @@
    "emission": "2026-12-24 21:00",
    "variables": {
     "Temperature": {
-     "biais": 2.005,
-     "rmse": 3.248,
-     "rmse_persistance": 2.933
+     "biais": 2.137,
+     "rmse": 3.333,
+     "rmse_persistance": 2.995
     },
     "Humidity": {
-     "biais": -2.082,
-     "rmse": 4.62,
+     "biais": -2.258,
+     "rmse": 4.755,
      "rmse_persistance": 6.402
     },
     "Pressure": {
-     "biais": -2.082,
-     "rmse": 2.696,
-     "rmse_persistance": 0.806
+     "biais": -2.289,
+     "rmse": 2.889,
+     "rmse_persistance": 0.837
     },
     "WindStrength": {
-     "biais": -0.242,
-     "rmse": 1.298,
-     "rmse_persistance": 1.46
+     "biais": -0.296,
+     "rmse": 1.346,
+     "rmse_persistance": 1.471
     },
     "GustStrength": {
-     "biais": -0.213,
-     "rmse": 1.847,
-     "rmse_persistance": 1.414
+     "biais": -0.246,
+     "rmse": 1.845,
+     "rmse_persistance": 1.429
     },
     "Rain": {
      "biais": -0.013,
@@ -3084,9 +3084,9 @@
      "rmse_persistance": 0.035
     },
     "WindAngle": {
-     "biais": 27.954,
-     "rmse": 39.076,
-     "rmse_persistance": 40.241
+     "biais": 27.705,
+     "rmse": 39.016,
+     "rmse_persistance": 40.187
     }
    },
    "tmin": [
@@ -3110,39 +3110,39 @@
    "emission": "2026-12-25 00:00",
    "variables": {
     "Temperature": {
-     "biais": 1.78,
-     "rmse": 3.034,
-     "rmse_persistance": 2.768
+     "biais": 1.872,
+     "rmse": 3.053,
+     "rmse_persistance": 2.816
     },
     "Humidity": {
-     "biais": -1.293,
-     "rmse": 4.751,
+     "biais": -1.396,
+     "rmse": 4.772,
      "rmse_persistance": 6.442
     },
     "Pressure": {
-     "biais": -1.73,
-     "rmse": 2.431,
-     "rmse_persistance": 0.787
+     "biais": -1.922,
+     "rmse": 2.593,
+     "rmse_persistance": 0.809
     },
     "WindStrength": {
-     "biais": -0.173,
-     "rmse": 1.303,
-     "rmse_persistance": 1.803
+     "biais": -0.219,
+     "rmse": 1.34,
+     "rmse_persistance": 1.804
     },
     "GustStrength": {
-     "biais": -0.192,
-     "rmse": 1.619,
+     "biais": -0.204,
+     "rmse": 1.625,
      "rmse_persistance": 1.414
     },
     "Rain": {
-     "biais": -0.013,
-     "rmse": 0.035,
-     "rmse_persistance": 0.035
+     "biais": -0.008,
+     "rmse": 0.029,
+     "rmse_persistance": 0.029
     },
     "WindAngle": {
-     "biais": 20.982,
-     "rmse": 33.71,
-     "rmse_persistance": 34.376
+     "biais": 21.406,
+     "rmse": 33.681,
+     "rmse_persistance": 34.373
     }
    },
    "tmin": [
@@ -3155,7 +3155,7 @@
    ],
    "pluie": [
     0.0,
-    0.3
+    0.2
    ],
    "rafale_max": [
     13.6,
@@ -3166,43 +3166,43 @@
    "emission": "2026-12-25 03:00",
    "variables": {
     "Temperature": {
-     "biais": 2.62,
-     "rmse": 3.292,
-     "rmse_persistance": 2.692
+     "biais": 2.696,
+     "rmse": 3.309,
+     "rmse_persistance": 2.751
     },
     "Humidity": {
-     "biais": -2.734,
-     "rmse": 4.708,
+     "biais": -2.725,
+     "rmse": 4.71,
      "rmse_persistance": 6.706
     },
     "Pressure": {
-     "biais": -2.408,
-     "rmse": 2.956,
-     "rmse_persistance": 1.095
+     "biais": -2.588,
+     "rmse": 3.08,
+     "rmse_persistance": 1.109
     },
     "WindStrength": {
-     "biais": -0.806,
-     "rmse": 1.672,
-     "rmse_persistance": 1.444
+     "biais": -0.872,
+     "rmse": 1.718,
+     "rmse_persistance": 1.469
     },
     "GustStrength": {
-     "biais": -0.383,
-     "rmse": 1.733,
+     "biais": -0.396,
+     "rmse": 1.735,
      "rmse_persistance": 1.541
     },
     "Rain": {
-     "biais": -0.008,
-     "rmse": 0.029,
-     "rmse_persistance": 0.029
+     "biais": -0.004,
+     "rmse": 0.02,
+     "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": 13.597,
-     "rmse": 29.285,
-     "rmse_persistance": 29.241
+     "biais": 12.959,
+     "rmse": 29.286,
+     "rmse_persistance": 29.194
     }
    },
    "tmin": [
-    5.1,
+    4.8,
     1.9
    ],
    "tmax": [
@@ -3211,7 +3211,7 @@
    ],
    "pluie": [
     0.0,
-    0.2
+    0.1
    ],
    "rafale_max": [
     13.6,
@@ -3222,29 +3222,29 @@
    "emission": "2026-12-25 06:00",
    "variables": {
     "Temperature": {
-     "biais": 2.849,
-     "rmse": 3.44,
-     "rmse_persistance": 2.794
+     "biais": 2.932,
+     "rmse": 3.469,
+     "rmse_persistance": 2.834
     },
     "Humidity": {
-     "biais": -4.484,
-     "rmse": 6.418,
+     "biais": -4.471,
+     "rmse": 6.42,
      "rmse_persistance": 6.373
     },
     "Pressure": {
-     "biais": -3.66,
-     "rmse": 3.978,
-     "rmse_persistance": 1.826
+     "biais": -3.845,
+     "rmse": 4.104,
+     "rmse_persistance": 1.841
     },
     "WindStrength": {
-     "biais": -0.732,
-     "rmse": 1.741,
-     "rmse_persistance": 1.503
+     "biais": -0.754,
+     "rmse": 1.75,
+     "rmse_persistance": 1.502
     },
     "GustStrength": {
-     "biais": 0.454,
-     "rmse": 1.752,
-     "rmse_persistance": 1.339
+     "biais": 0.488,
+     "rmse": 1.757,
+     "rmse_persistance": 1.354
     },
     "Rain": {
      "biais": -0.008,
@@ -3252,13 +3252,13 @@
      "rmse_persistance": 0.029
     },
     "WindAngle": {
-     "biais": 3.144,
-     "rmse": 26.468,
-     "rmse_persistance": 26.264
+     "biais": 3.185,
+     "rmse": 26.451,
+     "rmse_persistance": 26.221
     }
    },
    "tmin": [
-    4.5,
+    4.6,
     1.9
    ],
    "tmax": [
@@ -3278,51 +3278,51 @@
    "emission": "2026-12-25 09:00",
    "variables": {
     "Temperature": {
-     "biais": 2.024,
-     "rmse": 2.659,
+     "biais": 2.073,
+     "rmse": 2.695,
      "rmse_persistance": 3.344
     },
     "Humidity": {
-     "biais": -5.884,
-     "rmse": 7.649,
-     "rmse_persistance": 6.244
+     "biais": -5.977,
+     "rmse": 7.65,
+     "rmse_persistance": 6.247
     },
     "Pressure": {
-     "biais": -1.725,
-     "rmse": 1.988,
+     "biais": -1.815,
+     "rmse": 2.027,
      "rmse_persistance": 0.932
     },
     "WindStrength": {
-     "biais": -1.02,
+     "biais": -1.021,
      "rmse": 1.921,
-     "rmse_persistance": 1.5
+     "rmse_persistance": 1.496
     },
     "GustStrength": {
-     "biais": -0.017,
-     "rmse": 1.647,
+     "biais": -0.029,
+     "rmse": 1.649,
      "rmse_persistance": 1.307
     },
     "Rain": {
-     "biais": 0.0,
-     "rmse": 0.029,
+     "biais": -0.004,
+     "rmse": 0.02,
      "rmse_persistance": 0.098
     },
     "WindAngle": {
-     "biais": -0.028,
-     "rmse": 26.074,
-     "rmse_persistance": 26.246
+     "biais": -0.232,
+     "rmse": 26.116,
+     "rmse_persistance": 26.281
     }
    },
    "tmin": [
-    3.3,
-    1.9
+    3.8,
+    2.0
    ],
    "tmax": [
     11.2,
     11.9
    ],
    "pluie": [
-    0.1,
+    0.0,
     0.1
    ],
    "rafale_max": [
@@ -3334,29 +3334,29 @@
    "emission": "2026-12-25 12:00",
    "variables": {
     "Temperature": {
-     "biais": 1.513,
-     "rmse": 2.181,
-     "rmse_persistance": 2.928
+     "biais": 1.708,
+     "rmse": 2.367,
+     "rmse_persistance": 2.883
     },
     "Humidity": {
-     "biais": -3.884,
-     "rmse": 5.682,
-     "rmse_persistance": 7.297
+     "biais": -4.24,
+     "rmse": 6.03,
+     "rmse_persistance": 7.232
     },
     "Pressure": {
-     "biais": -1.299,
-     "rmse": 1.491,
-     "rmse_persistance": 0.716
+     "biais": -1.356,
+     "rmse": 1.503,
+     "rmse_persistance": 0.783
     },
     "WindStrength": {
-     "biais": -1.973,
-     "rmse": 2.519,
-     "rmse_persistance": 2.451
+     "biais": -2.144,
+     "rmse": 2.596,
+     "rmse_persistance": 2.527
     },
     "GustStrength": {
-     "biais": -1.521,
-     "rmse": 2.308,
-     "rmse_persistance": 1.528
+     "biais": -1.721,
+     "rmse": 2.401,
+     "rmse_persistance": 1.72
     },
     "Rain": {
      "biais": -0.004,
@@ -3364,9 +3364,9 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": -14.637,
-     "rmse": 28.79,
-     "rmse_persistance": 34.967
+     "biais": -16.237,
+     "rmse": 30.126,
+     "rmse_persistance": 36.029
     }
    },
    "tmin": [
@@ -3383,36 +3383,36 @@
    ],
    "rafale_max": [
     13.1,
-    15.0
+    16.0
    ]
   },
   {
    "emission": "2026-12-25 15:00",
    "variables": {
     "Temperature": {
-     "biais": 1.52,
-     "rmse": 2.46,
-     "rmse_persistance": 5.841
+     "biais": 1.723,
+     "rmse": 2.515,
+     "rmse_persistance": 5.832
     },
     "Humidity": {
-     "biais": -1.276,
-     "rmse": 5.338,
-     "rmse_persistance": 10.288
+     "biais": -1.771,
+     "rmse": 5.588,
+     "rmse_persistance": 10.248
     },
     "Pressure": {
-     "biais": -2.177,
-     "rmse": 2.239,
-     "rmse_persistance": 0.906
+     "biais": -2.267,
+     "rmse": 2.295,
+     "rmse_persistance": 0.96
     },
     "WindStrength": {
-     "biais": -2.744,
-     "rmse": 2.985,
-     "rmse_persistance": 2.991
+     "biais": -2.73,
+     "rmse": 2.988,
+     "rmse_persistance": 2.993
     },
     "GustStrength": {
-     "biais": -1.283,
-     "rmse": 2.216,
-     "rmse_persistance": 2.483
+     "biais": -1.175,
+     "rmse": 2.367,
+     "rmse_persistance": 2.7
     },
     "Rain": {
      "biais": -0.004,
@@ -3420,9 +3420,9 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": -54.674,
-     "rmse": 56.672,
-     "rmse_persistance": 72.34
+     "biais": -57.493,
+     "rmse": 58.833,
+     "rmse_persistance": 74.179
     }
    },
    "tmin": [
@@ -3430,15 +3430,15 @@
     2.0
    ],
    "tmax": [
-    10.8,
-    11.9
+    11.3,
+    11.6
    ],
    "pluie": [
     0.0,
     0.1
    ],
    "rafale_max": [
-    13.9,
+    13.6,
     17.0
    ]
   },
@@ -3446,29 +3446,29 @@
    "emission": "2026-12-25 18:00",
    "variables": {
     "Temperature": {
-     "biais": 0.805,
-     "rmse": 1.676,
-     "rmse_persistance": 3.909
+     "biais": 0.931,
+     "rmse": 1.792,
+     "rmse_persistance": 3.952
     },
     "Humidity": {
-     "biais": -0.823,
-     "rmse": 4.604,
-     "rmse_persistance": 9.701
+     "biais": -1.168,
+     "rmse": 4.786,
+     "rmse_persistance": 9.745
     },
     "Pressure": {
-     "biais": 0.772,
-     "rmse": 0.889,
-     "rmse_persistance": 1.03
+     "biais": 0.753,
+     "rmse": 0.891,
+     "rmse_persistance": 1.064
     },
     "WindStrength": {
-     "biais": -2.313,
-     "rmse": 2.64,
-     "rmse_persistance": 1.748
+     "biais": -2.324,
+     "rmse": 2.646,
+     "rmse_persistance": 1.742
     },
     "GustStrength": {
-     "biais": -2.413,
-     "rmse": 2.994,
-     "rmse_persistance": 1.581
+     "biais": -2.342,
+     "rmse": 2.936,
+     "rmse_persistance": 1.528
     },
     "Rain": {
      "biais": -0.004,
@@ -3476,9 +3476,9 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": -14.306,
-     "rmse": 21.126,
-     "rmse_persistance": 15.492
+     "biais": -13.976,
+     "rmse": 21.111,
+     "rmse_persistance": 15.504
     }
    },
    "tmin": [
@@ -3502,29 +3502,29 @@
    "emission": "2026-12-25 21:00",
    "variables": {
     "Temperature": {
-     "biais": 1.588,
-     "rmse": 3.021,
-     "rmse_persistance": 1.906
+     "biais": 1.822,
+     "rmse": 3.157,
+     "rmse_persistance": 1.974
     },
     "Humidity": {
-     "biais": -5.953,
-     "rmse": 8.731,
-     "rmse_persistance": 2.934
+     "biais": -6.185,
+     "rmse": 8.828,
+     "rmse_persistance": 2.926
     },
     "Pressure": {
-     "biais": 0.128,
-     "rmse": 0.576,
-     "rmse_persistance": 1.801
+     "biais": 0.056,
+     "rmse": 0.686,
+     "rmse_persistance": 1.813
     },
     "WindStrength": {
-     "biais": -0.785,
-     "rmse": 1.421,
-     "rmse_persistance": 1.377
+     "biais": -0.839,
+     "rmse": 1.46,
+     "rmse_persistance": 1.378
     },
     "GustStrength": {
-     "biais": -0.363,
-     "rmse": 1.743,
-     "rmse_persistance": 1.528
+     "biais": -0.346,
+     "rmse": 1.747,
+     "rmse_persistance": 1.541
     },
     "Rain": {
      "biais": -0.004,
@@ -3532,14 +3532,14 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": 7.765,
-     "rmse": 17.299,
-     "rmse_persistance": 16.833
+     "biais": 7.897,
+     "rmse": 17.315,
+     "rmse_persistance": 16.838
     }
    },
    "tmin": [
     1.5,
-    1.2
+    0.8
    ],
    "tmax": [
     10.1,
@@ -3558,29 +3558,29 @@
    "emission": "2026-12-26 00:00",
    "variables": {
     "Temperature": {
-     "biais": 2.436,
-     "rmse": 3.403,
-     "rmse_persistance": 2.137
+     "biais": 2.346,
+     "rmse": 3.439,
+     "rmse_persistance": 2.214
     },
     "Humidity": {
-     "biais": -5.1,
-     "rmse": 8.089,
-     "rmse_persistance": 3.174
+     "biais": -5.363,
+     "rmse": 8.174,
+     "rmse_persistance": 3.192
     },
     "Pressure": {
-     "biais": -0.879,
-     "rmse": 1.292,
-     "rmse_persistance": 1.46
+     "biais": -1.001,
+     "rmse": 1.457,
+     "rmse_persistance": 1.465
     },
     "WindStrength": {
-     "biais": -0.747,
-     "rmse": 1.354,
-     "rmse_persistance": 1.361
+     "biais": -0.774,
+     "rmse": 1.369,
+     "rmse_persistance": 1.362
     },
     "GustStrength": {
-     "biais": -0.583,
-     "rmse": 1.72,
-     "rmse_persistance": 1.926
+     "biais": -0.554,
+     "rmse": 1.719,
+     "rmse_persistance": 1.915
     },
     "Rain": {
      "biais": -0.004,
@@ -3588,9 +3588,9 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": 7.936,
-     "rmse": 16.916,
-     "rmse_persistance": 16.801
+     "biais": 8.536,
+     "rmse": 17.299,
+     "rmse_persistance": 17.193
     }
    },
    "tmin": [
@@ -3614,28 +3614,28 @@
    "emission": "2026-12-26 03:00",
    "variables": {
     "Temperature": {
-     "biais": 2.029,
-     "rmse": 3.178,
-     "rmse_persistance": 2.368
+     "biais": 1.89,
+     "rmse": 3.252,
+     "rmse_persistance": 2.465
     },
     "Humidity": {
-     "biais": -6.463,
-     "rmse": 7.697,
-     "rmse_persistance": 3.275
+     "biais": -6.597,
+     "rmse": 7.716,
+     "rmse_persistance": 3.281
     },
     "Pressure": {
-     "biais": -0.338,
-     "rmse": 1.118,
-     "rmse_persistance": 1.232
+     "biais": -0.41,
+     "rmse": 1.164,
+     "rmse_persistance": 1.274
     },
     "WindStrength": {
-     "biais": -0.444,
-     "rmse": 1.222,
-     "rmse_persistance": 1.536
+     "biais": -0.388,
+     "rmse": 1.249,
+     "rmse_persistance": 1.635
     },
     "GustStrength": {
-     "biais": 0.092,
-     "rmse": 1.523,
+     "biais": 0.054,
+     "rmse": 1.507,
      "rmse_persistance": 1.528
     },
     "Rain": {
@@ -3644,9 +3644,9 @@
      "rmse_persistance": 0.02
     },
     "WindAngle": {
-     "biais": 10.508,
-     "rmse": 18.642,
-     "rmse_persistance": 17.996
+     "biais": 12.044,
+     "rmse": 20.204,
+     "rmse_persistance": 19.828
     }
    },
    "tmin": [
@@ -3670,43 +3670,43 @@
    "emission": "2026-12-26 06:00",
    "variables": {
     "Temperature": {
-     "biais": 1.35,
-     "rmse": 3.331,
-     "rmse_persistance": 3.037
+     "biais": 1.138,
+     "rmse": 3.47,
+     "rmse_persistance": 3.255
     },
     "Humidity": {
-     "biais": -7.019,
-     "rmse": 8.097,
-     "rmse_persistance": 3.324
+     "biais": -7.152,
+     "rmse": 8.124,
+     "rmse_persistance": 3.335
     },
     "Pressure": {
-     "biais": -1.492,
-     "rmse": 1.922,
-     "rmse_persistance": 0.961
+     "biais": -1.516,
+     "rmse": 1.929,
+     "rmse_persistance": 1.157
     },
     "WindStrength": {
-     "biais": -0.208,
-     "rmse": 1.35,
-     "rmse_persistance": 1.699
+     "biais": -0.182,
+     "rmse": 1.365,
+     "rmse_persistance": 1.757
     },
     "GustStrength": {
-     "biais": -0.029,
-     "rmse": 1.707,
+     "biais": -0.05,
+     "rmse": 1.695,
      "rmse_persistance": 1.581
     },
     "Rain": {
-     "biais": 0.004,
-     "rmse": 0.02,
+     "biais": 0.0,
+     "rmse": 0.0,
      "rmse_persistance": 0.1
     },
     "WindAngle": {
-     "biais": 19.183,
-     "rmse": 27.368,
-     "rmse_persistance": 27.739
+     "biais": 20.239,
+     "rmse": 28.224,
+     "rmse_persistance": 28.762
     }
    },
    "tmin": [
-    2.7,
+    2.9,
     0.8
    ],
    "tmax": [
@@ -3714,7 +3714,7 @@
     8.6
    ],
    "pluie": [
-    0.1,
+    0.0,
     0.0
    ],
    "rafale_max": [
@@ -3726,28 +3726,28 @@
    "emission": "2026-12-26 09:00",
    "variables": {
     "Temperature": {
-     "biais": 0.087,
-     "rmse": 3.656,
-     "rmse_persistance": 4.19
+     "biais": -0.142,
+     "rmse": 3.78,
+     "rmse_persistance": 4.427
     },
     "Humidity": {
-     "biais": -6.903,
-     "rmse": 7.891,
-     "rmse_persistance": 3.48
+     "biais": -6.992,
+     "rmse": 7.907,
+     "rmse_persistance": 3.482
     },
     "Pressure": {
-     "biais": -1.267,
-     "rmse": 1.723,
-     "rmse_persistance": 1.301
+     "biais": -1.358,
+     "rmse": 1.774,
+     "rmse_persistance": 1.341
     },
     "WindStrength": {
-     "biais": -0.35,
-     "rmse": 1.493,
-     "rmse_persistance": 1.61
+     "biais": -0.328,
+     "rmse": 1.503,
+     "rmse_persistance": 1.655
     },
     "GustStrength": {
-     "biais": -0.625,
-     "rmse": 1.873,
+     "biais": -0.612,
+     "rmse": 1.871,
      "rmse_persistance": 1.926
     },
     "Rain": {
@@ -3756,13 +3756,13 @@
      "rmse_persistance": 0.144
     },
     "WindAngle": {
-     "biais": 8.68,
-     "rmse": 22.928,
-     "rmse_persistance": 23.404
+     "biais": 9.133,
+     "rmse": 23.019,
+     "rmse_persistance": 23.531
     }
    },
    "tmin": [
-    2.7,
+    3.3,
     0.8
    ],
    "tmax": [
@@ -3782,29 +3782,29 @@
    "emission": "2026-12-26 12:00",
    "variables": {
     "Temperature": {
-     "biais": -1.416,
-     "rmse": 4.185,
-     "rmse_persistance": 4.266
+     "biais": -1.621,
+     "rmse": 4.294,
+     "rmse_persistance": 4.563
     },
     "Humidity": {
-     "biais": -5.097,
-     "rmse": 6.449,
-     "rmse_persistance": 3.927
+     "biais": -5.039,
+     "rmse": 6.431,
+     "rmse_persistance": 4.166
     },
     "Pressure": {
-     "biais": -0.949,
-     "rmse": 1.523,
-     "rmse_persistance": 1.407
+     "biais": -1.057,
+     "rmse": 1.572,
+     "rmse_persistance": 1.423
     },
     "WindStrength": {
-     "biais": 0.4,
-     "rmse": 1.527,
-     "rmse_persistance": 2.416
+     "biais": 0.479,
+     "rmse": 1.56,
+     "rmse_persistance": 2.494
     },
     "GustStrength": {
-     "biais": 0.308,
-     "rmse": 1.93,
-     "rmse_persistance": 2.614
+     "biais": 0.317,
+     "rmse": 1.927,
+     "rmse_persistance": 2.606
     },
     "Rain": {
      "biais": -0.033,
@@ -3812,9 +3812,9 @@
      "rmse_persistance": 0.144
     },
     "WindAngle": {
-     "biais": 17.405,
-     "rmse": 26.946,
-     "rmse_persistance": 28.795
+     "biais": 18.818,
+     "rmse": 27.423,
+     "rmse_persistance": 29.231
     }
    },
    "tmin": [
@@ -3823,14 +3823,14 @@
    ],
    "tmax": [
     8.1,
-    10.0
+    10.9
    ],
    "pluie": [
     0.0,
     0.8
    ],
    "rafale_max": [
-    15.1,
+    15.0,
     17.0
    ]
   },
@@ -3838,29 +3838,29 @@
    "emission": "2026-12-26 15:00",
    "variables": {
     "Temperature": {
-     "biais": -2.275,
-     "rmse": 4.478,
-     "rmse_persistance": 3.078
+     "biais": -2.34,
+     "rmse": 4.497,
+     "rmse_persistance": 3.22
     },
     "Humidity": {
-     "biais": -0.56,
-     "rmse": 3.465,
-     "rmse_persistance": 4.311
+     "biais": -0.598,
+     "rmse": 3.46,
+     "rmse_persistance": 4.635
     },
     "Pressure": {
-     "biais": -2.999,
-     "rmse": 3.165,
-     "rmse_persistance": 1.199
+     "biais": -3.106,
+     "rmse": 3.22,
+     "rmse_persistance": 1.241
     },
     "WindStrength": {
-     "biais": -0.652,
-     "rmse": 1.509,
-     "rmse_persistance": 1.327
+     "biais": -0.734,
+     "rmse": 1.46,
+     "rmse_persistance": 1.269
     },
     "GustStrength": {
-     "biais": -1.95,
-     "rmse": 2.76,
-     "rmse_persistance": 1.947
+     "biais": -2.183,
+     "rmse": 2.691,
+     "rmse_persistance": 1.814
     },
     "Rain": {
      "biais": -0.033,
@@ -3868,9 +3868,9 @@
      "rmse_persistance": 0.144
     },
     "WindAngle": {
-     "biais": 22.79,
-     "rmse": 29.123,
-     "rmse_persistance": 38.248
+     "biais": 24.253,
+     "rmse": 30.035,
+     "rmse_persistance": 39.085
     }
    },
    "tmin": [
@@ -3878,7 +3878,7 @@
     0.8
    ],
    "tmax": [
-    8.7,
+    9.4,
     11.6
    ],
    "pluie": [
@@ -3886,7 +3886,7 @@
     0.8
    ],
    "rafale_max": [
-    12.9,
+    13.0,
     19.0
    ]
   },
@@ -3894,39 +3894,39 @@
    "emission": "2026-12-26 18:00",
    "variables": {
     "Temperature": {
-     "biais": -3.889,
-     "rmse": 4.941,
-     "rmse_persistance": 3.701
+     "biais": -4.04,
+     "rmse": 4.99,
+     "rmse_persistance": 3.748
     },
     "Humidity": {
-     "biais": 1.306,
-     "rmse": 2.858,
-     "rmse_persistance": 6.284
+     "biais": 0.937,
+     "rmse": 3.192,
+     "rmse_persistance": 6.331
     },
     "Pressure": {
-     "biais": 0.664,
-     "rmse": 1.139,
-     "rmse_persistance": 1.464
+     "biais": 0.696,
+     "rmse": 1.164,
+     "rmse_persistance": 1.57
     },
     "WindStrength": {
-     "biais": -0.515,
-     "rmse": 1.155,
-     "rmse_persistance": 1.541
+     "biais": -0.466,
+     "rmse": 1.169,
+     "rmse_persistance": 1.607
     },
     "GustStrength": {
-     "biais": -2.317,
-     "rmse": 2.876,
-     "rmse_persistance": 1.803
+     "biais": -2.425,
+     "rmse": 2.943,
+     "rmse_persistance": 1.848
     },
     "Rain": {
-     "biais": -0.038,
-     "rmse": 0.146,
-     "rmse_persistance": 0.146
+     "biais": -0.042,
+     "rmse": 0.147,
+     "rmse_persistance": 0.147
     },
     "WindAngle": {
-     "biais": 11.214,
-     "rmse": 19.767,
-     "rmse_persistance": 23.666
+     "biais": 13.111,
+     "rmse": 21.927,
+     "rmse_persistance": 25.396
     }
    },
    "tmin": [
@@ -3939,7 +3939,7 @@
    ],
    "pluie": [
     0.0,
-    0.9
+    1.0
    ],
    "rafale_max": [
     12.5,
@@ -3950,44 +3950,44 @@
    "emission": "2026-12-26 21:00",
    "variables": {
     "Temperature": {
-     "biais": -4.662,
-     "rmse": 5.03,
-     "rmse_persistance": 7.626
+     "biais": -4.901,
+     "rmse": 5.17,
+     "rmse_persistance": 7.799
     },
     "Humidity": {
-     "biais": -5.047,
-     "rmse": 6.639,
-     "rmse_persistance": 4.415
+     "biais": -5.361,
+     "rmse": 6.782,
+     "rmse_persistance": 4.442
     },
     "Pressure": {
-     "biais": 0.671,
-     "rmse": 1.195,
-     "rmse_persistance": 2.317
+     "biais": 0.728,
+     "rmse": 1.212,
+     "rmse_persistance": 2.418
     },
     "WindStrength": {
-     "biais": 0.723,
-     "rmse": 1.04,
-     "rmse_persistance": 2.595
+     "biais": 0.81,
+     "rmse": 1.076,
+     "rmse_persistance": 2.67
     },
     "GustStrength": {
-     "biais": -1.421,
-     "rmse": 2.443,
-     "rmse_persistance": 2.363
+     "biais": -1.658,
+     "rmse": 2.608,
+     "rmse_persistance": 2.492
     },
     "Rain": {
-     "biais": -0.05,
-     "rmse": 0.15,
-     "rmse_persistance": 0.15
+     "biais": -0.058,
+     "rmse": 0.155,
+     "rmse_persistance": 0.155
     },
     "WindAngle": {
-     "biais": 31.751,
-     "rmse": 35.563,
-     "rmse_persistance": 37.014
+     "biais": 33.778,
+     "rmse": 36.74,
+     "rmse_persistance": 38.053
     }
    },
    "tmin": [
     -0.2,
-    0.8
+    2.2
    ],
    "tmax": [
     8.0,
@@ -3995,7 +3995,7 @@
    ],
    "pluie": [
     0.0,
-    1.2
+    1.4
    ],
    "rafale_max": [
     13.7,
@@ -4006,29 +4006,29 @@
    "emission": "2026-12-27 00:00",
    "variables": {
     "Temperature": {
-     "biais": -2.887,
-     "rmse": 3.298,
-     "rmse_persistance": 3.988
+     "biais": -3.031,
+     "rmse": 3.383,
+     "rmse_persistance": 4.07
     },
     "Humidity": {
-     "biais": -3.924,
-     "rmse": 4.725,
-     "rmse_persistance": 5.647
+     "biais": -3.907,
+     "rmse": 4.704,
+     "rmse_persistance": 5.651
     },
     "Pressure": {
-     "biais": 1.177,
-     "rmse": 1.381,
-     "rmse_persistance": 3.2
+     "biais": 1.233,
+     "rmse": 1.402,
+     "rmse_persistance": 3.299
     },
     "WindStrength": {
-     "biais": 1.191,
-     "rmse": 1.281,
-     "rmse_persistance": 2.196
+     "biais": 1.271,
+     "rmse": 1.322,
+     "rmse_persistance": 2.262
     },
     "GustStrength": {
-     "biais": -0.662,
-     "rmse": 3.11,
-     "rmse_persistance": 2.93
+     "biais": -0.771,
+     "rmse": 3.05,
+     "rmse_persistance": 2.894
     },
     "Rain": {
      "biais": -0.058,
@@ -4036,9 +4036,9 @@
      "rmse_persistance": 0.155
     },
     "WindAngle": {
-     "biais": 24.899,
-     "rmse": 27.559,
-     "rmse_persistance": 26.447
+     "biais": 26.189,
+     "rmse": 28.325,
+     "rmse_persistance": 27.111
     }
    },
    "tmin": [
@@ -4054,7 +4054,7 @@
     1.4
    ],
    "rafale_max": [
-    15.0,
+    14.8,
     23.0
    ]
   },
@@ -4062,39 +4062,39 @@
    "emission": "2026-12-27 03:00",
    "variables": {
     "Temperature": {
-     "biais": -3.117,
-     "rmse": 3.329,
-     "rmse_persistance": 3.026
+     "biais": -3.308,
+     "rmse": 3.485,
+     "rmse_persistance": 3.102
     },
     "Humidity": {
-     "biais": 2.239,
-     "rmse": 2.678,
-     "rmse_persistance": 5.658
+     "biais": 2.251,
+     "rmse": 2.682,
+     "rmse_persistance": 5.661
     },
     "Pressure": {
-     "biais": 1.064,
-     "rmse": 1.242,
-     "rmse_persistance": 2.264
+     "biais": 1.056,
+     "rmse": 1.244,
+     "rmse_persistance": 2.337
     },
     "WindStrength": {
-     "biais": 0.349,
-     "rmse": 0.493,
-     "rmse_persistance": 1.084
+     "biais": 0.355,
+     "rmse": 0.502,
+     "rmse_persistance": 1.111
     },
     "GustStrength": {
-     "biais": -2.292,
+     "biais": -2.321,
      "rmse": 3.753,
      "rmse_persistance": 3.202
     },
     "Rain": {
-     "biais": -0.062,
-     "rmse": 0.157,
-     "rmse_persistance": 0.157
+     "biais": -0.067,
+     "rmse": 0.158,
+     "rmse_persistance": 0.158
     },
     "WindAngle": {
-     "biais": 12.322,
-     "rmse": 16.411,
-     "rmse_persistance": 16.584
+     "biais": 12.308,
+     "rmse": 16.4,
+     "rmse_persistance": 16.636
     }
    },
    "tmin": [
@@ -4107,7 +4107,7 @@
    ],
    "pluie": [
     0.0,
-    1.5
+    1.6
    ],
    "rafale_max": [
     13.6,
@@ -4118,24 +4118,24 @@
    "emission": "2026-12-27 06:00",
    "variables": {
     "Temperature": {
-     "biais": -1.931,
-     "rmse": 2.251,
-     "rmse_persistance": 2.527
+     "biais": -2.037,
+     "rmse": 2.345,
+     "rmse_persistance": 2.567
     },
     "Humidity": {
-     "biais": 1.735,
-     "rmse": 3.291,
-     "rmse_persistance": 5.668
+     "biais": 1.876,
+     "rmse": 3.333,
+     "rmse_persistance": 5.671
     },
     "Pressure": {
-     "biais": -2.454,
-     "rmse": 2.618,
-     "rmse_persistance": 0.892
+     "biais": -2.659,
+     "rmse": 2.8,
+     "rmse_persistance": 0.887
     },
     "WindStrength": {
-     "biais": 0.008,
-     "rmse": 0.326,
-     "rmse_persistance": 0.378
+     "biais": 0.06,
+     "rmse": 0.343,
+     "rmse_persistance": 0.385
     },
     "GustStrength": {
      "biais": -1.45,
@@ -4143,19 +4143,19 @@
      "rmse_persistance": 3.182
     },
     "Rain": {
-     "biais": -0.054,
-     "rmse": 0.157,
-     "rmse_persistance": 0.159
+     "biais": -0.058,
+     "rmse": 0.158,
+     "rmse_persistance": 0.161
     },
     "WindAngle": {
-     "biais": -16.208,
-     "rmse": 19.034,
-     "rmse_persistance": 22.399
+     "biais": -15.355,
+     "rmse": 18.462,
+     "rmse_persistance": 21.845
     }
    },
    "tmin": [
     6.4,
-    8.5
+    8.9
    ],
    "tmax": [
     10.4,
@@ -4163,66 +4163,10 @@
    ],
    "pluie": [
     0.4,
-    1.7
+    1.8
    ],
    "rafale_max": [
     14.1,
-    23.0
-   ]
-  },
-  {
-   "emission": "2026-12-27 09:00",
-   "variables": {
-    "Temperature": {
-     "biais": -1.62,
-     "rmse": 2.308,
-     "rmse_persistance": 0.93
-    },
-    "Humidity": {
-     "biais": 2.707,
-     "rmse": 3.31,
-     "rmse_persistance": 5.564
-    },
-    "Pressure": {
-     "biais": -0.626,
-     "rmse": 1.095,
-     "rmse_persistance": 0.91
-    },
-    "WindStrength": {
-     "biais": -0.273,
-     "rmse": 0.532,
-     "rmse_persistance": 0.617
-    },
-    "GustStrength": {
-     "biais": -3.033,
-     "rmse": 4.386,
-     "rmse_persistance": 4.392
-    },
-    "Rain": {
-     "biais": -0.004,
-     "rmse": 0.084,
-     "rmse_persistance": 0.079
-    },
-    "WindAngle": {
-     "biais": 5.527,
-     "rmse": 11.51,
-     "rmse_persistance": 8.655
-    }
-   },
-   "tmin": [
-    5.8,
-    8.9
-   ],
-   "tmax": [
-    11.5,
-    11.6
-   ],
-   "pluie": [
-    1.0,
-    1.1
-   ],
-   "rafale_max": [
-    12.4,
     23.0
    ]
   }

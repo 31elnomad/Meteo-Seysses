@@ -390,8 +390,8 @@ async function showDay(day, index) {
         const [, , file] = path.split("/");
         const [date, hourText] = file.replace(".csv", "").split("_");
         const emission = new Date(`${date}T${hourText}:00:00`).getTime();
-        // une émission couvre [émission, émission + 24 h[
-        if (emission >= dayStart + 86400000 || emission + 86400000 <= dayStart) continue;
+        // une émission couvre de émission + 1 h à émission + 24 h inclus
+        if (emission + 3600000 >= dayStart + 86400000 || emission + 86400000 < dayStart) continue;
         const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
         if (!response.ok) continue;
         const points = parseCsv(await response.text())
@@ -414,17 +414,12 @@ async function showDay(day, index) {
     dayLegendEl.append(obsItem);
 }
 
-// Une prévision terminée est « correcte » si Tmin et Tmax sont à moins de 2 °C, et si la pluie ≥ 1 mm sur 24 h est bien prévue (présence ou absence)
-const GOOD_TEMPERATURE_ERROR = 2;
-async function loadVerdicts() {
+// Prévisions terminées (24 h observées), listées dans scores.json
+async function loadFinished() {
     const response = await fetch(`${FORECAST_ROOT}/scores.json`, { cache: "no-cache" });
-    if (!response.ok) return {};
+    if (!response.ok) return new Set();
     const { detail = [] } = await response.json();
-    return Object.fromEntries(detail.map(item => {
-        const ok = ["tmin", "tmax"].every(key => item[key] && Math.abs(item[key][0] - item[key][1]) <= GOOD_TEMPERATURE_ERROR)
-            && item.pluie && (item.pluie[0] >= 1) === (item.pluie[1] >= 1);
-        return [`${item.emission.slice(0, 10)} ${item.emission.slice(11, 13)}`, Boolean(ok)];
-    }));
+    return new Set(detail.map(item => `${item.emission.slice(0, 10)} ${item.emission.slice(11, 13)}`));
 }
 
 async function init() {
@@ -434,32 +429,20 @@ async function init() {
         return;
     }
     const sorted = [...index].sort().reverse();
-    const verdicts = await loadVerdicts();
+    const finished = await loadFinished();
     const current = document.createElement("optgroup");
     current.label = "En cours";
     const archives = document.createElement("optgroup");
-    archives.label = "Archives (prévisions terminées) — vert : correcte, rouge : non";
+    archives.label = "Archives (prévisions terminées)";
     sorted.forEach(path => {
         const [, , file] = path.split("/");
         const [date, hour] = file.replace(".csv", "").split("_");
         const label = `${date.split("-").reverse().join("/")} à ${hour} h`;
-        const verdict = verdicts[`${date} ${hour}`];
-        if (verdict === undefined) {
-            current.append(new Option(label, path));
-            return;
-        }
-        const option = new Option(`${verdict ? "✔" : "✘"} ${label}`, path);
-        option.className = verdict ? "good" : "bad";
-        archives.append(option);
+        (finished.has(`${date} ${hour}`) ? archives : current).append(new Option(label, path));
     });
     picker.append(...[current, archives].filter(group => group.children.length));
-    const colorSelect = () => {
-        const option = picker.selectedOptions[0];
-        picker.style.color = option && option.className === "good" ? "#81c784" : option && option.className === "bad" ? "#ef5350" : "";
-    };
-    picker.addEventListener("change", () => { colorSelect(); showForecast(picker.value).catch(e => { hourlyStatus.textContent = e.message; }); });
+    picker.addEventListener("change", () => { showForecast(picker.value).catch(e => { hourlyStatus.textContent = e.message; }); });
     picker.value = sorted[0];
-    colorSelect();
     await showForecast(sorted[0]);
     const days = [...new Set(index.flatMap(path => {
         const date = path.split("/")[2].slice(0, 10);
