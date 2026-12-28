@@ -32,8 +32,14 @@ VARIABLES = {
     "Humidity": ("H", None),
     "Pressure": ("P", None),
     "WindStrength": ("W", None),
+    "GustStrength": ("G", None),
     "Rain": ("R", "log1p"),
 }
+# La direction est prévue via les composantes moyennes est (U) et nord (V) du vent, puis convertie en degrés
+WIND_COMPONENTS = ("U", "V")
+WIND_ANGLE = "WindAngle"
+MIN_WIND_VECTOR = 2.0  # km/h : en dessous, la direction moyenne d'une heure n'est pas significative
+SCORED = [*VARIABLES, WIND_ANGLE]
 
 
 def load_hourly():
@@ -133,15 +139,45 @@ def forecast(hourly, features, issue):
                 value = max(0.0, float(np.expm1(value)))
             if column == "Humidity":
                 value = min(100.0, max(0.0, value))
-            if column in ("WindStrength", "Rain"):
+            if column in ("WindStrength", "GustStrength", "Rain"):
                 value = max(0.0, value)
             row[column] = round(value, 1)
+        row["GustStrength"] = max(row["GustStrength"], row["WindStrength"])
+        components = []
+        for key in WIND_COMPONENTS:
+            y_all = history[key].shift(-lead).reindex(base.index)
+            valid = ~(np.isnan(x_all).any(axis=1) | y_all.isna().to_numpy())
+            components.append(float(ridge_predict(ridge_fit(x_all[valid], y_all.to_numpy()[valid]), x_now)[0]))
+        row[WIND_ANGLE] = int(round(np.degrees(np.arctan2(components[0], components[1])))) % 360
         rows.append(row)
     return pd.DataFrame(rows)
 
 
 def forecast_path(issue):
     return OUT / f"{issue:%Y}" / f"{issue:%m}" / f"{issue:%Y-%m-%d}_{issue:%H}.csv"
+
+
+def wrap(diff):
+    """Écart angulaire ramené dans [-180, 180[."""
+    return (np.asarray(diff, dtype=float) + 180) % 360 - 180
+
+
+def observed_angle(hourly, times):
+    u = hourly["U"].reindex(times).to_numpy()
+    v = hourly["V"].reindex(times).to_numpy()
+    angle = np.degrees(np.arctan2(u, v)) % 360
+    return np.where(np.hypot(u, v) >= MIN_WIND_VECTOR, angle, np.nan)
+
+
+def series(allf, hourly, column):
+    """(prévu, observé, persistance) alignés sur chaque ligne archivée, NaN si inconnu."""
+    persistence_time = allf["emission"] - pd.Timedelta(hours=1)
+    if column == WIND_ANGLE:
+        pred = allf[column].to_numpy(dtype=float) if column in allf else np.full(len(allf), np.nan)
+        return pred, observed_angle(hourly, allf["heure"]), observed_angle(hourly, persistence_time)
+    key = VARIABLES[column][0]
+    pred = allf[column].to_numpy(dtype=float) if column in allf else np.full(len(allf), np.nan)
+    return pred, hourly[key].reindex(allf["heure"]).to_numpy(), hourly[key].reindex(persistence_time).to_numpy()
 
 
 def update_index_and_stats(hourly):
@@ -155,20 +191,19 @@ def update_index_and_stats(hourly):
     allf["heure"] = pd.to_datetime(allf["heure"])
     stats = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
              "forecasts": len(files), "variables": {}}
-    for column, (key, _) in VARIABLES.items():
-        observed = hourly[key].reindex(allf["heure"]).to_numpy()
-        persistence = hourly[key].reindex(allf["emission"] - pd.Timedelta(hours=1)).to_numpy()
-        predicted = allf[column].to_numpy()
-        ok = ~np.isnan(observed) & ~np.isnan(persistence)
+    for column in SCORED:
+        predicted, observed, persistence = series(allf, hourly, column)
+        ok = ~np.isnan(observed) & ~np.isnan(persistence) & ~np.isnan(predicted)
+        diff = wrap if column == WIND_ANGLE else np.asarray
         leads = []
         for lead in range(1, HORIZON + 1):
             sel = ok & (allf["echeance"].to_numpy() == lead)
             n = int(sel.sum())
             leads.append({
                 "echeance": lead, "n": n,
-                "mae": round(float(np.abs(predicted[sel] - observed[sel]).mean()), 2) if n else None,
-                "biais": round(float((predicted[sel] - observed[sel]).mean()), 2) if n else None,
-                "mae_persistance": round(float(np.abs(persistence[sel] - observed[sel]).mean()), 2) if n else None,
+                "mae": round(float(np.abs(diff(predicted[sel] - observed[sel])).mean()), 2) if n else None,
+                "biais": round(float(diff(predicted[sel] - observed[sel]).mean()), 2) if n else None,
+                "mae_persistance": round(float(np.abs(diff(persistence[sel] - observed[sel])).mean()), 2) if n else None,
             })
         stats["variables"][column] = {"n": int(ok.sum()), "echeances": leads}
     (OUT / "stats.json").write_text(json.dumps(stats, indent=1))
@@ -177,16 +212,32 @@ def update_index_and_stats(hourly):
 
 LEAD_GROUPS = [("1–6 h", 1, 6), ("7–12 h", 7, 12), ("13–24 h", 13, 24), ("1–24 h", 1, 24)]
 RAIN_THRESHOLDS = (0.1, 1.0)
+GUST_THRESHOLDS = (20.0, 30.0)  # km/h
 
 
-def error_scores(pred, obs):
-    err = pred - obs
+def circular_correlation(pred, obs):
+    a, b = np.radians(pred), np.radians(obs)
+    a0 = np.arctan2(np.sin(a).mean(), np.cos(a).mean())
+    b0 = np.arctan2(np.sin(b).mean(), np.cos(b).mean())
+    sa, sb = np.sin(a - a0), np.sin(b - b0)
+    denominator = np.sqrt((sa ** 2).sum() * (sb ** 2).sum())
+    return round(float((sa * sb).sum() / denominator), 3) if denominator > 0 else None
+
+
+def error_scores(pred, obs, circular=False):
+    """Biais, RMSE, MAE, corrélation (circulaire pour une direction) ; pour une direction, part des écarts <= 45°."""
+    err = wrap(pred - obs) if circular else pred - obs
     n = len(err)
     corr = None
-    if n > 2 and pred.std() > 0 and obs.std() > 0:
+    if circular:
+        corr = circular_correlation(pred, obs) if n > 2 else None
+    elif n > 2 and pred.std() > 0 and obs.std() > 0:
         corr = round(float(np.corrcoef(pred, obs)[0, 1]), 3)
-    return {"n": n, "biais": round(float(err.mean()), 3), "rmse": round(float(np.sqrt((err ** 2).mean())), 3),
-            "mae": round(float(np.abs(err).mean()), 3), "correlation": corr}
+    scores = {"n": n, "biais": round(float(err.mean()), 3), "rmse": round(float(np.sqrt((err ** 2).mean())), 3),
+              "mae": round(float(np.abs(err).mean()), 3), "correlation": corr}
+    if circular:
+        scores["bonne_direction"] = round(float((np.abs(err) <= 45).mean()), 3)
+    return scores
 
 
 def contingency(pred_event, obs_event):
@@ -199,46 +250,49 @@ def compute_scores(allf, hourly):
     scores = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
               "forecasts": int(allf["emission"].nunique()), "horaire": {}, "pluie": {}, "journalier": {}}
     leads = allf["echeance"].to_numpy()
-    persistence_time = allf["emission"] - pd.Timedelta(hours=1)
-    for column, (key, _) in VARIABLES.items():
-        obs = hourly[key].reindex(allf["heure"]).to_numpy()
-        pers = hourly[key].reindex(persistence_time).to_numpy()
-        pred = allf[column].to_numpy()
-        ok = ~np.isnan(obs) & ~np.isnan(pers)
+    events = {"Rain": ("pluie", RAIN_THRESHOLDS), "GustStrength": ("rafales", GUST_THRESHOLDS)}
+    scores["rafales"] = {}
+    for column in SCORED:
+        pred, obs, pers = series(allf, hourly, column)
+        circular = column == WIND_ANGLE
+        ok = ~np.isnan(obs) & ~np.isnan(pers) & ~np.isnan(pred)
         groups = []
         for label, lo, hi in LEAD_GROUPS:
             sel = ok & (leads >= lo) & (leads <= hi)
             if sel.sum() < 3:
                 continue
-            model = error_scores(pred[sel], obs[sel])
-            base = error_scores(pers[sel], obs[sel])
+            model = error_scores(pred[sel], obs[sel], circular)
+            base = error_scores(pers[sel], obs[sel], circular)
             groups.append({"groupe": label, "modele": model, "persistance": base,
                            "skill": round(1 - model["rmse"] / base["rmse"], 3) if base["rmse"] else None})
-            if column == "Rain":
-                for threshold in RAIN_THRESHOLDS:
-                    scores["pluie"].setdefault(str(threshold), []).append({
+            if column in events:
+                name, thresholds = events[column]
+                for threshold in thresholds:
+                    scores[name].setdefault(str(threshold), []).append({
                         "groupe": label,
                         "modele": contingency(pred[sel] >= threshold, obs[sel] >= threshold),
                         "persistance": contingency(pers[sel] >= threshold, obs[sel] >= threshold)})
         scores["horaire"][column] = groups
 
-    # Bilan sur 24 h : prévisions dont les 24 heures sont observées
-    rows = {"tmin": ([], [], []), "tmax": ([], [], []), "pluie": ([], [], [])}
+    # Bilan sur 24 h : prévisions dont les 24 heures sont observées (chaque grandeur est jugée sur ses propres données)
+    summaries = {"tmin": ("Temperature", "T", np.min), "tmax": ("Temperature", "T", np.max),
+                 "pluie": ("Rain", "R", np.sum), "rafale_max": ("GustStrength", "G", np.max)}
+    rows = {name: ([], [], []) for name in summaries}
     for emission, group in allf.groupby("emission"):
-        obs_t = hourly["T"].reindex(group["heure"]).to_numpy()
-        obs_r = hourly["R"].reindex(group["heure"]).to_numpy()
-        before = pd.date_range(emission - pd.Timedelta(hours=24), periods=24, freq="h")
-        prev_t = hourly["T"].reindex(before).to_numpy()
-        prev_r = hourly["R"].reindex(before).to_numpy()
-        if len(group) != 24 or np.isnan(obs_t).any() or np.isnan(obs_r).any() or np.isnan(prev_t).any() or np.isnan(prev_r).any():
+        if len(group) != 24:
             continue
-        pred_t = group["Temperature"].to_numpy()
-        for name, fn, pr, ob, pe in (
-                ("tmin", np.min, pred_t, obs_t, prev_t), ("tmax", np.max, pred_t, obs_t, prev_t),
-                ("pluie", np.sum, group["Rain"].to_numpy(), obs_r, prev_r)):
-            rows[name][0].append(fn(pr))
-            rows[name][1].append(fn(ob))
-            rows[name][2].append(fn(pe))
+        before = pd.date_range(emission - pd.Timedelta(hours=24), periods=24, freq="h")
+        for name, (column, key, fn) in summaries.items():
+            if column not in group:
+                continue
+            pred = group[column].to_numpy(dtype=float)
+            obs = hourly[key].reindex(group["heure"]).to_numpy()
+            prev = hourly[key].reindex(before).to_numpy()
+            if np.isnan(pred).any() or np.isnan(obs).any() or np.isnan(prev).any():
+                continue
+            rows[name][0].append(fn(pred))
+            rows[name][1].append(fn(obs))
+            rows[name][2].append(fn(prev))
     for name, (pred, obs, pers) in rows.items():
         if len(pred) < 3:
             continue

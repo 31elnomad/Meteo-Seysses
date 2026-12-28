@@ -6,8 +6,15 @@ const VARIABLES = [
     { key: "Humidity", label: "Humidité", unit: "%", color: "#4fc3f7", digits: 0 },
     { key: "Pressure", label: "Pression", unit: "hPa", color: "#b39ddb", digits: 1 },
     { key: "WindStrength", label: "Vent moyen", unit: "km/h", color: "#81c784", digits: 1 },
+    { key: "GustStrength", label: "Rafales (maximum horaire)", unit: "km/h", color: "#ffd54f", digits: 1 },
+    { key: "WindAngle", label: "Direction du vent", unit: "°", color: "#4db6ac", digits: 0, angle: true },
     { key: "Rain", label: "Pluie horaire", unit: "mm", color: "#1e88e5", digits: 1, bars: true }
 ];
+const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+const MIN_WIND_VECTOR = 2;
+const compass = degrees => COMPASS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
+const angleText = degrees => `${Math.round(degrees)}° (${compass(degrees)})`;
+const hasVariable = (rows, variable) => rows.some(row => Number.isFinite(row[variable.key]));
 const STAT_LEADS = [1, 3, 6, 12, 18, 24];
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -67,11 +74,23 @@ async function loadObservations(day) {
                     const numbers = rows.map(r => r[key]).filter(value => value !== undefined && value !== "").map(Number).filter(Number.isFinite);
                     return numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null;
                 };
+                const vector = rows => {
+                    const parts = rows.map(r => COMPASS.indexOf(r.WindAngle) < 0 ? null : [Number(r.WindStrength), COMPASS.indexOf(r.WindAngle) * Math.PI / 8])
+                        .filter(p => p && Number.isFinite(p[0]));
+                    if (!parts.length) return null;
+                    const u = parts.reduce((a, [w, t]) => a + w * Math.sin(t), 0) / parts.length;
+                    const v = parts.reduce((a, [w, t]) => a + w * Math.cos(t), 0) / parts.length;
+                    return Math.hypot(u, v) >= MIN_WIND_VECTOR ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null;
+                };
+                const gusts = rows => {
+                    const numbers = rows.map(r => r.GustStrength).filter(value => value !== undefined && value !== "").map(Number).filter(Number.isFinite);
+                    return numbers.length ? Math.max(...numbers) : null;
+                };
                 return Object.fromEntries(Object.entries(hours).filter(([, rows]) => rows.length >= 6).map(([hour, rows]) => [
                     hour.replace("T", " ") + ":00",
                     {
                         Temperature: mean(rows, "Temperature"), Humidity: mean(rows, "Humidity"), Pressure: mean(rows, "Pressure"),
-                        WindStrength: mean(rows, "WindStrength"),
+                        WindStrength: mean(rows, "WindStrength"), GustStrength: gusts(rows), WindAngle: vector(rows),
                         Rain: rows.reduce((sum, r) => sum + (Number(r.Rain) || 0), 0)
                     }
                 ]));
@@ -94,8 +113,9 @@ function chart(variable, rows) {
     let min = Math.min(...values);
     let max = Math.max(...values);
     if (variable.bars) min = 0;
+    if (variable.angle) { min = 0; max = 360; }
     if (max - min < 1e-6) max = min + 1;
-    const pad = variable.bars ? 0 : (max - min) * 0.1;
+    const pad = variable.bars || variable.angle ? 0 : (max - min) * 0.1;
     const lo = min - pad;
     const hi = max + pad;
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
@@ -124,13 +144,20 @@ function chart(variable, rows) {
             svg.append(obs);
         });
     } else {
-        svg.append(svgEl("polyline", { points: rows.map((row, i) => `${px(i)},${py(row[variable.key])}`).join(" "), fill: "none", stroke: variable.color, "stroke-width": 2 }));
+        // une direction se représente par des points : la courbe ne doit pas relier 359° à 1°
+        if (!variable.angle) svg.append(svgEl("polyline", { points: rows.map((row, i) => `${px(i)},${py(row[variable.key])}`).join(" "), fill: "none", stroke: variable.color, "stroke-width": 2 }));
         rows.forEach((row, i) => {
             const dot = svgEl("circle", { cx: px(i), cy: py(row[variable.key]), r: 2.5, fill: variable.color });
-            dot.append(svgEl("title", {}, `${row.heure} : ${row[variable.key]} ${variable.unit}`));
+            dot.append(svgEl("title", {}, `${row.heure} : ${variable.angle ? angleText(row[variable.key]) : `${row[variable.key]} ${variable.unit}`}`));
             svg.append(dot);
         });
-        if (observedRows.length) {
+        if (observedRows.length && variable.angle) {
+            observedRows.forEach(({ row, i }) => {
+                const dot = svgEl("circle", { cx: px(i), cy: py(row.obs[variable.key]), r: 3, fill: "none", stroke: "#ffffff", "stroke-width": 1.5 });
+                dot.append(svgEl("title", {}, `${row.heure} : observé ${angleText(row.obs[variable.key])}`));
+                svg.append(dot);
+            });
+        } else if (observedRows.length) {
             svg.append(svgEl("polyline", { points: observedRows.map(({ row, i }) => `${px(i)},${py(row.obs[variable.key])}`).join(" "), fill: "none", stroke: "#ffffff", "stroke-width": 2 }));
             observedRows.forEach(({ row, i }) => {
                 const dot = svgEl("circle", { cx: px(i), cy: py(row.obs[variable.key]), r: 2.5, fill: "#ffffff" });
@@ -163,6 +190,7 @@ function showSummary(rows) {
     const coldest = at("Temperature", (a, b) => a < b);
     const warmest = at("Temperature", (a, b) => a > b);
     const windiest = at("WindStrength", (a, b) => a > b);
+    const gustiest = rows.some(row => Number.isFinite(row.GustStrength)) ? at("GustStrength", (a, b) => a > b) : null;
     const rain = rows.reduce((sum, row) => sum + row.Rain, 0);
     const rainHours = rows.filter(row => row.Rain >= 0.1).length;
     const mean = key => rows.reduce((sum, row) => sum + row[key], 0) / rows.length;
@@ -175,6 +203,14 @@ function showSummary(rows) {
         ["Pression en fin de période", `${rows[rows.length - 1].Pressure.toFixed(1)} hPa`, `${rows[0].Pressure.toFixed(1)} hPa au début`],
         ["Vent moyen", `${mean("WindStrength").toFixed(1)} km/h`, `maximum ${windiest.WindStrength.toFixed(1)} km/h vers ${hour(windiest)}`]
     ];
+    if (gustiest) cards.push(["Rafale maximale", `${gustiest.GustStrength.toFixed(1)} km/h`, `vers ${hour(gustiest)}`]);
+    if (rows.some(row => Number.isFinite(row.WindAngle))) {
+        // direction dominante : moyenne vectorielle pondérée par la force du vent
+        const u = rows.reduce((a, row) => a + row.WindStrength * Math.sin(row.WindAngle * Math.PI / 180), 0);
+        const v = rows.reduce((a, row) => a + row.WindStrength * Math.cos(row.WindAngle * Math.PI / 180), 0);
+        const dominant = (Math.atan2(u, v) * 180 / Math.PI + 360) % 360;
+        cards.push(["Direction dominante du vent", angleText(dominant), `${angleText(rows[0].WindAngle)} au début, ${angleText(rows[rows.length - 1].WindAngle)} à la fin`]);
+    }
     summaryEl.replaceChildren(...cards.map(([label, value, detail]) => {
         const card = el("div", undefined, "card");
         card.append(el("span", label, "label"), el("strong", value));
@@ -190,18 +226,20 @@ async function showForecast(path) {
     const rows = parseCsv(await response.text());
     showSummary(rows);
     await attachObservations(rows);
-    chartsEl.replaceChildren(...VARIABLES.map(variable => chart(variable, rows)));
+    const shown = VARIABLES.filter(variable => hasVariable(rows, variable));
+    const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
+    chartsEl.replaceChildren(...shown.map(variable => chart(variable, rows)));
     tableEl.replaceChildren(dataTable(
-        ["Heure", ...VARIABLES.map(v => `${v.label} (${v.unit}) prévu / observé`)],
-        rows.map(row => [row.heure.slice(5, 16).replace("-", "/").replace(" ", " à "), ...VARIABLES.map(v =>
-            `${row[v.key].toFixed(v.digits)} / ${row.obs && Number.isFinite(row.obs[v.key]) ? row.obs[v.key].toFixed(v.digits) : "—"}`)])
+        ["Heure", ...shown.map(v => `${v.label} (${v.unit}) prévu / observé`)],
+        rows.map(row => [row.heure.slice(5, 16).replace("-", "/").replace(" ", " à "), ...shown.map(v =>
+            `${format(v, row[v.key])} / ${row.obs && Number.isFinite(row.obs[v.key]) ? format(v, row.obs[v.key]) : "—"}`)])
     ));
 }
 
 function showStats(stats) {
     statsEl.replaceChildren();
     statsEl.append(el("p", `${stats.forecasts} prévisions archivées, comparées aux observations. Erreur moyenne absolue : modèle / persistance (dernière heure observée prolongée).`, "note"));
-    const rows = VARIABLES.map(variable => {
+    const rows = VARIABLES.filter(variable => stats.variables[variable.key]).map(variable => {
         const leads = stats.variables[variable.key].echeances;
         return [`${variable.label} (${variable.unit})`, ...STAT_LEADS.map(lead => {
             const item = leads.find(l => l.echeance === lead);
@@ -226,7 +264,8 @@ function dayBalance(rows) {
         rain: stat("Rain", sum),
         humidity: stat("Humidity", mean),
         pressure: stat("Pressure", mean),
-        wind: stat("WindStrength", mean)
+        wind: stat("WindStrength", mean),
+        gust: stat("GustStrength", values => Math.max(...values))
     };
 }
 
@@ -237,7 +276,7 @@ async function showBalance(paths) {
         if (!response.ok) continue;
         const rows = parseCsv(await response.text());
         await attachObservations(rows);
-        if (rows.length === 24 && rows.every(row => row.obs && Object.values(row.obs).every(Number.isFinite))) {
+        if (rows.length === 24 && rows.every(row => row.obs && ["Temperature", "Humidity", "Pressure", "WindStrength", "GustStrength", "Rain"].every(key => Number.isFinite(row.obs[key]) && Number.isFinite(row[key])))) {
             balances.push({ path, ...dayBalance(rows) });
         }
     }
@@ -252,7 +291,8 @@ async function showBalance(paths) {
         { key: "rain", label: "Pluie cumulée sur 24 h", unit: "mm", digits: 1 },
         { key: "humidity", label: "Humidité moyenne", unit: "%", digits: 0 },
         { key: "pressure", label: "Pression moyenne", unit: "hPa", digits: 1 },
-        { key: "wind", label: "Vent moyen", unit: "km/h", digits: 1 }
+        { key: "wind", label: "Vent moyen", unit: "km/h", digits: 1 },
+        { key: "gust", label: "Rafale maximale", unit: "km/h", digits: 1 }
     ];
     const average = values => values.reduce((a, b) => a + b, 0) / values.length;
     balanceEl.append(el("p", `${balances.length} prévisions de 24 h entièrement observées. Erreur = prévu − observé.`, "note"));
@@ -298,10 +338,10 @@ function dayChart(variable, runs, observed, day) {
         card.append(el("p", "Pas de données.", "note"));
         return card;
     }
-    let lo = variable.bars ? 0 : Math.min(...all);
-    let hi = Math.max(...all);
+    let lo = variable.bars || variable.angle ? 0 : Math.min(...all);
+    let hi = variable.angle ? 360 : Math.max(...all);
     if (hi - lo < 1e-6) hi = lo + 1;
-    if (!variable.bars) { const pad = (hi - lo) * 0.1; lo -= pad; hi += pad; }
+    if (!variable.bars && !variable.angle) { const pad = (hi - lo) * 0.1; lo -= pad; hi += pad; }
     const px = hour => margin.left + (hour + 0.5) / 24 * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": variable.label });
@@ -323,6 +363,8 @@ function dayChart(variable, runs, observed, day) {
                 bar.append(svgEl("title", {}, `${run.label} — ${p.hour} h : ${p[variable.key]} mm`));
                 svg.append(bar);
             });
+        } else if (variable.angle) {
+            points.forEach(p => svg.append(svgEl("circle", { cx: px(p.hour), cy: py(p[variable.key]), r: 2, fill: color })));
         } else {
             svg.append(svgEl("polyline", { points: points.map(p => `${px(p.hour)},${py(p[variable.key])}`).join(" "), fill: "none", stroke: color, "stroke-width": 1.6 }));
         }
@@ -330,6 +372,8 @@ function dayChart(variable, runs, observed, day) {
     const observedHours = Object.entries(observed).filter(([, o]) => Number.isFinite(o[variable.key])).map(([hour, o]) => ({ hour: Number(hour), value: o[variable.key] }));
     if (variable.bars) {
         observedHours.forEach(({ hour, value }) => svg.append(svgEl("circle", { cx: px(hour), cy: py(value), r: 2.5, fill: "#fff" })));
+    } else if (variable.angle) {
+        observedHours.forEach(({ hour, value }) => svg.append(svgEl("circle", { cx: px(hour), cy: py(value), r: 3, fill: "none", stroke: "#fff", "stroke-width": 1.5 })));
     } else if (observedHours.length) {
         svg.append(svgEl("polyline", { points: observedHours.map(o => `${px(o.hour)},${py(o.value)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 2.5 }));
     }
