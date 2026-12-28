@@ -7,7 +7,7 @@ const VARIABLES = [
     { key: "Pressure", label: "Pression", unit: "hPa", color: "#b39ddb", digits: 1 },
     { key: "WindStrength", label: "Vent moyen", unit: "km/h", color: "#81c784", digits: 1 },
     { key: "GustStrength", label: "Rafales (maximum horaire)", unit: "km/h", color: "#ffd54f", digits: 1 },
-    { key: "WindAngle", label: "Direction du vent", unit: "°", color: "#4db6ac", digits: 0, angle: true },
+    { key: "WindAngle", label: "Direction du vent", unit: "°", color: "#ff80ab", digits: 0, angle: true },
     { key: "Rain", label: "Pluie horaire", unit: "mm", color: "#1e88e5", digits: 1, bars: true }
 ];
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
