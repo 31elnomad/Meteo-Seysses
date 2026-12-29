@@ -1,2 +1,4 @@
 heure,Pressure,Rain,WindStrength,WindAngle,GustStrength,GustAngle,Temperature,Humidity,Rain_1h,Rain_3h,Rain_6h,Rain_12h,Rain_24h,Dew_point,Windchill
-2026-12-30 00:02:00+01:00,1023.5,,,,,,,,0,0,0,0,0.6,,
+2026-12-30 00:02:00+01:00,1023.5,0,8,NO,12,ONO,4,93,0,0,0,0,0.6,3,2
+2026-12-30 00:07:00+01:00,1023.5,,,,,,4,93,0,0,0,0,0.6,3,4
+2026-12-30 00:12:00+01:00,1023.4,0,7,ONO,13,ONO,,,0,0,0,0,0.6,,
