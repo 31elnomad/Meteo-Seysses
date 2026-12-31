@@ -384,69 +384,55 @@ async function loadEnsemble(rows) {
     } catch { return null; }
 }
 
-const MODEL_MARKS = { arome: "M0 -5 L4.2 0 L0 5 L-4.2 0 Z", arpege: "M0 -4.5 L4.4 3.6 L-4.4 3.6 Z" };
-// Boîtes à moustaches des scénarios toutes les 3 h, une par source : boîte du 1er au 3e quartile, trait à la médiane,
-// moustaches jusqu'aux scénarios extrêmes. Observations en courbe blanche, toutes les 5 min ; AROME (losange) et ARPEGE (triangle) à droite.
+// Boîtes à moustaches des scénarios, sur un axe de temps exact : boîte du 1er au 3e quartile, trait à la médiane,
+// moustaches jusqu'aux scénarios extrêmes. La V1.1 a une boîte par heure (moyenne de H à H+1, au milieu de l'heure),
+// PE-AROME une toutes les 3 h (valeur à l'instant H, sur le trait de l'heure). Observations toutes les 5 min.
 // sources : voir scenarioChart
 function boxChart(variable, rows, sources) {
     const quantile = (sorted, q) => { const at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
+    const boxes = sources.flatMap(source => source.points.map(({ x, members }) => {
+        const sorted = [...members].sort((a, b) => a - b);
+        return { x, source, values: [0, 0.25, 0.5, 0.75, 1].map(q => quantile(sorted, q)) };
+    }));
     const models = rows.models.filter(model => !hiddenModels.has(model.key));
-    // heures de PE-AROME s'il est là, sinon une heure sur trois
-    const ensemble = sources.find(source => source.name === ENSEMBLE.label);
-    const slots = (ensemble ? ensemble.points.map(point => Math.round(point.x + 0.5)) : rows.map((_, i) => i).filter(i => i % 3 === 0)).filter(i => rows[i]).map(i => {
-        return { i, models: models.map(model => [model, model.rows[i][variable.key]]).filter(([, value]) => Number.isFinite(value)), boxes: sources.map(source => {
-            const members = (source === ensemble ? source.points.find(point => Math.round(point.x + 0.5) === i) : source.points[i]).members, sorted = [...members].sort((a, b) => a - b);
-            return [0, 0.25, 0.5, 0.75, 1].map(q => quantile(sorted, q));
-        }) };
-    });
-    const width = 420, height = 270, margin = { top: 14, right: 8, bottom: 28, left: 40 };
     const start = new Date(rows[0].heure.replace(" ", "T")).getTime();
-    const seen = (rows.obs5 || []).map(o => [((o.t - start) / 3600000 - slots[0].i) / 3, o[variable.key]]).filter(([at, value]) => Number.isFinite(value) && at >= Math.max(-0.5, -slots[0].i / 3) && at <= slots.length - 0.5);
-    const values = [...slots.flatMap(slot => [...slot.boxes.flat(), ...slot.models.map(([, value]) => value)]), ...seen.map(([, value]) => value)];
+    const seen = (rows.obs5 || []).map(o => [(o.t - start) / 3600000 - 0.5, o[variable.key]]).filter(([x, value]) => Number.isFinite(value) && x >= -0.5 && x <= rows.length - 0.5);
+    const width = 420, height = 300, margin = { top: 14, right: 8, bottom: 28, left: 36 };
+    const values = [...boxes.flatMap(box => box.values), ...models.flatMap(model => model.rows.map(row => row[variable.key])), ...seen.map(([, value]) => value)].filter(Number.isFinite);
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
-    const step = (width - margin.left - margin.right) / slots.length, box = Math.min(step * 0.21, 13);
-    // place de chaque élément dans la case de l'heure : boîtes, puis modèles à droite
-    const places = sources.length > 1 ? [-0.25, 0.02] : [-0.12], modelPlaces = { arome: 0.23, arpege: 0.4 };
-    const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
-    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : boîtes à moustaches des scénarios toutes les 3 h` });
+    const step = (width - margin.left - margin.right) / rows.length;
+    const px = x => margin.left + (x + 0.5) * step, py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : boîtes à moustaches des scénarios, heure par heure` });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
-    const text = value => value.toFixed(variable.digits);
-    slots.forEach((slot, k) => {
-        const x = margin.left + (k + 0.5) * step;
-        if (k) svg.append(svgEl("line", { x1: x - step / 2, x2: x - step / 2, y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }));
-        slot.boxes.forEach(([low, q1, median, q3, high], j) => {
-            const at = x + places[j] * step, color = sources[j].color, group = svgEl("g", { stroke: color, "stroke-width": 1.5 });
-            const line = (x1, y1, x2, y2, attrs = {}) => group.append(svgEl("line", { x1, y1, x2, y2, ...attrs }));
-            group.append(svgEl("title", {}, `${rows[slot.i].heure}, ${sources[j].title} : médiane ${text(median)} ${variable.unit}, moitié des scénarios de ${text(q1)} à ${text(q3)}, tous de ${text(low)} à ${text(high)}`));
-            line(at, py(q3), at, py(high)); line(at, py(q1), at, py(low));
-            line(at - box * 0.3, py(high), at + box * 0.3, py(high)); line(at - box * 0.3, py(low), at + box * 0.3, py(low));
-            group.append(svgEl("rect", { x: at - box / 2, width: box, y: py(q3), height: Math.max(1, py(q1) - py(q3)), fill: color, "fill-opacity": 0.35 }));
-            line(at - box / 2, py(median), at + box / 2, py(median), { "stroke-width": 3 });
-            svg.append(group);
-        });
-        slot.models.forEach(([model, value]) => {
-            const mark = svgEl("path", { d: MODEL_MARKS[model.key], transform: `translate(${x + modelPlaces[model.key] * step} ${py(value)})`, fill: model.color, stroke: "#252b33", "stroke-width": 1 });
-            mark.append(svgEl("title", {}, `${rows[slot.i].heure}, ${model.label} : ${text(value)} ${variable.unit}`));
-            svg.append(mark);
-        });
-        svg.append(svgEl("text", { x, y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${Number(rows[slot.i].heure.slice(11, 13))} h`));
+    rows.forEach((row, i) => {
+        if (i % 3) return;
+        svg.append(svgEl("line", { x1: px(i - 0.5), x2: px(i - 0.5), y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }),
+            svgEl("text", { x: px(i - 0.5), y: height - 8, "text-anchor": i ? "middle" : "start", "font-size": 11, fill: "#b7c0ca" }, `${Number(row.heure.slice(11, 13))} h`));
     });
-    const track = seen.map(([at, value]) => [margin.left + (at + 0.5) * step, py(value)]);
-    [["#252b33", 4], ["#fff", 1.8]].forEach(([stroke, width]) => svg.append(svgEl("polyline", { points: track.map(point => point.join(",")).join(" "), fill: "none", stroke, "stroke-width": width, "stroke-linejoin": "round" })));
+    const text = value => value.toFixed(variable.digits);
+    const line = (points, attrs) => svg.append(svgEl("polyline", { points: points.map(([x, value]) => `${px(x)},${py(value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }));
+    boxes.forEach(({ x, source, values: [low, q1, median, q3, high] }) => {
+        const at = px(x), half = step * (source.name === ENSEMBLE.label ? 0.24 : 0.23), group = svgEl("g", { stroke: source.color, "stroke-width": 1 });
+        const stroke = (x1, y1, x2, y2, attrs = {}) => group.append(svgEl("line", { x1, y1, x2, y2, ...attrs }));
+        const when = new Date(start + (x + (source.name === ENSEMBLE.label ? 0.5 : 0)) * 3600000).getHours();
+        group.append(svgEl("title", {}, `${when} h, ${source.title} : médiane ${text(median)} ${variable.unit}, moitié des scénarios de ${text(q1)} à ${text(q3)}, tous de ${text(low)} à ${text(high)}`));
+        stroke(at, py(q3), at, py(high)); stroke(at, py(q1), at, py(low));
+        stroke(at - half * 0.6, py(high), at + half * 0.6, py(high)); stroke(at - half * 0.6, py(low), at + half * 0.6, py(low));
+        group.append(svgEl("rect", { x: at - half, width: 2 * half, y: py(q3), height: Math.max(1, py(q1) - py(q3)), fill: source.color, "fill-opacity": 0.4 }));
+        stroke(at - half, py(median), at + half, py(median), { "stroke-width": 2.4 });
+        svg.append(group);
+    });
+    models.forEach(model => line(model.rows.map((row, i) => [i, row[variable.key]]).filter(([, value]) => Number.isFinite(value)), { stroke: model.color, "stroke-width": 1.4, "stroke-dasharray": model.dash }));
+    if (seen.length) { line(seen, { stroke: "#252b33", "stroke-width": 4 }); line(seen, { stroke: "#fff", "stroke-width": 1.8 }); }
     const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend");
-    [...sources.map(source => [source.name === ENSEMBLE.label ? source.name : "V1.1", source.color]), ...models.map(model => [model.label, model.color, model.key === "arome" ? "◆" : "▲"]), ...(seen.length ? [["Observations", "#fff"]] : [])].forEach(([name, color, glyph]) => {
-        const item = el("span", name, glyph ? undefined : "legend-item");
+    [...sources.map(source => [source.name === ENSEMBLE.label ? source.name : "V1.1", source.color]), ...models.map(model => [model.label, model.color]), ...(seen.length ? [["Observations", "#fff"]] : [])].forEach(([name, color]) => {
+        const item = el("span", name, "legend-item");
         item.style.setProperty("--c", color);
-        if (glyph) {
-            const mark = el("b", `${glyph} `);
-            mark.style.color = color;
-            item.prepend(mark);
-        }
         legend.append(item);
     });
-    card.append(el("h3", `${variable.label} : boîtes à moustaches (${variable.unit})`), svg, legend,
-        el("p", "Boîte : la moitié des scénarios. Trait : la médiane. Moustaches : du scénario le plus bas au plus haut.", "note"));
+    card.append(el("h3", `${variable.label} : boîtes à moustaches, heure par heure (${variable.unit})`), svg, legend,
+        el("p", `Boîte : la moitié des scénarios. Trait : la médiane. Moustaches : du scénario le plus bas au plus haut.${sources.some(source => source.name === ENSEMBLE.label) ? " PE-AROME : une boîte toutes les 3 h." : ""}`, "note"));
     return card;
 }
 
