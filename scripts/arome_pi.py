@@ -9,6 +9,7 @@ Usage : python scripts/arome_pi.py
 """
 import json
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -17,6 +18,7 @@ import pandas as pd
 
 OUT = Path(__file__).resolve().parent.parent / "data" / "modeles" / "arome-pi"
 API = "https://api.open-meteo.com"
+OLD_API = "https://single-runs-api.open-meteo.com/v1/forecast"
 LAT, LON = 43.50, 1.31  # Seysses (approximatif)
 HOURS = 6
 MODEL = "meteofrance_arome_france_hd_15min"  # maille de 1,3 km
@@ -51,28 +53,63 @@ def fetch(model, variables, run):
     return table.reindex(pd.date_range(run, periods=4 * HOURS + 1, freq="15min"))
 
 
-def main():
-    run = last_run(MODEL)
-    path = OUT / f"{run:%Y}" / f"{run:%m}" / f"{run:%Y-%m-%d_%H}Z.csv"
-    if path.exists():
-        print(f"{path.name} : déjà enregistré")
-        return
-    table = fetch(MODEL, VARIABLES, run)
-    if last_run(WIND_MODEL) == run:
-        table = table.join(fetch(WIND, WIND_VARIABLES, run))
-    if last_run(MODEL) != run:  # un nouveau réseau est arrivé pendant le téléchargement
-        print("Réseau remplacé en cours de route : on réessaiera au prochain lancement")
-        return
-    if len(table.columns) < 6 or table.iloc[1:].isna().any().any():
-        print(f"{run:%d/%m %H} UTC : réseau incomplet, on réessaiera au prochain lancement")
+def fetch_old(run):
+    """Réseau passé, s'il a été gardé par Open-Meteo (surtout ceux de 0, 6, 12 et 18 h UTC), sinon None."""
+    names = {**VARIABLES, **WIND_VARIABLES}
+    parts = []
+    for model, variables in ((MODEL, VARIABLES), (WIND, WIND_VARIABLES)):
+        query = urllib.parse.urlencode({"latitude": LAT, "longitude": LON, "models": model, "timezone": "GMT", "forecast_days": 2,
+                                        "run": f"{run:%Y-%m-%dT%H:%M}", "minutely_15": ",".join(variables.values())}, safe=",")
+        try:
+            with urllib.request.urlopen(f"{OLD_API}?{query}", timeout=60) as response:
+                data = json.load(response)["minutely_15"]
+        except urllib.error.HTTPError:
+            return None
+        part = pd.DataFrame({name: pd.to_numeric(pd.Series(data.get(key)), errors="coerce") for name, key in variables.items()})
+        part.index = pd.to_datetime(data["time"])
+        parts.append(part.reindex(pd.date_range(run, periods=4 * HOURS + 1, freq="15min")))
+    return pd.concat(parts, axis=1)[list(names)]
+
+
+def path_of(run):
+    return OUT / f"{run:%Y}" / f"{run:%m}" / f"{run:%Y-%m-%d_%H}Z.csv"
+
+
+def save(run, table):
+    """Enregistre un réseau s'il est complet."""
+    if table is None or len(table.columns) < 6 or table.iloc[1:].isna().any().any():
+        print(f"{run:%d/%m %H} UTC : réseau absent ou incomplet")
         return
     table = table.round({"Temperature": 1, "Humidity": 0, "GustStrength": 1, "Rain": 2, "WindStrength": 1, "WindAngle": 0})
     table.insert(0, "heure", table.index.tz_localize("UTC").tz_convert("Europe/Paris").strftime("%Y-%m-%d %H:%M"))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    table.to_csv(path, index=False)
-    files = sorted(OUT.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))
-    (OUT / "dernier.json").write_text(json.dumps({"fichier": str(files[-1].relative_to(OUT)), "reseau": files[-1].stem[-3:]}))
-    print(f"{path.name} enregistré")
+    path_of(run).parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(path_of(run), index=False)
+    print(f"{path_of(run).name} enregistré", flush=True)
+
+
+def main():
+    run = last_run(MODEL)
+    if path_of(run).exists():
+        print(f"{path_of(run).name} : déjà enregistré")
+    else:
+        table = fetch(MODEL, VARIABLES, run)
+        if last_run(WIND_MODEL) == run:
+            table = table.join(fetch(WIND, WIND_VARIABLES, run))
+        if last_run(MODEL) == run:  # sinon, un nouveau réseau est arrivé pendant le téléchargement
+            save(run, table)
+    # réseaux manqués depuis 36 h, parmi ceux qu'Open-Meteo conserve
+    for back in range(1, 37):
+        old = run - pd.Timedelta(hours=back)
+        if old.hour % 6 == 0 and not path_of(old).exists():
+            try:
+                save(old, fetch_old(old))
+            except OSError as error:  # le dernier réseau est déjà enregistré : on n'échoue pas pour un ancien
+                print(f"{old:%d/%m %H} UTC : {error}")
+    (OUT / "dernier.json").unlink(missing_ok=True)  # remplacé par les listes mensuelles
+    # liste des réseaux de chaque mois récent, lue par la page Prévision
+    for folder in {path_of(run).parent, path_of(run - pd.Timedelta(hours=36)).parent}:
+        if folder.exists():
+            (folder / "index.json").write_text(json.dumps(sorted(p.stem for p in folder.glob("*.csv"))))
 
 
 if __name__ == "__main__":
