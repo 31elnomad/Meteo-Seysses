@@ -49,23 +49,42 @@ def get_access_token():
     return _access_token
 
 
-def netatmo_get(url, headers, params=None, tries=4):        # <-- NOUVELLE FONCTION ICI
-    """GET avec nouvelles tentatives si Netatmo est surchargé (429, 500, 502, 503)."""
-    for i in range(tries):
-        r = requests.get(url, headers=headers, params=params, timeout=60)
-        if r.status_code not in (429, 500, 502, 503):
-            r.raise_for_status()
-            return r
-        wait = 30 * (i + 1)
-        print(f"Netatmo répond {r.status_code}, nouvel essai dans {wait} s")
+RETRY_CODES = (429, 500, 502, 503, 504)   # pannes passagères de Netatmo
+WAITS = (3, 8, 20, 40)                    # s entre deux essais d'une même requête
+MAX_WAIT = 150                            # s d'attente au total par lancement : le suivant part 5 min plus tard
+_waited = 0
+_stations = None
+
+
+def netatmo_get(url, headers, params=None):
+    """GET avec de nouvelles tentatives si Netatmo est surchargé ou ne répond pas."""
+    global _waited
+    for wait in (*WAITS, None):
+        try:
+            r = requests.get(url, headers=headers, params=params, timeout=30)
+            if r.status_code not in RETRY_CODES:
+                r.raise_for_status()               # une vraie erreur (droits, paramètres) n'est pas réessayée
+                return r
+            problem = f"répond {r.status_code}"
+        except (requests.ConnectionError, requests.Timeout) as error:
+            if wait is None or _waited + wait > MAX_WAIT:
+                raise
+            problem = f"ne répond pas ({type(error).__name__})"
+        else:
+            if wait is None or _waited + wait > MAX_WAIT:
+                r.raise_for_status()
+        print(f"Netatmo {problem}, nouvel essai dans {wait} s", flush=True)
+        _waited += wait
         time.sleep(wait)
-    r.raise_for_status()
 
 
 def get_station_data():
-    headers = {"Authorization": f"Bearer {get_access_token()}"}
-    r = netatmo_get("https://api.netatmo.com/api/getstationsdata", headers)   # <-- modifié
-    return r.json()
+    """Station et modules, demandés une seule fois par lancement."""
+    global _stations
+    if _stations is None:
+        headers = {"Authorization": f"Bearer {get_access_token()}"}
+        _stations = netatmo_get("https://api.netatmo.com/api/getstationsdata", headers).json()
+    return _stations
 
 
 def to_ts(d):
@@ -108,9 +127,7 @@ def get_measures_between(start, end, scale="5min"):
                           "date_begin": begin, "date_end": t1, "limit": 1024, "optimize": "false"}
                 if module_id:
                     params["module_id"] = module_id
-                r = requests.get("https://api.netatmo.com/api/getmeasure",
-                                 headers=headers, params=params, timeout=60)
-                r.raise_for_status()
+                r = netatmo_get("https://api.netatmo.com/api/getmeasure", headers, params)
                 body = r.json()["body"]
                 if not body:
                     break
