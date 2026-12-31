@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31 07:52",
+ "updated": "2026-12-31 09:01",
  "forecasts": 2768,
  "horaire": {
   "Temperature": [
@@ -523,7 +523,7 @@
      "rmse": 49.412,
      "mae": 31.935,
      "correlation": 0.64,
-     "bonne_direction": 0.751
+     "bonne_direction": 0.75
     },
     "skill": 0.07
    }
@@ -17077,5 +17077,5 @@
    ]
   }
  ],
- "archived": 2890
+ "archived": 2891
 }
