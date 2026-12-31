@@ -67,6 +67,12 @@ jobs:
         timeout-minutes: 12
         run: python scripts/modeles.py
 
+      - name: Archiver les passages complets d'AROME et d'ARPEGE
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 12
+        run: python scripts/archive_modeles.py
+
       - name: Enregistrer les prévisions dans le dépôt
         if: steps.hour.outputs.run == 'true'
         run: |
