@@ -116,12 +116,15 @@ function hourStrip(hours) {
     }));
 }
 
-function cards(arome, ensemble) {
+function cards(arome, ensemble, own) {
     const { hours } = arome, by = (key, best) => hours.reduce((a, b) => best(b[key], a[key]) ? b : a), low = by("temperature", (a, b) => a < b), high = by("temperature", (a, b) => a > b), gust = by("gust", (a, b) => a > b);
     const rain = hours.reduce((sum, hour) => sum + hour.rain, 0), list = [["Minimum", `${num(low.temperature)} °C`, `vers ${hourText(low.t)}`], ["Maximum", `${num(high.temperature)} °C`, `vers ${hourText(high.t)}`]];
     const totals = ensemble && ensemble.rain.length ? ensemble.rain[0].members.map((_, k) => ensemble.rain.reduce((sum, p) => sum + p.members[k], 0)) : null;
-    list.push(["Pluie", `${num(rain, 1)} mm`, totals ? `scénarios : ${num(quantile(totals, 0.1))} à ${num(quantile(totals, 0.9))} mm` : "sur 24 h"], ["Rafale maximale", `${num(gust.gust)} km/h`, `vers ${hourText(gust.t)}, en terrain dégagé`]);
-    document.getElementById("cards").replaceChildren(...list.map(([label, value, note]) => { const card = el("div", undefined, "card"); card.append(el("span", label, "label"), el("strong", value), el("span", note, "label")); return card; }));
+    // la V1.1 s'arrête 24 h après son émission : elle peut couvrir un peu moins que la période
+    const mine = own && own.rows.length ? `V1.1 : ${num(own.rows.reduce((sum, row) => sum + row.Rain, 0), 1)} mm${own.rows.length < SPAN ? ` sur ${own.rows.length} h` : ""}` : null;
+    list.push(["Pluie", `${num(rain, 1)} mm`, totals ? `scénarios : ${num(quantile(totals, 0.1))} à ${num(quantile(totals, 0.9))} mm` : "sur 24 h", mine], ["Rafale maximale", `${num(gust.gust)} km/h`, `vers ${hourText(gust.t)}, en terrain dégagé`]);
+    document.getElementById("cards").replaceChildren(...list.map(([label, value, note, extra]) => { const card = el("div", undefined, "card"); card.append(el("span", label, "label"), el("strong", value), el("span", note, "label"));
+        if (extra) card.append(el("span", extra, "label own")); return card; }));
 }
 
 function meteogram({ hours }, ensemble, own) {
@@ -148,13 +151,15 @@ function meteogram({ hours }, ensemble, own) {
     line(hours.map(h => [px(h.t), pt(h.temperature)]), AROME);
 
     title(panels.rain[0] - 14, "Pluie (mm/h) et risque de pluie par tranche de 3 h");
-    const pr = scale([1, ...hours.map(h => h.rain)], panels.rain, [0.5, 1, 2, 5, 10, 20], 0);
+    const pr = scale([1, ...hours.map(h => h.rain), ...ownRows.map(r => r.Rain)], panels.rain, [0.5, 1, 2, 5, 10, 20], 0);
     hours.filter(h => h.rain > 0).forEach(h => { const bar = svgEl("rect", { x: px(h.t) + slot * 0.12, width: slot * 0.76, y: pr(h.rain), height: pr(0) - pr(h.rain), fill: AROME }); bar.append(svgEl("title", {}, `${hourText(h.t)} : ${num(h.rain, 1)} mm`)); svg.append(bar); });
     (ensemble ? ensemble.rain : []).forEach(({ t, members }) => {
         const chance = Math.round(members.filter(v => v >= 0.2).length / members.length * 100), x0 = Math.max(left, px(t - 3 * HOUR)), x1 = px(t);
         svg.append(svgEl("rect", { x: x0 + 1, y: panels.rain[0] - 16, width: x1 - x0 - 2, height: 14, rx: 2, fill: PE, opacity: 0.12 + 0.6 * chance / 100 }));
         text((x0 + x1) / 2, panels.rain[0] - 5, `${chance} %`, { "text-anchor": "middle", fill: "#fff", "font-size": 10.5 });
     });
+
+    line(ownRows.map(r => [middle(r.t), pr(r.Rain)]), V11, { "stroke-dasharray": "5 3", "stroke-width": 1.8 });
 
     title(panels.gust[0], "Rafales (km/h)");
     const pg = scale([20, ...hours.map(h => h.gust), ...ownRows.map(r => r.GustStrength)], panels.gust, [10, 20, 50], 0);
@@ -210,7 +215,7 @@ function risks(ensemble, own) {
 async function init() {
     const status = document.getElementById("status"), [arome, ensemble, own] = await Promise.all([loadArome(), loadEnsemble(), loadOwn()]);
     document.getElementById("period").textContent = `De ${hourText(start)} aujourd'hui à ${hourText(end)} demain, à Seysses.`;
-    if (arome) { hourStrip(arome.hours); cards(arome, ensemble); meteogram(arome, ensemble, own); }
+    if (arome) { hourStrip(arome.hours); cards(arome, ensemble, own); meteogram(arome, ensemble, own); }
     risks(ensemble, own);
     const zulu = t => `${new Date(t).toISOString().slice(11, 13)}Z`;
     status.textContent = [arome ? `AROME ${zulu(arome.run)}` : "AROME indisponible", ensemble ? `PE-AROME ${zulu(ensemble.run)}` : "PE-AROME indisponible", own ? `V1.1 de ${hourText(own.issue)}` : "V1.1 indisponible"].join(" · ");
