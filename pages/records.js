@@ -58,6 +58,7 @@
 
     // Tableau pour une année, ou pour toutes ; première colonne : toute la période
     function show(days, year) {
+        byId("records").classList.toggle("year", Boolean(year)); // le record d'une seule année n'est pas mis en couleur
         const chosen = year ? days.filter(day => day.date.startsWith(year)) : days, head = el("tr"), body = el("tbody"), thead = el("thead");
         const byMonth = MONTHS.map((_, i) => chosen.filter(day => Number(day.date.slice(5, 7)) === i + 1)), months = totals(chosen, 7), years = totals(chosen, 4);
         head.append(el("th", "Record"), el("th", year ? `Année ${year}` : "Toutes les années", "whole"), ...MONTHS.map(name => el("th", name)));
@@ -84,7 +85,7 @@
         if (!records.length) return;
         const box = byId("recent"), list = el("ul"), unit = (value, name) => `${String(value).replace(".", ",").replace("-", "−")}${name ? ` ${name}` : ""}`;
         [...records].reverse().forEach(({ date, nom, valeur, unite, portee, ancien, ancien_date }) => {
-            const item = el("li"), month = new Date(`${date.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" });
+            const item = el("li", undefined, portee === "absolu" ? "station" : undefined), month = new Date(`${date.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" });
             item.append(el("strong", french(date)), ` : ${nom.toLowerCase()}, ${unit(valeur, unite)}. ${portee === "absolu" ? "Record de la station" : `Record de ${month}`.replace(/de ([ao])/, "d'$1")} (avant : ${unit(ancien, unite)}, ${french(ancien_date)}).`);
             list.append(item);
         });
