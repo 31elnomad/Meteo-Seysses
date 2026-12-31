@@ -27,6 +27,21 @@
     .hour .wet { color: #4da3ff; font-weight: 600; }
     .hour .dry { color: #7f8b99; }
     .hour .wind { display: flex; align-items: center; gap: 3px; color: #cbd5df; }
+    .periods { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
+    .period { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; background: #2b333d; border: 1px solid #3b4652; border-radius: 10px; font-size: 14px; }
+    .period > strong { font-size: 15px; }
+    .period > svg { width: 68px; height: 68px; }
+    .period > b { font-size: 22px; }
+    .period .span, .period .chance, .period .dry { font-size: 13px; color: #b7c0ca; }
+    .period .wet { color: #4da3ff; font-weight: 600; }
+    .reader { display: flex; flex-direction: column; justify-content: center; min-height: 42px; margin: 0; font-size: 13px; color: #b7c0ca; }
+    .reader strong { color: #e6e6e6; }
+    .reader .own { color: #ff8c1a; }
+    #meteogram svg { touch-action: pan-y; }
+    button { background: #252b33; color: #cbd5df; border: 1px solid #3b4652; border-radius: 6px; padding: 7px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+    .legend { align-items: center; }
+    .legend button { padding: 4px 8px; font-size: 13px; }
+    .legend button[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
     .card { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 10px 8px; }
     .card .label { display: block; font-size: 13px; color: #b7c0ca; }
@@ -61,22 +76,26 @@
   <p class="tabs"><a href="./resume.html" aria-current="page">Résumé</a><a href="./prevision.html">Détail</a></p>
     <h1>Les prochaines 24 h</h1>
     <p id="period" class="note"></p>
+    <div id="periods" class="periods"></div>
+    <div id="cards" class="cards"></div>
+    <h2>Heure par heure</h2>
     <div id="hours" class="hours" tabindex="0" aria-label="Temps heure par heure"></div>
     <p class="note">Fais glisser pour voir la suite. En bas de chaque case : pluie dans l'heure, direction et rafales (km/h).</p>
-    <div id="cards" class="cards"></div>
     <h2>Évolution</h2>
     <div class="chart">
+      <p id="reader" class="reader">Touche le graphique pour lire les valeurs.</p>
       <div id="meteogram" class="chart-body"></div>
-      <div class="legend"><span style="--c:#4da3ff">AROME</span><span style="--c:#ff8c1a">V1.1</span><span style="--c:#c792ff">PE-AROME (8 scénarios sur 10)</span></div>
+      <div class="legend"><span style="--c:#4da3ff">AROME</span><button id="own-toggle" type="button" aria-pressed="true"><span style="--c:#ff8c1a">V1.1</span></button><span style="--c:#c792ff">PE-AROME (8 scénarios sur 10)</span></div>
     </div>
     <h2>Risques sur les 24 h</h2>
     <div class="legend" style="margin:0 0 10px"><span style="--c:#c792ff">PE-AROME</span><span style="--c:#ff8c1a">V1.1 (température)</span></div>
     <div id="risks" class="risks"></div>
+    <p><button id="all-risks" type="button">Voir tous les seuils</button></p>
     <p id="risk-note" class="note"></p>
     <p id="status" class="note">Chargement…</p>
     <p class="note">Rafales : AROME les prévoit en terrain dégagé, la V1.1 pour la station, plus abritée. Ce résumé est automatique ; pour un danger, voir la <a class="more" href="https://vigilance.meteofrance.fr/fr/haute-garonne">vigilance Météo-France</a>.</p>
     <p><a class="more" href="./prevision.html">Voir le détail par variable et par modèle</a></p>
   </main>
-  <script src="./resume.js?v=2"></script>
+  <script src="./resume.js?v=3"></script>
 </body>
 </html>
