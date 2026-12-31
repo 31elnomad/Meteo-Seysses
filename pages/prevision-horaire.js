@@ -422,15 +422,16 @@ async function loadNowcast(rows) {
     } catch { return null; }
 }
 
-// AROME et ARPEGE sur la même fenêtre : pour chaque heure, le dernier réseau disponible à ce moment-là
+// V1.1, AROME et ARPEGE sur la même fenêtre : pour chaque heure, le dernier réseau disponible à ce moment-là
 async function loadLatestModels(start, end) {
     const two = value => String(value).padStart(2, "0"), issues = [];
     for (let t = start - 3 * 3600000; t <= Math.min(end, Date.now()); t += 3600000) { // émissions toutes les 3 h, heure de Paris
         const d = new Date(t);
         if (d.getHours() % 3 === 0) issues.push({ t, path: `${d.getFullYear()}/${two(d.getMonth() + 1)}/${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}.csv` });
     }
-    const found = await Promise.all(NWP.map(async model => {
-        const files = await Promise.all(issues.map(({ path }) => fetch(`${MODELS_ROOT}/${model.key}/${path}`, { cache: "no-cache" }).then(response => response.ok ? response.text() : null).catch(() => null)));
+    const all = [{ key: "v11", label: "V1.1", color: FORECAST_COLOR, root: FORECAST_ROOT }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))];
+    const found = await Promise.all(all.map(async model => {
+        const files = await Promise.all(issues.map(({ path }) => fetch(`${model.root}/${path}`, { cache: "no-cache" }).then(response => response.ok ? response.text() : null).catch(() => null)));
         const hours = new Map(); // une émission plus récente remplace la précédente à partir de son heure
         files.forEach(text => text && parseCsv(text).forEach(row => { const from = new Date(row.heure.replace(" ", "T")).getTime(); hours.set(from, { ...row, from, t: from + 1800000 }); }));
         return { ...model, points: [...hours.values()].filter(p => p.t >= start && p.t <= end).sort((a, b) => a.t - b.t) };
@@ -444,8 +445,9 @@ function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 })
     const hour = 3600000, two = value => String(value).padStart(2, "0"), clock = t => `${new Date(t).getHours()} h ${two(new Date(t).getMinutes())}`, short = t => `${new Date(t).getHours()} h`;
     const name = variable.label.replace(" (maximum horaire)", "").replace(" horaire", "").toLowerCase(), title = `AROME-PI sur 24 h : ${name}`;
     const last = runs[runs.length - 1], inside = t => t >= start && t <= end;
-    const models = known.filter(model => !hiddenModels.has(model.key) && model.points.some(p => Number.isFinite(p[variable.key])));
-    const about = models.length ? ` ${models.map(model => model.label).join(" et ")} : à chaque heure, le dernier réseau disponible.` : "";
+    // en courbes, la V1.1 est celle de la prévision affichée (« ours ») ; en lignes, son dernier réseau à chaque heure
+    const models = known.filter(model => (model.key !== "v11" || variable.bars || variable.angle) && !hiddenModels.has(model.key) && model.points.some(p => Number.isFinite(p[variable.key])));
+    const about = models.length ? ` ${models.map(model => model.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : à chaque heure, le dernier réseau disponible.` : "";
     const count = `${runs.length} réseau${runs.length > 1 ? "x" : ""}, un par heure quand tout est reçu ; le dernier est parti à ${short(last.t)}.`;
     if (variable.angle) {
         const at = t => (t - start) / hour;
@@ -469,14 +471,14 @@ function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 })
     };
     if (bars) {
         // une ligne par réseau, une case par quart d'heure : une averse bien prévue reste à la même place d'une ligne à l'autre
-        const scale = [[0.05, "#4a4f8f", "0,1"], [0.2, "#4da3ff", "0,2"], [0.5, "#40e0b0", "0,5"], [1, "#ffd54f", "1"], [2, "#ff5252", "2 mm et plus"]];
+        const scale = [[0.01, "#44496b", "traces"], [0.05, "#5b62b8", "0,1"], [0.2, "#4da3ff", "0,2"], [0.5, "#40e0b0", "0,5"], [1, "#ffd54f", "1"], [2, "#ff5252", "2 mm et plus"]];
         const color = value => scale.filter(([low]) => value >= low).pop()?.[1];
         const row = (y, label, cells, observed, tint = PI.color, step = PI.step) => {
-            svg.append(svgEl("rect", { x: observed ? margin.left : px(Math.max(start, cells.from)), width: observed ? width - margin.left - margin.right : px(Math.min(end, cells.to)) - px(Math.max(start, cells.from)), y: y + 1, height: line - 2, fill: "#3a434d" }),
+            svg.append(svgEl("rect", { x: observed ? margin.left : px(Math.max(start, cells.from)), width: observed ? width - margin.left - margin.right : px(Math.min(end, cells.to)) - px(Math.max(start, cells.from)), y: y + 1, height: line - 2, fill: "#343c45" }),
                 svgEl("text", { x: 4, y: y + line - 3, "font-size": 10.5, fill: observed ? "#fff" : tint }, label));
             cells.list.filter(p => p.t > start && p.t <= end && color(p.value)).forEach(p => {
                 const cell = svgEl("rect", { x: px(Math.max(start, p.t - step)), width: px(p.t) - px(Math.max(start, p.t - step)), y: y + 1, height: line - 2, fill: color(p.value) });
-                cell.append(svgEl("title", {}, `${clock(p.t)}, ${label} : ${p.value.toFixed(1).replace(".", ",")} mm en 15 min`));
+                cell.append(svgEl("title", {}, `${clock(p.t)}, ${label} : ${p.value.toFixed(2).replace(".", ",")} mm en 15 min`));
                 svg.append(cell);
             });
         };
@@ -516,6 +518,58 @@ function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 })
     if (ours.length) add("V1.1", FORECAST_COLOR);
     if (seen.length) add("Observations", "#fff");
     card.append(el("h3", `${title} (${variable.unit})`), svg, legend, el("p", `Chaque réseau d'AROME-PI prévoit 6 h. ${count}${about}${variable.key === "GustStrength" ? " Rafales : maximum en 15 min pour AROME-PI, maximum de l'heure pour la V1.1." : ""}`, "note"));
+    return card;
+}
+
+// Pluie cumulée depuis le début de la fenêtre AROME-PI : observations et modèles
+function nowcastTotals({ runs, models, start, end, obs5 }) {
+    const hour = 3600000, french = value => value.toFixed(1).replace(".", ","), short = t => `${new Date(t).getHours()} h`;
+    // cumul d'une liste { t : fin de la période, value } ; premier point à 0
+    const accumulate = (list, from) => { let total = 0; return [{ t: from, value: 0 }, ...list.map(p => ({ t: p.t, value: total += p.value }))]; };
+    const quarters = new Map(); // AROME-PI : à chaque quart d'heure, le réseau le plus récent
+    runs.forEach(run => run.points.slice(1).forEach(p => { if (p.t > start && p.t <= end && Number.isFinite(p.Rain)) quarters.set(p.t, p.Rain); }));
+    const joined = [...quarters].map(([t, value]) => ({ t, value })).sort((a, b) => a.t - b.t);
+    const seen = obs5.filter(o => o.t > start && o.t <= end && Number.isFinite(o.Rain5)).map(o => ({ t: o.t, value: o.Rain5 }));
+    const lines = [
+        ...models.filter(model => !hiddenModels.has(model.key)).map(model => {
+            const list = model.points.filter(p => Number.isFinite(p.Rain)).map(p => ({ t: Math.min(end, p.from + hour), value: p.Rain * Math.min(1, (p.from + hour - start) / hour, (end - p.from) / hour) }));
+            return { label: model.label, color: model.color, dash: model.dash, list };
+        }),
+        { label: "AROME-PI", color: PI.color, list: joined, wide: 2.6 }, { label: "Observé", color: "#fff", list: seen, wide: 2.4 }
+    ].filter(line => line.list.length).map(line => ({ ...line, points: accumulate(line.list, start) }));
+    if (!lines.length) return null;
+    const width = 420, height = 270, margin = { top: 14, right: 12, bottom: 28, left: 36 };
+    const { hi, ticks } = niceScale(0, Math.max(...lines.map(line => line.points[line.points.length - 1].value)), { bars: true });
+    const px = t => margin.left + (t - start) / (end - start) * (width - margin.left - margin.right), py = v => margin.top + (1 - v / hi) * (height - margin.top - margin.bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Pluie cumulée sur 24 h" });
+    ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
+        svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
+    for (let t = start; t <= end; t += 3 * hour) svg.append(svgEl("line", { x1: px(t), x2: px(t), y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }),
+        svgEl("text", { x: px(t), y: height - 8, "text-anchor": t === end ? "end" : "middle", "font-size": 11, fill: "#b7c0ca" }, short(t)));
+    const now = Date.now(), live = now > start && now < end;
+    if (live) svg.append(svgEl("line", { x1: px(now), x2: px(now), y1: margin.top, y2: height - margin.bottom, stroke: "#8ecbff", "stroke-dasharray": "3 3" }));
+    const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend");
+    lines.forEach(({ label, color, dash, points, wide = 2 }) => {
+        const path = points.map(p => `${px(p.t)},${py(p.value)}`).join(" "), total = points[points.length - 1].value;
+        svg.append(svgEl("polyline", { points: path, fill: "none", stroke: "#252b33", "stroke-width": wide + 2 }));
+        const node = svgEl("polyline", { points: path, fill: "none", stroke: color, "stroke-width": wide, "stroke-linejoin": "round", ...(dash ? { "stroke-dasharray": dash } : {}) });
+        node.append(svgEl("title", {}, `${label} : ${french(total)} mm`));
+        svg.append(node);
+        const item = el("span", `${label} ${french(total)} mm`, "legend-item");
+        item.style.setProperty("--c", color);
+        legend.append(item);
+    });
+    // cumuls au dernier relevé : la seule partie où l'on peut comparer
+    const notes = [`Cumul depuis ${short(start)}. Dans la légende : total à la fin de la courbe.`], observed = lines.find(line => line.label === "Observé");
+    if (observed) {
+        const last = observed.points[observed.points.length - 1];
+        const at = points => { const after = points.findIndex(p => p.t >= last.t); if (after < 0) return points[points.length - 1].value; if (!after) return 0; const a = points[after - 1], b = points[after]; return a.value + (b.value - a.value) * (last.t - a.t) / (b.t - a.t); };
+        if (live) notes.push(`À ${short(last.t)} ${String(new Date(last.t).getMinutes()).padStart(2, "0")} : observé ${french(last.value)} mm, ${lines.filter(line => line !== observed).map(line => `${line.label} ${french(at(line.points))}`).join(", ")}.`);
+    }
+    notes.push("Modèles : à chaque heure, le dernier réseau disponible.");
+    const missing = Math.round((end - start) / PI.step) - joined.length;
+    if (missing > 0) notes.push(`AROME-PI : ${french(missing / 4)} h sans réseau, comptées sans pluie.`);
+    card.append(el("h3", "AROME-PI sur 24 h : pluie cumulée (mm)"), svg, legend, el("p", notes.join(" "), "note"));
     return card;
 }
 
@@ -787,7 +841,7 @@ function drawVariable() {
     const draw = () => {
         const sources = scenarioSources(variable, rows), nowcast = rows.nowcast && nowcastChart(variable, rows, rows.nowcast);
         const strip = rows.runs && runStrip(variable, rows.runs);
-        chartsEl.replaceChildren(...[nowcast, strip].filter(Boolean), ...(!hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
+        chartsEl.replaceChildren(...[nowcast, variable.bars && rows.nowcast && nowcastTotals(rows.nowcast), strip].filter(Boolean), ...(!hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
             : variable.angle ? [directionChart(rows)]
                 : [chart(variable, rows), ...(variable.bars ? [rainEnsembleChart(rows), rainTotalChart(rows)].filter(Boolean) : []), ...sources.map((source, _, all) => scenarioChart(variable, rows, source, all)),
                     ...(sources.length ? [boxChart(variable, rows, sources)] : [])]));
