@@ -25,6 +25,8 @@ jobs:
       TZ: Europe/Paris
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}   # dernier état de la branche : une exécution mise en attente voit la prévision déjà publiée
 
       - name: Heure d'émission
         id: hour
@@ -61,26 +63,37 @@ jobs:
           ISSUE: ${{ steps.hour.outputs.issue }}
         run: python scripts/forecast.py ${ISSUE:+--issue "$ISSUE"}
 
-      - name: Ajouter AROME et ARPEGE
-        if: steps.hour.outputs.run == 'true'
-        continue-on-error: true   # une panne d'Open-Meteo ne doit pas bloquer notre prévision
-        timeout-minutes: 12
-        run: python scripts/modeles.py
-
-      - name: Archiver les passages complets d'AROME et d'ARPEGE
-        if: steps.hour.outputs.run == 'true'
-        continue-on-error: true
-        timeout-minutes: 12
-        run: python scripts/archive_modeles.py
-
       - name: Enregistrer les prévisions dans le dépôt
         if: steps.hour.outputs.run == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/previsions/
-          [ -d data/modeles ] && git add data/modeles/
           git diff --cached --quiet && echo "rien de nouveau" && exit 0
           git commit -m "Prévision horaire du $(date '+%Y-%m-%d %H:%M') (heure de Paris)"
+          git pull --rebase
+          git push
+
+      - name: Ajouter AROME et ARPEGE
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true   # une panne d'Open-Meteo ne doit pas bloquer notre prévision
+        timeout-minutes: 6
+        run: python scripts/modeles.py --minutes 3
+
+      - name: Archiver les passages complets d'AROME et d'ARPEGE
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: python scripts/archive_modeles.py --minutes 3
+
+      - name: Enregistrer AROME et ARPEGE dans le dépôt
+        if: steps.hour.outputs.run == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -d data/modeles ] || exit 0
+          git add data/modeles/
+          git diff --cached --quiet && echo "rien de nouveau" && exit 0
+          git commit -m "AROME et ARPEGE du $(date '+%Y-%m-%d %H:%M') (heure de Paris)"
           git pull --rebase
           git push
