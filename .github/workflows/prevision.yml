@@ -74,6 +74,25 @@ jobs:
           git pull --rebase
           git push
 
+      - name: Prévision à 3 jours (V1.1 prolongée et ARPEGE, émissions de 6 h et 18 h)
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 7
+        run: python scripts/longue.py --minutes 4
+
+      - name: Enregistrer la prévision à 3 jours
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -d data/previsions/longue ] && git add data/previsions/longue/
+          [ -d data/modeles/arpege3j ] && git add data/modeles/arpege3j/
+          git diff --cached --quiet && echo "rien de nouveau" && exit 0
+          git commit -m "Prévision à 3 jours du $(date '+%Y-%m-%d %H:%M') (heure de Paris)"
+          git pull --rebase
+          git push
+
       - name: Ajouter AROME et ARPEGE
         if: steps.hour.outputs.run == 'true'
         continue-on-error: true   # une panne d'Open-Meteo ne doit pas bloquer notre prévision

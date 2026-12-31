@@ -1,0 +1,141 @@
+// Prévision à 3 jours : V1.1 prolongée (data/previsions/longue) et ARPEGE (data/modeles/arpege3j), par scripts/longue.py
+(() => {
+    const LONG = "../data/previsions/longue", ARPEGE = "../data/modeles/arpege3j";
+    const V1 = { key: "v1", label: "Prévi V1.1", color: "#ff8c1a" }, ARP = { key: "arpege", label: "ARPEGE", color: "#40e0b0" };
+    const VARIABLES = [
+        { key: "Temperature", label: "Température", unit: "°C", digits: 1 }, { key: "Humidity", label: "Humidité", unit: "%", digits: 0 },
+        { key: "Pressure", label: "Pression", unit: "hPa", digits: 1 }, { key: "Rain", label: "Pluie horaire", unit: "mm", digits: 1, zero: true, step: true },
+        { key: "WindStrength", label: "Vent moyen", unit: "km/h", digits: 1, zero: true }, { key: "GustStrength", label: "Rafales (maximum horaire)", unit: "km/h", digits: 1, zero: true }
+    ];
+    const DAYS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
+    const byId = id => document.getElementById(id);
+    const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
+    const svgEl = (tag, attrs, text) => {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
+    const num = (value, digits) => Number.isFinite(value) ? value.toFixed(digits).replace(".", ",").replace("-", "−") : "—";
+    const dayName = day => `${DAYS[new Date(`${day}T12:00:00`).getDay()]} ${Number(day.slice(8, 10))}`;
+
+    async function readCsv(path) {
+        const response = await fetch(path, { cache: "no-cache" });
+        if (!response.ok) return null;
+        const [head, ...lines] = (await response.text()).trim().split(/\r?\n/), names = head.split(",");
+        return lines.map(line => Object.fromEntries(line.split(",").map((value, i) => [names[i], value !== "" && !isNaN(value) ? Number(value) : value])));
+    }
+
+    // Observations par heure, comme dans scripts/forecast.py : moyenne, maximum des rafales, somme de la pluie
+    const observed = {};
+    function observations(day) {
+        return observed[day] ??= readCsv(`../data/${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`).catch(() => null).then(rows => {
+            const hours = {};
+            (rows || []).forEach(row => (hours[String(row.heure).slice(0, 13)] ||= []).push(row));
+            return Object.fromEntries(Object.entries(hours).filter(([, list]) => list.length >= 6).map(([hour, list]) => {
+                const of = key => list.map(row => row[key]).filter(Number.isFinite);
+                const mean = key => of(key).length ? of(key).reduce((a, b) => a + b, 0) / of(key).length : null;
+                return [`${hour}:00`, { Temperature: mean("Temperature"), Humidity: mean("Humidity"), Pressure: mean("Pressure"), WindStrength: mean("WindStrength"),
+                    GustStrength: of("GustStrength").length ? Math.max(...of("GustStrength")) : null, Rain: of("Rain").reduce((a, b) => a + b, 0) }];
+            }));
+        });
+    }
+
+    function scale(min, max) {
+        const raw = Math.max(max - min, 0.4) / 4, power = 10 ** Math.floor(Math.log10(raw) + 1e-9);
+        const step = [1, 2, 5, 10].find(factor => factor * power >= raw * 0.999) * power;
+        const lo = Math.floor(min / step + 1e-6) * step, hi = Math.max(Math.ceil(max / step - 1e-6) * step, lo + step);
+        const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+        return { lo, hi, ticks: Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => [lo + i * step, num(lo + i * step, digits)]) };
+    }
+
+    function chart(variable, rows, arpege, obs) {
+        const width = 420, height = 210, left = 46, right = 8, top = 24, bottom = 24, n = rows.length;
+        const series = [[ARP.color, "5 3", (arpege || []).map(row => row[variable.key])], [V1.color, "", rows.map(row => row[variable.key])],
+            ["#ffffff", "", rows.map(row => obs[row.heure] ? obs[row.heure][variable.key] : null)]];
+        const values = series.flatMap(([, , list]) => list).filter(Number.isFinite);
+        const { lo, hi, ticks } = scale(variable.zero ? 0 : Math.min(...values), Math.max(...values));
+        const px = i => left + i / (n - 1) * (width - left - right), py = v => top + (1 - (v - lo) / (hi - lo)) * (height - top - bottom);
+        const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} sur 3 jours` });
+        ticks.forEach(([value, text]) => svg.append(svgEl("line", { x1: left, x2: width - right, y1: py(value), y2: py(value), stroke: "#3b4652", "stroke-width": 0.5 }),
+            svgEl("text", { x: left - 6, y: py(value) + 4, "text-anchor": "end", "font-size": 12, fill: "#b7c0ca" }, text)));
+        // un trait à chaque minuit, le nom du jour au milieu de sa partie visible
+        const days = [...new Set(rows.map(row => row.heure.slice(0, 10)))];
+        days.forEach(day => {
+            const first = rows.findIndex(row => row.heure.startsWith(day)), count = rows.filter(row => row.heure.startsWith(day)).length;
+            if (first) svg.append(svgEl("line", { x1: px(first), x2: px(first), y1: top - 8, y2: height - bottom, stroke: "#77828e", "stroke-width": 0.8 }));
+            if (count >= 9) svg.append(svgEl("text", { x: (px(first) + px(Math.min(first + count, n - 1))) / 2, y: 13, "text-anchor": "middle", "font-size": 13, fill: "#cbd5df" }, dayName(day)));
+        });
+        rows.forEach((row, i) => { if (row.heure.slice(11, 13) === "12") svg.append(svgEl("text", { x: px(i), y: height - 7, "text-anchor": "middle", "font-size": 12, fill: "#b7c0ca" }, "12 h")); });
+        series.forEach(([color, dash, list]) => {
+            const points = list.map((value, i) => Number.isFinite(value) ? [px(i), py(value)] : null).filter(Boolean);
+            if (!points.length) return;
+            const text = variable.step ? points.map(([x, y], i) => `${i ? `${x},${points[i - 1][1]} ` : ""}${x},${y}`).join(" ") : points.map(point => point.join(",")).join(" ");
+            svg.append(svgEl("polyline", { points: text, fill: "none", stroke: color, "stroke-width": 2, "stroke-dasharray": dash, "stroke-linejoin": "round" }));
+        });
+        const card = el("article", undefined, "chart wide");
+        card.append(el("h3", `${variable.label} (${variable.unit})`), svg);
+        return card;
+    }
+
+    // Tmin, Tmax, pluie et rafale par jour civil ; un jour partiel dit quelles heures il couvre
+    function daysTable(rows, arpege) {
+        const table = el("table", undefined, "days"), head = el("tr");
+        ["", "", "Tmin (°C)", "Tmax (°C)", "Pluie (mm)", "Raf. (km/h)"].forEach(text => head.append(el("th", text)));
+        table.append(head);
+        [...new Set(rows.map(row => row.heure.slice(0, 10)))].forEach(day => {
+            const mine = rows.filter(row => row.heure.startsWith(day));
+            if (mine.length < 6) return;
+            [[V1, mine, "v"], ...(arpege ? [[ARP, arpege.filter(row => row.heure.startsWith(day)), "a"]] : [])].forEach(([source, list, style], k) => {
+                const line = el("tr");
+                if (!k) {
+                    const cell = el("td", dayName(day)), from = mine[0].heure.slice(11, 13), to = Number(mine[mine.length - 1].heure.slice(11, 13)) + 1;
+                    cell.rowSpan = arpege ? 2 : 1;
+                    if (mine.length < 23) cell.append(el("br"), el("small", from === "00" ? `jusqu'à ${to} h` : `dès ${Number(from)} h`));
+                    line.append(cell);
+                }
+                line.append(el("td", source === V1 ? "V1.1" : "ARPEGE", style));
+                // ARPEGE peut finir quelques heures plus tôt : sans presque tout le jour, pas de bilan
+                const enough = list.length >= mine.length - 5, of = key => list.map(row => row[key]);
+                (enough ? [`${num(Math.min(...of("Temperature")), 1)}`, `${num(Math.max(...of("Temperature")), 1)}`,
+                    `${num(of("Rain").reduce((a, b) => a + b, 0), 1)}`, `${num(Math.max(...of("GustStrength")), 0)}`] : ["—", "—", "—", "—"]).forEach(text => line.append(el("td", text)));
+                table.append(line);
+            });
+        });
+        return table;
+    }
+
+    let request = 0;
+    async function show(path) {
+        const mine = ++request;
+        const [rows, arpege] = await Promise.all([readCsv(`${LONG}/${path}`), readCsv(`${ARPEGE}/${path}`).catch(() => null)]);
+        if (!rows) throw new Error("Prévision introuvable.");
+        const days = [...new Set(rows.map(row => row.heure.slice(0, 10)))];
+        const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+        const obs = Object.assign({}, ...await Promise.all(days.filter(day => day <= today).map(observations)));
+        if (mine !== request) return;
+        const text = value => `${value.slice(8, 10)}/${value.slice(5, 7)} à ${Number(value.slice(11, 13))} h`;
+        byId("status").textContent = `Du ${text(rows[0].heure)} au ${text(rows[rows.length - 1].heure)}. `
+            + (arpege ? `ARPEGE : passage du ${text(arpege[0].passage)} UTC, jusqu'au ${text(arpege[arpege.length - 1].heure)}.` : "ARPEGE n'est pas encore disponible pour cette émission.");
+        byId("days").replaceChildren(daysTable(rows, arpege));
+        byId("days-note").textContent = "Calculé sur les heures prévues du jour. Un jour en partie couvert indique ses heures.";
+        byId("legend").replaceChildren(...[[V1.label, V1.color], ...(arpege ? [[ARP.label, ARP.color]] : []), ["Observations", "#fff"]].map(([label, color]) => {
+            const item = el("span", label, "legend-item");
+            item.style.setProperty("--c", color);
+            return item;
+        }));
+        byId("charts").replaceChildren(...VARIABLES.map(variable => chart(variable, rows, arpege, obs)));
+    }
+
+    async function start() {
+        const response = await fetch(`${LONG}/index.json`, { cache: "no-cache" });
+        const files = response.ok ? (await response.json()).sort().reverse() : [];
+        if (!files.length) throw new Error("La prévision à 3 jours sera disponible après la prochaine émission.");
+        const select = byId("issue");
+        select.append(...files.slice(0, 80).map(path => { const [day, hour] = path.slice(8, -4).split("_"); return new Option(`${dayName(day)}/${day.slice(5, 7)} à ${Number(hour)} h`, path); }));
+        const update = () => show(select.value).catch(error => { byId("status").textContent = error.message; });
+        select.addEventListener("change", update);
+        await update();
+    }
+    start().catch(error => { byId("status").textContent = error.message; });
+})();

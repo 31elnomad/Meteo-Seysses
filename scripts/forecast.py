@@ -117,8 +117,8 @@ def ridge_predict(model, x):
     return weights[0] + ((x - mean) / scale) @ weights[1:]
 
 
-def forecast(hourly, features, issue):
-    """Prévisions des heures `issue` à `issue` + HORIZON h, soit POINTS valeurs (dernière heure observée : issue - 1 h)."""
+def forecast(hourly, features, issue, points=POINTS):
+    """Prévisions de `points` heures à partir de `issue` (dernière heure observée : issue - 1 h)."""
     last = issue - pd.Timedelta(hours=1)
     history = hourly.loc[:last]
     if last not in history.index or history.loc[last].isna().all():
@@ -129,7 +129,7 @@ def forecast(hourly, features, issue):
         # complète les rares trous par la dernière valeur connue
         current = base.ffill().loc[[last]]
     rows = []
-    for lead in range(0, POINTS):
+    for lead in range(0, points):
         # émise à H h, la prévision va de H h à H+24 h ; la dernière heure observée est H-1 h
         step = lead + 1
         target_time = issue + pd.Timedelta(hours=lead)
