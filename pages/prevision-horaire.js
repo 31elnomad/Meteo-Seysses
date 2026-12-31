@@ -844,17 +844,13 @@ function runStrip(variable, { runs, start, end, observed, obs5 }) {
     return box;
 }
 
-// Nébulosité prévue par AROME et ARPEGE : total en courbes, puis étages en cases (pas d'observation : la station n'en mesure pas)
+// Nébulosité prévue par AROME et ARPEGE : selon l'altitude avec le total dessous, à défaut par étage (pas d'observation : la station n'en mesure pas)
 const CLOUD_LEVELS = [["CloudHigh", "hauts"], ["CloudMid", "moyens"], ["CloudLow", "bas"], ["CloudCover", "Total"]];
 function cloudCharts(variable, rows) {
     const start = localTime(rows[0].heure), end = start + 24 * HOUR;
     const models = rows.models.filter(model => !hiddenModels.has(model.key) && model.rows.some(row => Number.isFinite(row.CloudCover)));
     if (!models.length) return [el("p", "La couverture nuageuse n'est pas disponible pour cette prévision.", "note")];
-    const options = { start, end, observed: [], obs5: [] }, points = (model, key) => model.rows.map(row => { const from = localTime(row.heure); return { t: from + HOUR / 2, from, to: from + HOUR, CloudCover: row[key] }; }), total = model => points(model, "CloudCover").map(p => ({ ...p, CloudCover: Number.isFinite(p.CloudCover) ? p.CloudCover / 12.5 : null }));
-    const lines = dayChart({ ...variable, cloud: false }, models.map(model => ({ ...model, points: total(model) })), { ...options, range: [0, 8], title: "Couverture nuageuse totale" });
-    const legend = el("div", undefined, "legend");
-    models.forEach(({ label, color }) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
-    lines.append(legend);
+    const options = { start, end, observed: [], obs5: [] }, points = (model, key) => model.rows.map(row => { const from = localTime(row.heure); return { t: from + HOUR / 2, from, to: from + HOUR, CloudCover: row[key] }; });
     // l'altitude demande le passage complet : chargé une fois, à la première demande
     if (!rows.profiles) {
         rows.profiles = {};
@@ -868,7 +864,7 @@ function cloudCharts(variable, rows) {
     });
     if (models.some(model => rows.profiles[model.key])) levels[levels.length - 1].append(el("p", "Altitude au-dessus de la mer, à 10 niveaux seulement : un brouillard ou un plafond bas peut passer inaperçu. Ces valeurs semblent déduites de l'humidité à chaque niveau ; elles ne correspondent pas toujours au total.", "note"));
     const low = lowCloudChart(rows);
-    return [...levels, lines, ...(low ? [low] : [])];
+    return [...levels, ...(low ? [low] : [])];
 }
 
 // Nuages selon l'altitude : passage complet archivé (scripts/archive_modeles.py), compressé
