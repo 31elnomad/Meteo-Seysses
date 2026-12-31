@@ -44,7 +44,7 @@ def one(job):
     except OSError as e:
         return "refus réseau", b""
 done, k = [], 0
-for minute, workers in enumerate((1, 1, 1, 2, 2, 5)):
+for minute, workers in enumerate((1, 1, 3, 3, 8)):
     time.sleep(61 - time.time() % 60)  # début de la minute suivante
     start, codes = time.time(), Counter()
     with cf.ThreadPoolExecutor(workers) as pool:
@@ -52,9 +52,12 @@ for minute, workers in enumerate((1, 1, 1, 2, 2, 5)):
             batch = jobs[k:k + workers]
             out = list(pool.map(one, batch))
             codes.update(c for c, _ in out)
+            for (c, b) in out:
+                if c == 200 and not done:
+                    import base64; print('exemple', base64.b64encode(b).decode())
             done += [j for j, (c, _) in zip(batch, out) if c == 200]
             if any(c == 429 for c, _ in out):
-                break
+                print('   refus :', next(b for c, b in out if c == 429)[-190:]); break
             k += workers
     print(f"minute {minute}, {workers} à la fois : {dict(codes)} en {time.time() - start:.0f} s")
 print("réussis :", len(done), done[:30])
