@@ -412,7 +412,7 @@ def compare_models(allf, nwp, hourly):
                 continue
             scores = {name: error_scores(v[sel], obs[sel], circular) for name, v in sources.items()}
             groups.append({"groupe": label, "n": int(sel.sum()),
-                           **{name: {k: item[k] for k in ("rmse", "biais")} for name, item in scores.items()}})
+                           **{name: {k: v for k, v in item.items() if k != "n"} for name, item in scores.items()}})
             if column in events and (low, high) == (0, HORIZON):
                 kind, thresholds = events[column]
                 result["evenements"][kind] = {str(t): {name: contingency(v[sel] >= t, obs[sel] >= t) for name, v in sources.items()}
@@ -433,7 +433,7 @@ def compare_models(allf, nwp, hourly):
         truth = np.array([fn(row) for row in obs.reshape(-1, POINTS)])
         ok = ~np.isnan(truth) & np.all([~np.isnan(v) for v in rows.values()], axis=0)
         if ok.sum() >= 3:
-            result["journalier"][name] = {source: {k: error_scores(v[ok], truth[ok])[k] for k in ("rmse", "biais")} for source, v in rows.items()}
+            result["journalier"][name] = {source: error_scores(v[ok], truth[ok]) for source, v in rows.items()}
     return result
 
 
