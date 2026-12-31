@@ -14,6 +14,11 @@ on:
 permissions:                                  # autorise le workflow à pousser des fichiers
   contents: write
 
+# un seul lancement à la fois : chacun renouvelle le jeton Netatmo
+concurrency:
+  group: netatmo
+  cancel-in-progress: false
+
 jobs:
   run:
     runs-on: ubuntu-latest
