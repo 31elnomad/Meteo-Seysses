@@ -400,6 +400,18 @@ def write_margins(allf, finished, hourly):
                 content["variables"][column] = {"bas": bounds[0].round(1).tolist(), "haut": bounds[1].round(1).tolist()}
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(content, separators=(",", ":")))
+    drop_old_scenarios(latest)
+
+
+def drop_old_scenarios(latest):
+    """Retire les scénarios des prévisions de plus de MARGIN_KEPT jours : environ 90 % du poids des fichiers.
+    Les marges restent, et les scénarios peuvent être recalculés à partir des archives."""
+    limit = forecast_path(latest - pd.Timedelta(days=MARGIN_KEPT)).stem
+    for path in (OUT / "marges").glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.json"):
+        if path.stem < limit:
+            content = json.loads(path.read_text())
+            if content.pop("scenarios", None):
+                path.write_text(json.dumps(content, separators=(",", ":")))
 
 
 def lead_errors(allf, hourly):
