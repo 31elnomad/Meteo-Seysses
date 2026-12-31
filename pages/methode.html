@@ -63,6 +63,9 @@
       <li>La <strong>direction du vent</strong> n'est pas prévue directement (359° et 1° sont voisins) : on prévoit la moyenne horaire des composantes est (U) et nord (V) du vent, puis la direction est <code>atan2(U, V)</code>, en degrés depuis le nord (0° = nord, 90° = est). Quand le vent est faible, cette direction est peu fiable.</li>
     </ul>
 
+    <h3 id="marge">Marge d'erreur</h3>
+    <p>La bande orange de la page Prévision vient des erreurs passées. Pour chaque variable et chaque échéance, on prend les prévisions terminées des <strong>60 jours</strong> précédant l'émission, émises à la même heure à 3 h près. On écarte les 10 % d'erreurs les plus basses et les 10 % les plus hautes, et on ajoute le reste à la prévision. L'observation doit donc tomber dans la bande environ <strong>8 fois sur 10</strong>. Testée d'avril à décembre 2026 sur des prévisions qui n'avaient pas servi à la calculer, elle a contenu l'observation 79 à 81 % du temps en moyenne, mais elle est descendue vers 65 % certains mois d'automne pour la pression, le vent ou les rafales. La bande n'est pas toujours centrée sur la courbe : quand le modèle se trompe souvent dans le même sens, elle est décalée. Elle n'est pas donnée pour la pluie, presque toujours nulle, ni pour la direction du vent. Fichiers : <code>data/previsions/marges/</code>.</p>
+
     <h2 id="ridge">3. La régression ridge en détail</h2>
     <h3>Le principe</h3>
     <p>Une régression linéaire cherche des coefficients <em>b</em> tels que la prévision <code>ŷ = b0 + b1·x1 + … + bn·xn</code> soit la plus proche possible des valeurs observées dans l'historique. Les <em>x</em> sont les variables explicatives (température actuelle, tendance de pression, heure…) et <em>y</em> la valeur à prévoir (par exemple la température 6 h plus tard). La méthode classique des <strong>moindres carrés</strong> minimise la somme des carrés des erreurs :</p>

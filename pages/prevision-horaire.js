@@ -198,8 +198,9 @@ function chart(variable, rows) {
     const toX = t => { const i = (t - t0) / 3600000 - 0.5; return i >= -0.5 && i <= rows.length - 0.5 ? i : null; };
     const five = fivePoints(variable, rows.obs5 || [], toX);
     const models = (rows.models || []).filter(model => !hiddenModels.has(model.key));
+    const margin80 = rows.margins && !hiddenModels.has("marge") ? rows.margins[variable.key] : null;
     const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null])
-        .concat(variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
+        .concat(margin80 ? [...margin80.bas, ...margin80.haut] : [], variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
     const { lo, hi, ticks } = niceScale(variable.bars ? 0 : Math.min(...values), Math.max(...values), variable);
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
@@ -213,6 +214,10 @@ function chart(variable, rows) {
             svg.append(svgEl("text", { x: px(i), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`));
         }
     });
+    if (margin80) {
+        const edge = list => list.map((value, i) => `${px(i)},${py(value)}`);
+        svg.append(svgEl("polygon", { points: [...edge(margin80.haut), ...edge(margin80.bas).reverse()].join(" "), fill: FORECAST_COLOR, opacity: 0.2 }));
+    }
     const observedRows = rows.map((row, i) => ({ row, i })).filter(({ row }) => row.obs && Number.isFinite(row.obs[variable.key]));
     if (variable.bars) {
         const barWidth = (width - margin.left - margin.right) / rows.length * 0.7;
@@ -314,6 +319,16 @@ function showSummary(rows) {
     summaryEl.previousElementSibling.textContent = `Bilan de la prévision du ${rows[0].heure.slice(8, 10)}/${rows[0].heure.slice(5, 7)} à ${hour(rows[0])} au ${rows[rows.length - 1].heure.slice(8, 10)}/${rows[rows.length - 1].heure.slice(5, 7)} à ${hour(rows[rows.length - 1])}`;
 }
 
+// Marge d'erreur de la prévision (scripts/forecast.py, write_margins) ; absente pour les anciennes prévisions
+async function loadMargins(path, rows) {
+    try {
+        const response = await fetch(`${FORECAST_ROOT}/marges/${path.replace(/\.csv$/, ".json")}`, { cache: "no-cache" });
+        if (!response.ok) return null;
+        const { variables } = await response.json();
+        return Object.values(variables).every(({ bas, haut }) => bas.length === rows.length && haut.length === rows.length) ? variables : null;
+    } catch { return null; }
+}
+
 // Prévisions AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
 async function loadModels(path, rows) {
     const found = await Promise.all(NWP.map(async model => {
@@ -336,21 +351,22 @@ function showSeries(rows, redraw) {
         return node;
     };
     const runText = text => { const [date, hour] = text.split(" "); return `${date.slice(8, 10)}/${date.slice(5, 7)} ${hour.slice(0, 2)} h UTC`; };
+    const toggle = (key, label, color) => {
+        const control = el("button");
+        control.type = "button";
+        control.setAttribute("aria-pressed", String(!hiddenModels.has(key)));
+        control.append(item(label, color, key));
+        control.addEventListener("click", () => {
+            if (!hiddenModels.delete(key)) hiddenModels.add(key);
+            control.setAttribute("aria-pressed", String(!hiddenModels.has(key)));
+            redraw();
+        });
+        return control;
+    };
     seriesEl.replaceChildren(
         item("Notre prévision", FORECAST_COLOR), item("Observations", "#fff"),
-        ...rows.models.map(model => {
-            const button = item(`${model.label} (passage du ${runText(model.rows[0].passage)})`, model.color, model.key);
-            const control = el("button");
-            control.type = "button";
-            control.setAttribute("aria-pressed", String(!hiddenModels.has(model.key)));
-            control.append(button);
-            control.addEventListener("click", () => {
-                if (!hiddenModels.delete(model.key)) hiddenModels.add(model.key);
-                control.setAttribute("aria-pressed", String(!hiddenModels.has(model.key)));
-                redraw();
-            });
-            return control;
-        }));
+        ...(rows.margins ? [toggle("marge", "Marge d'erreur (8 cas sur 10)", FORECAST_COLOR)] : []),
+        ...rows.models.map(model => toggle(model.key, `${model.label} (passage du ${runText(model.rows[0].passage)})`, model.color)));
     if (!rows.models.length) seriesEl.append(el("span", "AROME et ARPEGE ne sont pas disponibles pour cette prévision.", "note"));
 }
 
@@ -361,9 +377,10 @@ async function showForecast(path) {
     if (!response.ok) throw new Error(`Prévision introuvable (${path}).`);
     const rows = parseCsv(await response.text());
     showSummary(rows);
-    const [models] = await Promise.all([loadModels(path, rows), attachObservations(rows)]);
+    const [models, margins] = await Promise.all([loadModels(path, rows), loadMargins(path, rows), attachObservations(rows)]);
     if (request !== latestRequest) return; // une autre prévision a été choisie entre-temps
     rows.models = models;
+    rows.margins = margins;
     const shown = VARIABLES.filter(variable => hasVariable(rows, variable));
     const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
     const redraw = () => chartsEl.replaceChildren(...shown.map(variable => chart(variable, rows)));

@@ -252,7 +252,9 @@ def update_index_and_stats(hourly):
     archived = len(files)
     write_matrices(allf, hourly)
     write_model_matrices(sorted(allf["emission"].unique()))
-    allf = complete_forecasts(allf, hourly)
+    finished = complete_forecasts(allf, hourly)
+    write_margins(allf, finished, hourly)
+    allf = finished
     stats = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
              "forecasts": int(allf["emission"].nunique()), "archived": archived, "variables": lead_errors(allf, hourly)}
     (OUT / "stats.json").write_text(json.dumps(stats, indent=1))
@@ -260,6 +262,48 @@ def update_index_and_stats(hourly):
     scores["archived"] = archived
     (OUT / "scores.json").write_text(json.dumps(scores, indent=1))
     write_periods(allf, hourly)
+
+
+MARGIN_DAYS = 60  # erreurs utilisées : prévisions terminées des 60 jours précédant l'émission
+MARGIN_KEPT = 30  # jours d'archives pour lesquels une marge manquante est calculée
+MARGIN_MIN = 60  # nombre minimal de prévisions pour donner une marge
+MARGIN_LIMITS = {"Temperature": (None, None), "Humidity": (0, 100), "Pressure": (None, None),
+                 "WindStrength": (0, None), "GustStrength": (0, None)}
+
+
+def write_margins(allf, finished, hourly):
+    """Marge d'erreur de chaque prévision (data/previsions/marges/AAAA/MM/…json) : intervalle qui aurait contenu
+    l'observation 8 fois sur 10 parmi les prévisions récentes de même échéance, émises à la même heure à 3 h près."""
+    if finished.empty:
+        return
+    finished = finished.sort_values(["emission", "echeance"]).reset_index(drop=True)
+    past = pd.DatetimeIndex(finished["emission"].to_numpy()[::POINTS])
+    errors = {}
+    for column in MARGIN_LIMITS:
+        pred, obs, _ = series(finished, hourly, column)
+        errors[column] = (obs - pred).reshape(-1, POINTS)
+    latest = allf["emission"].max()
+    for emission, group in allf[allf["emission"] >= latest - pd.Timedelta(days=MARGIN_KEPT)].groupby("emission"):
+        path = (OUT / "marges" / forecast_path(emission).relative_to(OUT)).with_suffix(".json")
+        if len(group) != POINTS or (path.exists() and emission != latest):
+            continue
+        # seules comptent les prévisions déjà terminées au moment de l'émission
+        gap = np.abs((past.hour.to_numpy() - emission.hour + 12) % 24 - 12)
+        used = (past <= emission - pd.Timedelta(hours=POINTS)) & (past >= emission - pd.Timedelta(days=MARGIN_DAYS)) & (gap <= 3)
+        if used.sum() < MARGIN_MIN:
+            continue
+        group = group.sort_values("echeance")
+        content = {"previsions": int(used.sum()), "variables": {}}
+        for column, (low, high) in MARGIN_LIMITS.items():
+            sample = errors[column][used]
+            if (~np.isnan(sample)).sum(axis=0).min() < MARGIN_MIN:
+                continue
+            bounds = group[column].to_numpy(dtype=float) + np.nanpercentile(sample, [10, 90], axis=0)
+            bounds = np.clip(bounds, low, high) if low is not None or high is not None else bounds
+            if np.isfinite(bounds).all():
+                content["variables"][column] = {"bas": bounds[0].round(1).tolist(), "haut": bounds[1].round(1).tolist()}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(content, separators=(",", ":")))
 
 
 def lead_errors(allf, hourly):
