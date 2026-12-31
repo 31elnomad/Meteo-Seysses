@@ -12,6 +12,7 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 |---|---|---|
 | Accueil | Derniers relevés | `index.html` |
 | Observations, relevés | Graphiques par jour, mois, année ou dates libres | `pages/graphiques.html`, `graphiques.js` |
+| Observations, records | Records de chaque paramètre, par mois et par année | `pages/records.html`, `records.js` |
 | Observations, capteurs | État des capteurs, alertes, écart avec AROME | `pages/capteurs.html`, `controle.js` |
 | Prévision, résumé | Prochaines 24 h, avec pictogrammes et risques | `pages/resume.html`, `resume.js` |
 | Prévision, détail | Tous les modèles, variable par variable | `pages/prevision.html`, `prevision-horaire.js`, `prevision.js` |
@@ -54,7 +55,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | Dossier ou fichier (dans `data/`) | Contenu |
 |---|---|
 | `AAAA/MM/AAAA-MM-JJ.csv` | Relevés de la station, un toutes les 5 min |
-| `journaliers.csv` | Un bilan par jour : minimum, moyenne, maximum, pluie, rafale |
+| `journaliers.csv` | Un bilan par jour : extrêmes de chaque paramètre, température moyenne, pluie |
 | `previsions/AAAA/MM/AAAA-MM-JJ_HH.csv` | Une prévision V1.1, nommée par son heure de départ (Paris) |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1 (scénarios gardés 30 jours) |
 | `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période |
