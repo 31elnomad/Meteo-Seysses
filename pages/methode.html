@@ -83,14 +83,44 @@
     <h2 id="alerte-donnees">Le bandeau « Données en retard »</h2>
     <p>Il apparaît sous le menu quand une source n'arrive plus. L'âge maximal accepté tient compte des délais normaux : station 1 h, V1.1 4 h 30, AROME-PI 5 h, AROME 13 h, PE-AROME 17 h, ARPEGE 18 h après l'heure du dernier relevé ou du dernier départ.</p>
 
-    <h2 id="controle-capteurs">Le bandeau « Capteur à vérifier »</h2>
-    <p>Chaque nuit, <code>scripts/controle.py</code> vérifie que la station suit toujours AROME, pour les sept paramètres. Il cherche deux choses :</p>
+    <h2 id="controle-capteurs">Contrôle des capteurs : ruptures et pertes d'accord</h2>
+    <p><strong>L'idée.</strong> Une station seule ne peut pas savoir si elle se dérègle : un vent qui faiblit peut venir du temps comme du capteur. On la compare donc à AROME, qui voit le même temps. Un écart avec AROME est normal (jardin abrité, relief, bâtiments) ; ce qui est suspect, c'est que <strong>cet écart change</strong>. Chaque nuit, <code>scripts/controle.py</code> vérifie les sept paramètres sur les journées terminées, avec deux tests.</p>
+
+    <h3>1. La rupture : l'écart change d'un coup</h3>
+    <ol>
+      <li><strong>L'habitude.</strong> Sur 90 jours de passé, une droite relie la station au modèle, heure par heure : elle dit ce que la station mesure d'habitude quand AROME donne une valeur.</li>
+      <li><strong>L'écart.</strong> Sur les 14 derniers jours, on compare chaque mesure à cette valeur attendue, puis on prend la moyenne. Deux semaines suffisent à gommer les erreurs d'un jour du modèle.</li>
+      <li><strong>Le seuil.</strong> Au-delà, l'alerte part (tableau ci-dessous).</li>
+      <li><strong>La date.</strong> L'alerte arrive une à deux semaines après la rupture. Pour retrouver le jour, on additionne au fil des jours les écarts à leur moyenne : cette somme descend tant qu'ils sont en dessous, puis remonte (ou l'inverse), et son point extrême marque le changement.</li>
+    </ol>
+    <p>Exemple : la station mesure d'habitude 0,3 °C de plus qu'AROME. Si l'écart passe à 2,3 °C parce que l'abri prend le soleil, l'écart par rapport à l'habitude vaut +2 °C, au-dessus du seuil de 1,2 °C : rupture.</p>
+    <p>Pour la <strong>direction</strong>, on suit l'angle moyen entre la girouette et AROME, quand le vent dépasse 8 km/h dans AROME : l'alerte part si cet angle tourne de 60°. Pour la <strong>pluie</strong>, trop irrégulière, on compare les cumuls de 30 jours : l'alerte part si la station mesure moins du quart, ou plus du triple, de la pluie des modèles, avec au moins 20 mm. La date de la rupture n'est alors pas estimée.</p>
+
+    <h3>2. La perte d'accord : la station ne suit plus</h3>
+    <p>Un capteur bloqué ou qui dérive lentement ne fait pas de saut. On calcule donc la corrélation heure par heure entre la station et le modèle sur 30 jours : 1 si elles varient ensemble, 0 si elles n'ont plus de lien. L'alerte part sous un minimum propre à chaque paramètre.</p>
+
+    <table>
+      <tr><th>Paramètre</th><th>Rupture à partir de</th><th>Corrélation minimale</th></tr>
+      <tr><td>Température</td><td>1,2 °C</td><td>0,8</td></tr>
+      <tr><td>Humidité</td><td>6 %</td><td>0,5</td></tr>
+      <tr><td>Pression</td><td>1,3 hPa</td><td>0,95</td></tr>
+      <tr><td>Vent moyen</td><td>2,5 km/h</td><td>0,2</td></tr>
+      <tr><td>Rafales</td><td>6 km/h</td><td>0,35</td></tr>
+      <tr><td>Direction</td><td>60°</td><td>—</td></tr>
+      <tr><td>Pluie</td><td>moins de ¼ ou plus de 3 fois</td><td>—</td></tr>
+    </table>
+
+    <h3>Éviter les fausses alertes</h3>
     <ul>
-      <li><strong>Une rupture</strong> : sur 14 jours, la station s'écarte de ce que ses 90 jours précédents laissaient attendre d'après le modèle. Seuils : 1,2 °C, 6 % d'humidité, 1,3 hPa, 2,5 km/h pour le vent moyen, 6 km/h pour les rafales et 60° pour la direction.</li>
-      <li><strong>Une perte d'accord</strong> : sur 30 jours, la station et le modèle ne varient plus ensemble. Corrélation minimale : 0,8 pour la température, 0,5 pour l'humidité, 0,95 pour la pression, 0,2 pour le vent moyen et 0,35 pour les rafales.</li>
+      <li>Une alerte n'est levée que si AROME <strong>et</strong> ARPEGE la confirment, dans le même sens : si un seul des deux est en désaccord, c'est peut-être lui qui se trompe.</li>
+      <li>Les seuils ont été réglés en rejouant avril 2024 à décembre 2026. La température, l'humidité et la pression n'ont déclenché aucune alerte.</li>
+      <li>Des pannes simulées ont vérifié que la détection marche : en une à deux semaines en général pour une panne nette, jusqu'à un mois pour un pluviomètre bouché ou un vent bloqué. La date estimée de la rupture tombait à 5 jours près au plus, et le plus souvent le bon jour.</li>
     </ul>
-    <p>Pour la <strong>pluie</strong>, l'alerte part si la station mesure moins du quart, ou plus du triple, de la pluie du modèle en 30 jours, avec au moins 20 mm. Une alerte n'est levée que si AROME <strong>et</strong> ARPEGE la confirment : sinon, c'est peut-être le modèle qui se trompe. Elle reste affichée 5 jours après le dernier déclenchement.</p>
-    <p>Une panne nette est signalée en une à deux semaines, en général ; jusqu'à un mois pour un pluviomètre bouché ou un vent bloqué, car il faut assez de pluie ou de vent pour en juger. Une alerte ne prouve pas la panne : la direction du vent, en particulier, peut se déclencher sans raison lors d'un long changement de temps. Le détail est sur la page <a href="./graphiques.html#capteurs">Observations</a>.</p>
+
+    <h3>Lire les repères</h3>
+    <p>Sur les graphiques de la page <a href="./graphiques.html#capteurs">Observations</a>, un <strong>trait orange pointillé</strong> marque le jour estimé d'une rupture, et une <strong>bande orange</strong> en haut couvre les jours où l'alerte était active. Le bandeau « Capteur à vérifier » reste affiché 5 jours après le dernier déclenchement.</p>
+    <p><strong>Limites.</strong> Une alerte dit « à vérifier », pas « en panne » : un changement de version d'AROME ou un long changement de temps peut en déclencher une, surtout pour la direction. À l'inverse, après 90 jours, un capteur décalé devient la nouvelle habitude et l'alerte s'éteint. Une dérive lente peut passer sous le seuil de rupture : c'est l'accord qui finit par la montrer.</p>
+
     <h2 id="v11">1. Mon modèle : V1.1</h2>
     <table class="fiche">
       <tr><th>Principe</th><td>régression ridge entraînée sur l'historique de la station (depuis juin 2023)</td></tr>

@@ -63,8 +63,8 @@ const context = vm.createContext({
     }
 });
 const source = ["heure.js", "graphiques.js"].map(name => fs.readFileSync(path.join(__dirname, "../pages", name), "utf8")).join("\n");
-vm.runInContext(source + "\nglobalThis.chartTest = { SERIES, PARIS, buildPoints, createChart, render, shownExtras };", context);
-const { PARIS, buildPoints, createChart, render, shownExtras } = context.chartTest;
+vm.runInContext(source + "\nglobalThis.chartTest = { SERIES, PARIS, buildPoints, createChart, markAlerts, render, shownExtras, setAlerts: list => { sensorAlerts = list; } };", context);
+const { PARIS, buildPoints, createChart, markAlerts, render, shownExtras, setAlerts } = context.chartTest;
 const series = Object.fromEntries(context.chartTest.SERIES.map(item => [item.key, item]));
 const BANDS = ["Temperature", "WindStrength", "Humidity", "Pressure"]; // graphiques avec bandes minimum → maximum
 
@@ -180,6 +180,20 @@ test("les couleurs des bandes et leurs légendes correspondent à chaque mesure"
             assert.equal(legend.style.background, `linear-gradient(to top, ${colors.join(", ")})`);
         }
     }
+});
+
+test("les ruptures d'un capteur sont placées au bon jour, sur son graphique seulement", () => {
+    const dates = Array.from({ length: 10 }, (_, i) => `2026-01-${String(i + 1).padStart(2, "0")}`);
+    const points = buildPoints("mensuel", dates, dates.map((_, i) => [{ Temperature: i, Humidity: 50 + i }]));
+    setAlerts([{ cle: "T", etat: "rupture", debut: "2026-01-08", fin: "2026-01-20", rupture: "2026-01-06" }]);
+    const marks = (key, sensor) => {
+        const card = markAlerts(createChart(series[key], points, "mensuel"), [sensor], dates, "mensuel"), { left, width } = find(card, "svg")[0].plot;
+        return ["line", "rect"].flatMap(name => find(card, name)).filter(node => node.attributes.class === "sensor-alert")
+            .map(node => (Number(node.attributes.x1 ?? node.attributes.x) - left) / width * dates.length);
+    };
+    assert.deepEqual(marks("Temperature", "T").map(Math.round), [5, 7]); // début du 6e jour, puis du 8e
+    assert.deepEqual(marks("Humidity", "H"), []);
+    setAlerts([]);
 });
 
 test("la page entière se dessine avec de vrais relevés, pour chaque période", async () => {

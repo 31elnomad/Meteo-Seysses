@@ -12,7 +12,10 @@ Les seuils sont réglés sur les relevés de 2024 à 2026 : aucun déclenchement
 Le passé des modèles (jusqu'à fin 2026) est dans data/modeles/historique/ ; la suite vient des prévisions archivées,
 dont on garde les trois premières heures.
 
-Usage : python scripts/controle.py [--force]
+data/controle.json contient l'état des capteurs (« capteurs ») et tous les épisodes d'alerte depuis avril 2024 (« alertes »),
+que la page Observations signale sur ses graphiques.
+
+Usage : python scripts/controle.py [--force : refait la journée] [--tout : rejoue tout le passé]
 """
 import json
 import sys
@@ -28,7 +31,8 @@ MODELS = ("arome", "arpege")
 FOLDER = fc.DATA / "modeles"
 OUT = fc.DATA / "controle.json"
 RECENT, PAST, MONTH = 14, 90, 30  # jours
-SHOWN = 200  # jours rejoués à chaque lancement, pour savoir depuis quand dure une alerte
+SHOWN = 200  # jours rejoués à chaque lancement ; les alertes plus anciennes sont déjà dans le fichier
+START = pd.Timestamp("2024-04-01")  # premier jour jugé : AROME commence fin 2023, et il faut 90 jours de passé
 HOLD = 5  # une alerte reste affichée 5 jours après le dernier déclenchement, pour ne pas clignoter
 # colonne : (nom, unité, écart de rupture, corrélation minimale)
 SENSORS = {
@@ -107,31 +111,80 @@ def judge(key, found):
     return None
 
 
-def status(tables, key, days):
-    """État d'un paramètre à la fin de la dernière journée, et depuis quand il dure."""
+def scan(tables, key, days):
+    """Rejoue un paramètre jour par jour : alertes {jour: (sorte, chiffres)} et derniers chiffres connus (jour, chiffres)."""
     alerts, latest = {}, None
     for day in days:
         found = [measure(table, key, day) for table in tables]
         if None in found:
             continue
         kind = judge(key, found)
-        latest = day, found
+        latest = day, found[0]
         if kind:
-            alerts[day] = kind, found
+            alerts[day] = kind, found[0]
+    return alerts, latest
+
+
+def break_day(table, key, first):
+    """Jour probable de la rupture : là où la série des écarts bascule le plus nettement, autour du premier signalement."""
+    split = first - (RECENT - 1) * DAY
+    past, near = table.loc[split - PAST * DAY:split - 7 * DAY], table.loc[split - 21 * DAY:first + DAY - pd.Timedelta(hours=1)]
+    if key == "D":
+        usual = np.conj(past["turn"].dropna().mean())
+        daily = (near["turn"].dropna() * usual).groupby(lambda t: t.normalize()).mean().map(lambda z: float(np.degrees(np.angle(z))))
+    else:
+        x, y = past[[f"{key}_m", key]].dropna().to_numpy(dtype=float).T
+        slope = np.cov(x, y)[0, 1] / max(x.var(), 1e-9)
+        gap = near[key] - y.mean() - slope * (near[f"{key}_m"] - x.mean())
+        daily = gap.groupby(gap.index.normalize()).mean().dropna()
+    if len(daily) < 10:
+        return None
+    # somme cumulée des écarts à la moyenne : son extrême marque le changement de niveau
+    total = np.abs(np.cumsum(daily.to_numpy() - daily.mean()))[:-1]
+    return daily.index[int(np.argmax(total)) + 1]
+
+
+def group(tables, key, alerts):
+    """Alertes regroupées en épisodes : de la même sorte, avec moins de HOLD jours d'interruption."""
+    episodes = []
+    for kind in ("rupture", "accord"):
+        for day in sorted(day for day, (found, _) in alerts.items() if found == kind):
+            if episodes and episodes[-1]["etat"] == kind and day <= episodes[-1]["fin"] + HOLD * DAY:
+                episodes[-1]["fin"] = day
+            else:
+                episodes.append({"cle": key, "etat": kind, "debut": day, "fin": day})
+    for episode in episodes:
+        if episode["etat"] == "rupture" and key != "R":
+            episode["rupture"] = break_day(tables[0], key, episode["debut"])
+    return [{k: f"{v:%Y-%m-%d}" if isinstance(v, pd.Timestamp) else v for k, v in e.items() if v is not None} for e in episodes]
+
+
+def merge(old, new, start):
+    """Complète les épisodes déjà connus : ceux d'avant `start`, premier jour rejoué, sont gardés, et prolongés s'ils continuent."""
+    start, limit = f"{start:%Y-%m-%d}", f"{start + HOLD * DAY:%Y-%m-%d}"
+    kept = [dict(e) for e in old if e["debut"] < start]
+    for episode in new:
+        same = [e for e in kept if (e["cle"], e["etat"]) == (episode["cle"], episode["etat"]) and e["fin"] >= f"{pd.Timestamp(episode['debut']) - HOLD * DAY:%Y-%m-%d}"]
+        if same and episode["debut"] <= limit:
+            same[-1]["fin"] = max(same[-1]["fin"], episode["fin"])
+        else:
+            kept.append(episode)
+    return sorted(kept, key=lambda e: (e["debut"], e["cle"]))
+
+
+def status(key, alerts, latest, episodes, last):
+    """État d'un paramètre à la fin de la journée `last`, et depuis quand il dure."""
     name, unit, *_ = SENSORS[key]
     result = {"cle": key, "nom": name, "unite": unit, "etat": "inconnu"}
-    if latest is None or latest[0] < days[-1] - 3 * DAY:
+    if latest is None or latest[0] < last - 3 * DAY:
         return result  # pas assez de mesures récentes
-    day, found = latest
+    day, figures = latest
     result["etat"] = "ok"
     if alerts and max(alerts) >= day - HOLD * DAY:
-        last = first = max(alerts)
-        while any(first - back * DAY in alerts for back in range(1, HOLD + 1)):
-            first = next(first - back * DAY for back in range(1, HOLD + 1) if first - back * DAY in alerts)
-        result["etat"], shown = alerts[last]
-        result["depuis"] = f"{first:%Y-%m-%d}"
-        found = shown
-    result.update({k: round(float(v), 2) for k, v in found[0].items()})  # chiffres contre AROME
+        result["etat"], figures = alerts[max(alerts)]
+        episode = [e for e in episodes if e["cle"] == key and e["etat"] == result["etat"]][-1]
+        result["depuis"] = episode.get("rupture", episode["debut"])
+    result.update({k: round(float(v), 2) for k, v in figures.items()})  # chiffres contre AROME
     if result["etat"] != "ok":
         result["texte"] = sentence(result)
     return result
@@ -152,24 +205,29 @@ def sentence(sensor):
     return f"{sensor['nom']} : {number(abs(sensor['ecart']))} {sensor['unite']} {more} que d'habitude, par rapport à AROME ({since})"
 
 
-def check(hourly, models, last, shown=SHOWN):
-    """État de tous les paramètres à la fin de la journée `last`."""
+def check(hourly, models, last, shown=SHOWN, old=()):
+    """État de tous les paramètres à la fin de la journée `last`, et épisodes d'alerte connus."""
     tables = [pair(hourly, model) for model in models]
     days = pd.date_range(last - (shown - 1) * DAY, last)
-    return [status(tables, key, days) for key in SENSORS]
+    scans = {key: scan(tables, key, days) for key in SENSORS}
+    episodes = merge(old, [e for key, (alerts, _) in scans.items() for e in group(tables, key, alerts)], days[0])
+    return [status(key, alerts, latest, episodes, last) for key, (alerts, latest) in scans.items()], episodes
 
 
 def main():
     """Contrôle la dernière journée terminée, si ce n'est pas déjà fait."""
     last = pd.Timestamp(datetime.now(ZoneInfo("Europe/Paris")).date()) - DAY
-    if OUT.exists() and json.loads(OUT.read_text())["jour"] == f"{last:%Y-%m-%d}" and "--force" not in sys.argv:
+    known = json.loads(OUT.read_text()) if OUT.exists() else {}
+    everything = "--tout" in sys.argv or "alertes" not in known
+    if known.get("jour") == f"{last:%Y-%m-%d}" and not everything and "--force" not in sys.argv:
         print("Contrôle déjà fait pour cette journée")
         return
-    first = last - (SHOWN + PAST + MONTH) * DAY
-    sensors = check(fc.load_hourly(), [load_model(name, first) for name in MODELS], last)
-    OUT.write_text(json.dumps({"jour": f"{last:%Y-%m-%d}", "capteurs": sensors}, ensure_ascii=False, indent=1) + "\n")
-    for sensor in sensors:
-        print(sensor)
+    shown = (last - START).days + 1 if everything else SHOWN
+    models = [load_model(name, last - (shown + PAST + MONTH) * DAY) for name in MODELS]
+    sensors, episodes = check(fc.load_hourly(), models, last, shown, () if everything else known["alertes"])
+    OUT.write_text(json.dumps({"jour": f"{last:%Y-%m-%d}", "capteurs": sensors, "alertes": episodes}, ensure_ascii=False, indent=1) + "\n")
+    for line in (*sensors, *episodes):
+        print(line)
 
 
 if __name__ == "__main__":
