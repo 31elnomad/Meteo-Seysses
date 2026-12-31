@@ -166,9 +166,10 @@ function chart(variable, rows) {
     const five = fivePoints(variable, rows.obs5 || [], toX);
     const models = (rows.models || []).filter(model => !hiddenModels.has(model.key));
     const band = rows.ensemble && !hiddenModels.has(ENSEMBLE.key) ? rows.ensemble.bands[variable.key] || [] : [];
-    const margin80 = rows.margins && !hiddenModels.has("marge") ? rows.margins[variable.key] : null;
+    const own = rows.scenarios ? rows.scenarios[variable.key] : null; // la dispersion a alors ses propres graphiques
+    const margin80 = rows.margins && !own && !hiddenModels.has("marge") ? rows.margins[variable.key] : null;
     const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null])
-        .concat(margin80 ? [...margin80.bas, ...margin80.haut, ...(!band.length && rows.scenarios && rows.scenarios[variable.key] || []).flat()] : [], band.flatMap(point => point.fan[0]), variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
+        .concat(margin80 ? [...margin80.bas, ...margin80.haut] : [], band.map(point => point.median), variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
     const { lo, hi, ticks } = niceScale(variable.bars || variable.zero ? 0 : Math.min(...values), Math.max(...values), variable);
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
@@ -184,15 +185,10 @@ function chart(variable, rows) {
     });
     if (margin80) {
         const edge = list => list.map((value, i) => `${px(i)},${py(value)}`);
-        // avec l'ensemble, la marge n'a que ses contours : les deux couleurs ne se mélangent pas
-        if (band.length) [margin80.haut, margin80.bas].forEach(list => svg.append(svgEl("polyline", { points: edge(list).join(" "), fill: "none", stroke: FORECAST_COLOR, "stroke-width": 1.4, "stroke-dasharray": "5 4" })));
-        else if (rows.scenarios && rows.scenarios[variable.key]) drawFan(svg, rows.scenarios[variable.key].map((members, x) => ({ x, ...spread(members) })), px, py, FORECAST_COLOR);
-        else svg.append(svgEl("polygon", { points: [...edge(margin80.haut), ...edge(margin80.bas).reverse()].join(" "), fill: FORECAST_COLOR, opacity: 0.2 }));
+        svg.append(svgEl("polygon", { points: [...edge(margin80.haut), ...edge(margin80.bas).reverse()].join(" "), fill: FORECAST_COLOR, opacity: 0.2 }));
     }
     if (band.length) {
         const edge = value => band.map(point => `${px(point.x)},${py(value(point))}`);
-        // les bandes se superposent : plus on approche de la médiane, plus la couleur est dense
-        drawFan(svg, band, px, py, ENSEMBLE.color);
         svg.append(svgEl("polyline", { points: edge(point => point.median).join(" "), fill: "none", stroke: ENSEMBLE.color, "stroke-width": 2 }));
         band.forEach(point => {
             const dot = svgEl("circle", { cx: px(point.x), cy: py(point.median), r: 2.5, fill: ENSEMBLE.color });
@@ -385,41 +381,52 @@ async function loadEnsemble(rows) {
     } catch { return null; }
 }
 
-// Dispersion toutes les 3 h : la marge de la V1.1 et les scénarios de l'ensemble côte à côte, avec l'observation
-function dispersionChart(variable, rows) {
-    const margin80 = rows.margins && !hiddenModels.has("marge") ? rows.margins[variable.key] : null;
-    const own = rows.scenarios ? rows.scenarios[variable.key] : null;
-    const points = rows.ensemble.bands[variable.key].map(point => ({ ...point, i: Math.round(point.x + 0.5) })).filter(point => rows[point.i]);
-    const width = 420, height = 210, margin = { top: 14, right: 10, bottom: 28, left: 46 };
-    const seen = point => rows[point.i].obs && Number.isFinite(rows[point.i].obs[variable.key]) ? rows[point.i].obs[variable.key] : null;
-    const values = points.flatMap(point => [...point.fan[0], rows[point.i][variable.key], seen(point), ...(margin80 ? [margin80.bas[point.i], margin80.haut[point.i], ...(own ? own[point.i] : [])] : [])]).filter(Number.isFinite);
+// Boîtes à moustaches des scénarios toutes les 3 h, une par source : boîte du 1er au 3e quartile, trait à la médiane,
+// moustaches jusqu'aux scénarios extrêmes, observation en point blanc. sources : voir scenarioChart
+function boxChart(variable, rows, sources) {
+    const quantile = (sorted, q) => { const at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
+    // heures de PE-AROME s'il est là, sinon une heure sur trois
+    const ensemble = sources.find(source => source.name === ENSEMBLE.label);
+    const slots = (ensemble ? ensemble.points.map(point => Math.round(point.x + 0.5)) : rows.map((_, i) => i).filter(i => i % 3 === 0)).filter(i => rows[i]).map(i => {
+        const obs = rows[i].obs ? rows[i].obs[variable.key] : null;
+        return { i, obs: Number.isFinite(obs) ? obs : null, boxes: sources.map(source => {
+            const members = (source === ensemble ? source.points.find(point => Math.round(point.x + 0.5) === i) : source.points[i]).members, sorted = [...members].sort((a, b) => a - b);
+            return [0, 0.25, 0.5, 0.75, 1].map(q => quantile(sorted, q));
+        }) };
+    });
+    const width = 420, height = 230, margin = { top: 14, right: 10, bottom: 28, left: 46 };
+    const values = slots.flatMap(slot => [...slot.boxes.flat(), slot.obs]).filter(value => value !== null);
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
-    const slot = (width - margin.left - margin.right) / points.length, shift = Math.min(slot * 0.2, 12), box = Math.min(slot * 0.26, 14);
+    const step = (width - margin.left - margin.right) / slots.length, box = Math.min(step * 0.28, 15), shift = sources.length > 1 ? step * 0.21 : 0;
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
-    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : dispersion de la V1.1 et de PE-AROME toutes les 3 h` });
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : boîtes à moustaches des scénarios toutes les 3 h` });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     const text = value => value.toFixed(variable.digits);
-    points.forEach((point, k) => {
-        const x = margin.left + (k + 0.5) * slot, draw = (at, color, low, high, middle, title) => {
-            const group = svgEl("g", {});
-            group.append(svgEl("title", {}, title));
-            if (low !== null) group.append(svgEl("rect", { x: at - box / 2, width: box, y: py(high), height: Math.max(1, py(low) - py(high)), fill: color, opacity: 0.5 }));
-            group.append(svgEl("line", { x1: at - box * 0.75, x2: at + box * 0.75, y1: py(middle), y2: py(middle), stroke: color, "stroke-width": 2.5 }));
+    slots.forEach((slot, k) => {
+        const x = margin.left + (k + 0.5) * step;
+        if (k) svg.append(svgEl("line", { x1: x - step / 2, x2: x - step / 2, y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }));
+        slot.boxes.forEach(([low, q1, median, q3, high], j) => {
+            const at = x + (sources.length > 1 ? (j ? shift : -shift) : 0), color = sources[j].color, group = svgEl("g", { stroke: color, "stroke-width": 1.5 });
+            const line = (x1, y1, x2, y2, attrs = {}) => group.append(svgEl("line", { x1, y1, x2, y2, ...attrs }));
+            group.append(svgEl("title", {}, `${rows[slot.i].heure}, ${sources[j].title} : médiane ${text(median)} ${variable.unit}, moitié des scénarios de ${text(q1)} à ${text(q3)}, tous de ${text(low)} à ${text(high)}`));
+            line(at, py(q3), at, py(high)); line(at, py(q1), at, py(low));
+            line(at - box * 0.3, py(high), at + box * 0.3, py(high)); line(at - box * 0.3, py(low), at + box * 0.3, py(low));
+            group.append(svgEl("rect", { x: at - box / 2, width: box, y: py(q3), height: Math.max(1, py(q1) - py(q3)), fill: color, "fill-opacity": 0.35 }));
+            line(at - box / 2, py(median), at + box / 2, py(median), { "stroke-width": 3 });
             svg.append(group);
-        };
-        const forecast = rows[point.i][variable.key], [low, high] = margin80 ? [margin80.bas[point.i], margin80.haut[point.i]] : [null, null];
-        if (margin80 && own) svg.append(svgEl("line", { x1: x - shift, x2: x - shift, y1: py(Math.max(...own[point.i])), y2: py(Math.min(...own[point.i])), stroke: FORECAST_COLOR, "stroke-width": 1.4 }));
-        draw(x - shift, FORECAST_COLOR, low, high, forecast, `${point.heure} : V1.1 ${text(forecast)} ${variable.unit}${margin80 ? ` (${text(low)} à ${text(high)})` : ""}`);
-        svg.append(svgEl("line", { x1: x + shift, x2: x + shift, y1: py(point.fan[0][1]), y2: py(point.fan[0][0]), stroke: ENSEMBLE.color, "stroke-width": 1.4 }));
-        draw(x + shift, ENSEMBLE.color, ...point.fan[1], point.median, `${point.heure} : PE-AROME ${text(point.median)} ${variable.unit} (${point.fan[1].map(text).join(" à ")})`);
-        const value = seen(point);
-        if (value !== null) svg.append(svgEl("circle", { cx: x, cy: py(value), r: 3.5, fill: "#fff", stroke: "#252b33", "stroke-width": 1 }));
-        svg.append(svgEl("text", { x, y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${Number(point.heure.slice(11, 13))} h`));
+        });
+        if (slot.obs !== null) svg.append(svgEl("circle", { cx: x, cy: py(slot.obs), r: 4, fill: "#fff", stroke: "#252b33", "stroke-width": 1.2 }));
+        svg.append(svgEl("text", { x, y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${Number(rows[slot.i].heure.slice(11, 13))} h`));
     });
-    const card = el("article", undefined, "chart");
-    card.append(el("h3", `${variable.label} : dispersion (${variable.unit})`), svg,
-        el("p", "Orange : V1.1, violet : PE-AROME. Barre épaisse : 8 cas sur 10. Trait horizontal : prévision ou médiane. Trait fin : scénarios extrêmes. Point blanc : observation.", "note"));
+    const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend");
+    [...sources.map(source => [source.name === ENSEMBLE.label ? source.name : "V1.1", source.color]), ...(slots.some(slot => slot.obs !== null) ? [["Observations", "#fff"]] : [])].forEach(([name, color]) => {
+        const item = el("span", name, "legend-item");
+        item.style.setProperty("--c", color);
+        legend.append(item);
+    });
+    card.append(el("h3", `${variable.label} : boîtes à moustaches (${variable.unit})`), svg, legend,
+        el("p", "Boîte : la moitié des scénarios. Trait : la médiane. Moustaches : du scénario le plus bas au plus haut.", "note"));
     return card;
 }
 
@@ -564,8 +571,8 @@ async function showForecast(path) {
     const shown = VARIABLES.filter(variable => hasVariable(rows, variable));
     const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
     const redraw = () => chartsEl.replaceChildren(...shown.flatMap(variable => variable.angle ? [directionChart(rows)] : [chart(variable, rows),
-        ...(rows.ensemble && !hiddenModels.has(ENSEMBLE.key) && (rows.ensemble.bands[variable.key] || []).length ? [dispersionChart(variable, rows)] : []),
-        ...scenarioSources(variable, rows).map((source, _, all) => scenarioChart(variable, rows, source, all))]), rainTotalChart(rows));
+        ...scenarioSources(variable, rows).map((source, _, all) => scenarioChart(variable, rows, source, all)),
+        ...(scenarioSources(variable, rows).length ? [boxChart(variable, rows, scenarioSources(variable, rows))] : [])]), rainTotalChart(rows));
     showSeries(rows, redraw);
     redraw();
     tableEl.replaceChildren(dataTable(
