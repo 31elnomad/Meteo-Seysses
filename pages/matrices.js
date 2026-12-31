@@ -27,12 +27,15 @@
     const MISSING = "#8a8f95", WHITE = "#ffffff", BLUE = "#3b3bff", RED = "#ff3b3b";
     const HIT = "#1a8a5a", MISS = "#d6336c", FALSE_ALARM = "#f2a600";
 
+    // Raccourci : élément de la page d'après son identifiant
     const byId = id => document.getElementById(id);
     const viewEl = byId("matrix-view"), variableEl = byId("matrix-variable"), runEl = byId("matrix-run"), otherEl = byId("matrix-other"), groupEl = byId("matrix-group");
     const chartsEl = byId("matrix-charts"), legendEl = byId("matrix-legend"), detailEl = byId("matrix-detail"), noteEl = byId("matrix-note");
     const cache = {};
     const french = (value, digits = 1) => value.toFixed(digits).replace(".", ",");
+    // La valeur existe-t-elle ?
     const known = value => value !== null && value !== undefined;
+    // Date « AAAA-MM-JJ HH » -> nombre d'heures, pour calculer des écarts
     const time = text => Date.UTC(+text.slice(0, 4), +text.slice(5, 7) - 1, +text.slice(8, 10), +text.slice(11, 13)) / 3600000;
 
     // bleu – blanc – rouge pour x dans [-1, 1]
@@ -41,6 +44,7 @@
         const fade = Math.round(255 * (1 - Math.abs(v)));
         return v < 0 ? `rgb(${fade},${fade},255)` : `rgb(255,${fade},${fade})`;
     };
+    // Écart entre deux valeurs ; pour une direction, il reste entre -180° et 180°
     const gap = (variable, a, b) => {
         const diff = a - b;
         return variable.angle ? ((diff + 180) % 360 + 360) % 360 - 180 : Math.round(diff * 100) / 100;
@@ -48,6 +52,7 @@
 
     // Une ligne par émission : prévu, observé et persistance (dernière heure observée) pour les 25 échéances
     const rowsOf = (list, key, run) => list.flatMap(data => monthRows(data, key, run));
+    // Lignes d'un mois, pour un réseau donné ou tous
     function monthRows(data, key, run) {
         const start = time(data.debut), observed = data.observe[key], { other } = data;
         // comparé à AROME ou ARPEGE : seulement les prévisions que les deux ont en commun
@@ -62,10 +67,12 @@
             });
     }
 
+    // Couples [prévu, observé] où les deux valeurs existent
     function pairs(rows, source) {
         return rows.flatMap(row => row[source].map((value, lead) => [value, row.observed[lead]]).filter(([a, b]) => known(a) && known(b)));
     }
 
+    // Légende sous les menus
     function legend(items) {
         legendEl.replaceChildren(...items.map(([color, text]) => {
             const item = document.createElement("span"), box = document.createElement("i");
@@ -122,6 +129,7 @@
         });
     }
 
+    // Étiquettes et traits de séparation des jours
     function dateAxis(rows) {
         const labels = {}, lines = {};
         const days = [...new Set(rows.map(row => row.emission.slice(0, 10)))];
@@ -134,9 +142,12 @@
         return { labels, lines };
     }
 
+    // Racine de la moyenne des carrés des écarts
     const rmse = list => Math.sqrt(list.reduce((sum, d) => sum + d * d, 0) / list.length);
+    // Phrase affichée quand on touche une case
     const describe = (row, lead, source, variable) => {
         const target = new Date((time(row.emission) + lead) * 3600000).toISOString();
+        // Valeur avec son unité
         const show = value => known(value) ? `${french(value, variable.angle ? 0 : 1)} ${variable.unit}` : "pas de donnée";
         return `Émise le ${row.emission.slice(8, 10)}/${row.emission.slice(5, 7)} à ${row.emission.slice(11, 13)} h, pour le ${target.slice(8, 10)}/${target.slice(5, 7)} à ${target.slice(11, 13)} h (+${lead} h) : `
             + `${source === "model" ? "prévu" : SOURCES[1][1]} ${show(row[source][lead])}, observé ${show(row.observed[lead])}.`;
@@ -145,14 +156,18 @@
 
     // Une colonne par mois (année ou total) ou par réseau ; chaque case résume toutes ses prévisions
     const PURPLE = [107, 63, 160], GREEN = [26, 138, 90];
+    // Couleur plus ou moins intense, du blanc à la couleur donnée
     const fade = ([r, g, b], share) => `rgb(${[r, g, b].map(c => Math.round(255 + (c - 255) * share)).join(",")})`;
+    // Mois en toutes lettres
     const monthName = month => `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+    // Matrice résumée : une colonne par mois ou par réseau
     function drawGroups(data, view) {
         const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : column(), variable = VARS[key];
         const byRun = groupEl.value === "reseau";
         const all = byRun ? rowsOf(data, key, "") : null;
         const groups = byRun ? [...new Set(all.map(row => row.emission.slice(11, 13)))].sort() : data.map(item => item.emissions[0].slice(0, 7));
         const rows = byRun ? groups.map(run => all.filter(row => row.emission.slice(11, 13) === run)) : data.map(item => monthRows(item, key, runEl.value));
+        // Nom d'une colonne : un réseau ou un mois
         const groupName = group => byRun ? `réseau de ${group} h` : monthName(group);
         const scale = variable.scale / 2;
         if (view === "erreur") {
@@ -162,6 +177,7 @@
         } else {
             legend([[`linear-gradient(90deg, #fff, rgb(${GREEN}))`, "CSI, de 0 à 100 % (parfait)"], [MISSING, "Ni prévu ni observé"]]);
         }
+        // Résumé d'une case : biais, part d'heures justes ou CSI
         const summary = list => {
             if (!list.length) return null;
             if (view === "seuil") {
@@ -173,6 +189,7 @@
                 : { value: gaps.reduce((sum, d) => sum + d, 0) / gaps.length, rmse: rmse(gaps) };
         };
         const digits = variable.angle ? 0 : 2;
+        // Ce résumé, en toutes lettres
         const text = result => !result ? "aucun cas" : view === "erreur"
             ? `erreur moyenne ${result.value < 0 ? "−" : "+"}${french(Math.abs(result.value), digits)} ${variable.unit}, RMSE ${french(result.rmse, digits)} ${variable.unit}`
             : `${Math.round(100 * result.value)} % ${view === "juste" ? "d'heures justes" : "de CSI"}`;
@@ -194,6 +211,7 @@
         });
     }
 
+    // Matrice détaillée : une colonne par prévision
     function drawVariable(data, view) {
         const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : column(), variable = VARS[key];
         const rows = rowsOf(data, key, runEl.value);
@@ -225,8 +243,10 @@
         });
     }
 
+    // Corrélation entre prévu et observé ; null s'il y a moins de 12 cas
     function correlation(list) {
         if (list.length < 12) return null;
+        // Moyenne d'une colonne
         const mean = i => list.reduce((sum, pair) => sum + pair[i], 0) / list.length;
         const ma = mean(0), mb = mean(1);
         let ab = 0, aa = 0, bb = 0;
@@ -234,6 +254,7 @@
         return aa > 1e-9 && bb > 1e-9 ? ab / Math.sqrt(aa * bb) : null;
     }
 
+    // Matrice des corrélations : une colonne par variable
     function drawCorrelation(data) {
         legend([["linear-gradient(90deg, #00f, #fff, #f00)", "de −1 (inversée) à +1 (bonne)"], [MISSING, "Non calculable"]]);
         const keys = Object.keys(VARS).filter(key => !VARS[key].angle);
@@ -250,6 +271,7 @@
 
     // La variable est celle choisie dans la page ; seul le seuil se choisit ici
     const column = () => window.scoreColumn || "Temperature";
+    // Met à jour les menus selon la vue et la variable
     function fillVariables() {
         const events = Object.entries(EVENTS).filter(([, item]) => item.key === column()), previous = variableEl.value;
         variableEl.replaceChildren(...events.map(([value, item]) => new Option(item.label, value)));
@@ -261,8 +283,11 @@
 
     // Prévisions AROME ou ARPEGE d'un mois, avec la position de chaque émission
     const otherCache = {};
+    // Télécharge un fichier une seule fois ; null s'il manque
     const read = path => otherCache[path] ??= fetch(`${FOLDER}/${path}`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    // Mois disponibles pour AROME ou ARPEGE
     const otherMonths = async name => await read(`${name}/index.json`) || [];
+    // Prévisions d'un mois d'AROME ou d'ARPEGE
     const loadOther = async (name, month) => {
         const data = await read(`${name}/${month}.json`);
         return data && { ...data, position: new Map(data.emissions.map((emission, i) => [emission, i])) };
@@ -281,6 +306,7 @@
         return months.filter(month => wanted.includes(month));
     }
     let request = 0;
+    // Charge la période et dessine la vue choisie
     async function show() {
         if (!byId("matrix-box").open) return; // replié : dessiné à l'ouverture, quand la largeur est connue
         const mine = ++request, month = period;
@@ -328,6 +354,7 @@
         chartsEl.querySelectorAll(".scroll").forEach(node => { node.scrollLeft = month === months[months.length - 1] ? node.scrollWidth : 0; });
     }
 
+    // Point de départ : remplit les menus et écoute leurs changements
     async function start() {
         const response = await fetch(`${FOLDER}/index.json`, { cache: "no-cache" });
         if (!response.ok) throw new Error("Les matrices seront disponibles après la prochaine prévision.");

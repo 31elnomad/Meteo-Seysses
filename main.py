@@ -1,3 +1,10 @@
+"""Récupère les relevés Netatmo jour par jour et écrit data/AAAA/MM/AAAA-MM-JJ.csv (une ligne toutes les 5 min).
+
+Les appels à Netatmo sont dans scripts/getdata_2.py ; ici on assemble les modules et on ajoute les grandeurs calculées
+(point de rosée, température ressentie, cumuls de pluie).
+
+Usage : python main.py [début] [fin]   (dates AAAA-MM-JJ ; sans date, la veille)
+"""
 import os
 import re
 import sys
@@ -71,6 +78,7 @@ def save_day(day):
     print(f"{day} : {len(table)} lignes, {table.shape[1]} colonnes -> {path}")
 
 def parse(d):
+    """Texte « AAAA-MM-JJ » -> date."""
     return datetime.strptime(d, "%Y-%m-%d").date()
 
 def clean(name):

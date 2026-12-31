@@ -4,18 +4,26 @@ const DATA = "../data", HOUR = 3600000, SPAN = 24;
 const AROME = "#4da3ff", V11 = "#ff8c1a", PE = "#c792ff", SVG_NS = "http://www.w3.org/2000/svg";
 const now = Date.now(), start = Math.floor(now / HOUR) * HOUR, end = start + SPAN * HOUR;
 
+// Crée un élément HTML : balise, texte et classe CSS facultatifs
 const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
+// Crée un élément SVG (trait, texte, rectangle…) avec ses attributs
 const svgEl = (tag, attrs, text) => { const node = document.createElementNS(SVG_NS, tag); Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v)); if (text !== undefined) node.textContent = text; return node; };
 const num = (value, digits = 0) => value.toFixed(digits).replace(".", ",").replace(/^-(0(?:,0+)?)$/, "$1").replace("-", "−");
+// Nombre sur deux chiffres : 7 -> « 07 »
 const two = value => String(value).padStart(2, "0");
+// Date « AAAA-MM-JJ HH:MM » -> instant en millisecondes, à l'heure de l'appareil
 const local = text => new Date(text.replace(" ", "T")).getTime();
+// Heure en clair : « 15 h »
 const hourText = t => `${new Date(t).getHours()} h`;
 const known = Number.isFinite;
+// Transforme un fichier CSV en liste d'objets, une ligne = un objet ; les nombres sont convertis
 const parseCsv = text => {
     const [head, ...lines] = text.trim().split(/\r?\n/), names = head.split(",");
     return lines.map(line => Object.fromEntries(line.split(",").map((v, i) => [names[i], v === "" || isNaN(Number(v)) ? v : Number(v)])));
 };
+// Télécharge un fichier du dossier data ; erreur s'il n'existe pas
 const get = async path => { const response = await fetch(`${DATA}/${path}`, { cache: "no-cache" }); if (!response.ok) throw new Error(path); return response; };
+// Quantile q (0 à 1) d'une liste : 0,5 donne la médiane
 const quantile = (list, q) => { const s = [...list].sort((a, b) => a - b), at = q * (s.length - 1), i = Math.floor(at); return s[i] + (at - i) * ((s[i + 1] ?? s[i]) - s[i]); };
 
 // --- données ---
@@ -37,12 +45,14 @@ async function loadArome() {
     }
     return null;
 }
+// Scénarios PE-AROME de température et de pluie, du dernier réseau qui couvre la période
 async function loadEnsemble() {
     try {
         const index = await (await get("modeles/pe-arome/index.json")).json();
         for (const [leave, path] of index.reverse().slice(0, 3)) {
             const data = await (await get(`modeles/pe-arome/${path}`)).json(), times = data.heures.map(local);
             if (!data.Rain || times[times.length - 1] < end - 6 * HOUR) continue;
+            // Scénarios d'une variable, avec leur heure
             const pick = name => times.map((t, i) => ({ t, members: data[name][i] }));
             return { run: local(leave), temperature: pick("Temperature").filter(p => p.t >= start && p.t <= end),
                 rain: pick("Rain").filter(p => p.t - 1.5 * HOUR >= start && p.t <= end) }; // cumul des 3 h qui précèdent t
@@ -50,11 +60,13 @@ async function loadEnsemble() {
     } catch { /* sans ensemble : la page reste utile */ }
     return null;
 }
+// Dernière prévision V1.1, avec ses 25 scénarios de température et de pluie
 async function loadOwn() {
     try {
         const path = (await (await get("previsions/index.json")).json()).pop();
         const rows = parseCsv(await (await get(`previsions/${path}`)).text()).map((row, i) => ({ ...row, i, t: local(row.heure) })).filter(row => row.t >= start && row.t < end);
         const margins = await get(`previsions/marges/${path.replace(".csv", ".json")}`).then(r => r.json()).catch(() => ({}));
+        // Scénarios d'une variable pour les heures à venir ; null s'il n'y en a pas
         const pick = name => margins.scenarios && margins.scenarios[name] ? rows.map(row => margins.scenarios[name][row.i]).filter(Boolean) : null;
         return rows.length ? { issue: local(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`), rows, members: pick("Temperature"), rain: pick("Rain") } : null;
     } catch { return null; }
@@ -72,14 +84,17 @@ function weather({ cloud, low, rain, snow, code, day }) {
     if (code === 45 || code === 48) return { icon: "fog", sky, text: "Brouillard" };
     return { icon: sky, sky, text: { clear: day ? "Soleil" : "Ciel clair", few: "Peu nuageux", veil: "Voilé", cloudy: "Nuageux", overcast: "Couvert" }[sky] };
 }
+// Dessine le pictogramme : soleil ou lune, nuages, puis gouttes, flocons ou éclair
 function pictogram(state, day) {
     const svg = svgEl("svg", { viewBox: "0 0 48 48", role: "img", "aria-label": state.text }), add = (tag, attrs) => svg.append(svgEl(tag, attrs));
+    // Soleil le jour, croissant de lune la nuit
     const star = (x, y, r) => {
         if (day) {
             for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; add("line", { x1: x + Math.cos(a) * (r + 2.5), y1: y + Math.sin(a) * (r + 2.5), x2: x + Math.cos(a) * (r + 6), y2: y + Math.sin(a) * (r + 6), stroke: "#ffc845", "stroke-width": 2.2, "stroke-linecap": "round" }); }
             add("circle", { cx: x, cy: y, r, fill: "#ffc845" });
         } else add("path", { d: `M${x + r * 0.35} ${y - r} A${r} ${r} 0 1 0 ${x + r} ${y + r * 0.35} A${r * 0.85} ${r * 0.85} 0 0 1 ${x + r * 0.35} ${y - r}Z`, fill: "#dfe6f2" });
     };
+    // Nuage de taille k, posé au point (x, y)
     const cloud = (x, y, k, fill) => add("path", { d: `M${x} ${y} h${22 * k} a${6 * k} ${6 * k} 0 0 0 ${0.5 * k} ${-12 * k} a${9 * k} ${9 * k} 0 0 0 ${-17 * k} ${-3 * k} a${7.5 * k} ${7.5 * k} 0 0 0 ${-5.5 * k} ${15 * k}Z`, fill });
     const wet = ["rain", "snow", "storm"].includes(state.icon), base = wet ? 30 : 36;
     if (state.icon === "clear") star(24, 24, 10);
@@ -97,7 +112,9 @@ function pictogram(state, day) {
     }
     return svg;
 }
+// Petite flèche de vent seule, pour les cases
 const arrow = (direction, size, color) => { const svg = svgEl("svg", { viewBox: "-8 -8 16 16", width: size, height: size, "aria-hidden": "true" }); svg.append(arrowPath(0, 0, 6.5, direction, color)); return svg; };
+// Flèche de vent dans un dessin ; elle montre où va le vent
 const arrowPath = (x, y, h, direction, color) => svgEl("path", { d: `M0 ${-h} L0 ${h} M${-h * 0.55} ${h * 0.35} L0 ${h} L${h * 0.55} ${h * 0.35}`, transform: `translate(${x} ${y}) rotate(${direction})`, stroke: color, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" });
 
 // --- affichage ---
@@ -118,6 +135,7 @@ function hourStrip(hours) {
 
 // Nuit, matin, après-midi, soirée : le temps dominant de chaque période
 function periods({ hours }, ensemble) {
+    // Moment de la journée d'une heure donnée
     const part = t => { const h = new Date(t).getHours(); return h < 6 || h >= 22 ? "Nuit" : h < 12 ? "Matin" : h < 18 ? "Après-midi" : "Soirée"; };
     const groups = [];
     hours.forEach(hour => { const name = part(hour.t), last = groups[groups.length - 1]; if (last && last.name === name) last.hours.push(hour); else groups.push({ name, hours: [hour] }); });
@@ -143,6 +161,7 @@ function periods({ hours }, ensemble) {
     }));
 }
 
+// Les quatre chiffres clés : minimum, maximum, pluie, rafale maximale
 function cards(arome, ensemble, own) {
     const { hours } = arome, by = (key, best) => hours.reduce((a, b) => best(b[key], a[key]) ? b : a), low = by("temperature", (a, b) => a < b), high = by("temperature", (a, b) => a > b), gust = by("gust", (a, b) => a > b);
     const rain = hours.reduce((sum, hour) => sum + hour.rain, 0), list = [["Minimum", `${num(low.temperature)} °C`, `vers ${hourText(low.t)}`], ["Maximum", `${num(high.temperature)} °C`, `vers ${hourText(high.t)}`]];
@@ -155,6 +174,7 @@ function cards(arome, ensemble, own) {
 }
 
 let showOwn = true;
+// Graphique d'évolution : température, pluie, rafales et direction, sur le même axe des heures
 function meteogram(arome, ensemble, ownData) {
     const { hours } = arome, own = showOwn ? ownData : null;
     const width = 420, left = 34, right = 8, px = t => left + (t - start) / (end - start) * (width - left - right), slot = (width - left - right) / SPAN;
@@ -162,6 +182,7 @@ function meteogram(arome, ensemble, ownData) {
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Évolution sur 24 h : température, pluie, rafales et direction du vent" });
     const text = (x, y, value, attrs = {}) => svg.append(svgEl("text", { x, y, "font-size": 11, fill: "#b7c0ca", ...attrs }, value));
     hours.filter(hour => !hour.day).forEach(hour => Object.values(panels).forEach(([y, h]) => svg.append(svgEl("rect", { x: px(hour.t), y, width: slot + 0.4, height: h, fill: "#1f252c" }))));
+    // Échelle d'une partie du graphique : dessine les graduations et renvoie la fonction de position verticale
     const scale = (values, [y, h], steps, floor) => { // échelle et graduations
         const min = floor ?? Math.min(...values), max = Math.max(...values), step = steps.find(s => Math.ceil(max / s) - Math.floor(min / s) <= 4) || steps[steps.length - 1];
         const lo = Math.floor(min / step) * step, hi = Math.max(lo + step, Math.ceil(max / step) * step), py = v => y + (1 - (v - lo) / (hi - lo)) * h;
@@ -169,6 +190,7 @@ function meteogram(arome, ensemble, ownData) {
         return py;
     };
     const line = (points, color, attrs = {}) => svg.append(svgEl("polyline", { points: points.map(([x, y]) => `${x},${y}`).join(" "), fill: "none", stroke: color, "stroke-width": 2.2, "stroke-linejoin": "round", ...attrs }));
+    // Titre au-dessus d'une partie du graphique
     const title = (y, value) => text(left, y - 8, value, { "font-size": 13, "font-weight": 600, fill: "#e6e6e6" });
     const ownRows = own ? own.rows : [], middle = t => px(t + HOUR / 2);
 
@@ -213,6 +235,7 @@ function meteogram(arome, ensemble, ownData) {
     // toucher ou survoler : les valeurs de l'heure s'écrivent au-dessus du graphique
     const cursor = svgEl("line", { y1: panels.t[0], y2: panels.dir[0] + panels.dir[1], stroke: "#fff", "stroke-width": 1, visibility: "hidden" }), reader = document.getElementById("reader");
     svg.append(cursor);
+    // Affiche les valeurs de l'heure touchée ou survolée
     const read = event => {
         const box = svg.getBoundingClientRect(), t = start + ((event.clientX - box.left) / box.width * width - left) / (width - left - right) * (end - start);
         const hour = hours[Math.min(hours.length - 1, Math.max(0, Math.floor((t - start) / HOUR)))], mine = ownRows.find(row => row.t === hour.t);
@@ -228,14 +251,17 @@ function meteogram(arome, ensemble, ownData) {
 }
 
 let allRisks = false;
+// Tableau des risques : part des scénarios qui dépassent chaque seuil
 function risks(ensemble, own) {
     const totals = ensemble && ensemble.rain.length ? ensemble.rain[0].members.map((_, k) => ensemble.rain.reduce((sum, p) => sum + p.members[k], 0)) : null;
     // minimum et maximum de chaque scénario : liste d'heures × scénarios
     const extremes = table => table && table.length ? table[0].map((_, k) => { const values = table.map(row => row[k]); return [Math.min(...values), Math.max(...values)]; }) : null;
     const pe = extremes(ensemble && ensemble.temperature.map(p => p.members)), mine = extremes(own && own.members);
     const myTotals = own && own.rain && own.rain.length ? own.rain[0].map((_, k) => own.rain.reduce((sum, hour) => sum + hour[k], 0)) : null;
+    // Part, en %, des éléments d'une liste qui remplissent une condition
     const share = (list, test) => list ? Math.round(list.filter(test).length / list.length * 100) : null;
     const rain = [["Pluie (≥ 0,2 mm)", 0.2, true], ...[1, 5, 10, 20, 50].map(mm => [`Plus de ${mm} mm`, mm])].map(([label, mm, from]) => [label, [[share(totals, v => from ? v >= mm : v > mm), PE], [share(myTotals, v => from ? v >= mm : v > mm), V11]]]);
+    // Ligne de risque de température, pour PE-AROME puis la V1.1
     const heat = (label, test) => [label, [[share(pe, test), PE], [share(mine, test), V11]]];
     const groups = [["Pluie", "total sur la période", rain],
         ["Froid", "température", [heat("Gel (min < 0 °C)", ([a]) => a < 0), heat("Min < −5 °C", ([a]) => a < -5), heat("Min < −10 °C", ([a]) => a < -10), heat("Sans dégel (max < 0 °C)", ([, b]) => b < 0)]],
@@ -269,11 +295,13 @@ function risks(ensemble, own) {
     }
 }
 
+// Point de départ : charge les trois sources en parallèle, puis remplit la page
 async function init() {
     const status = document.getElementById("status"), [arome, ensemble, own] = await Promise.all([loadArome(), loadEnsemble(), loadOwn()]);
     document.getElementById("period").textContent = `De ${hourText(start)} aujourd'hui à ${hourText(end)} demain, à Seysses.`;
     if (arome) { periods(arome, ensemble); hourStrip(arome.hours); cards(arome, ensemble, own); meteogram(arome, ensemble, own); }
     risks(ensemble, own);
+    // Heure UTC d'un réseau : « 09Z »
     const zulu = t => `${new Date(t).toISOString().slice(11, 13)}Z`;
     status.textContent = [arome ? `AROME ${zulu(arome.run)}` : "AROME indisponible", ensemble ? `PE-AROME ${zulu(ensemble.run)}` : "PE-AROME indisponible", own ? `V1.1 de ${hourText(own.issue)}` : "V1.1 indisponible"].join(" · ");
 }

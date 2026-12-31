@@ -30,6 +30,7 @@ WIND_VARIABLES = {"WindStrength": "wind_speed_10m", "WindAngle": "wind_direction
 
 
 def get(path, **params):
+    """Interroge Open-Meteo et renvoie sa réponse ; trois essais en cas de panne."""
     url = f"{API}/{path}" + (f"?{urllib.parse.urlencode(params, safe=',')}" if params else "")
     for attempt in range(3):
         try:
@@ -47,6 +48,7 @@ def last_run(model):
 
 
 def fetch(model, variables, run):
+    """Variables d'un modèle toutes les 15 min, sur les 6 h qui suivent le départ du réseau."""
     data = get("v1/forecast", latitude=LAT, longitude=LON, models=model, timezone="GMT", past_minutely_15=24,
                forecast_minutely_15=32, minutely_15=",".join(variables.values()))["minutely_15"]
     table = pd.DataFrame({name: pd.to_numeric(pd.Series(data.get(key)), errors="coerce") for name, key in variables.items()})
@@ -73,6 +75,7 @@ def fetch_old(run):
 
 
 def path_of(run):
+    """Chemin du fichier d'un réseau."""
     return OUT / f"{run:%Y}" / f"{run:%m}" / f"{run:%Y-%m-%d_%H}Z.csv"
 
 
@@ -90,6 +93,7 @@ def save(run, table):
 
 
 def main():
+    """Enregistre le dernier réseau, rattrape ceux qui manquent et met à jour la liste du mois."""
     run = last_run(MODEL)
     if path_of(run).exists():
         print(f"{path_of(run).name} : déjà enregistré")

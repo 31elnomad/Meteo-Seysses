@@ -1,5 +1,9 @@
 "use strict";
 
+// Page Observations : charge les relevés (data/AAAA/MM/AAAA-MM-JJ.csv) de la période choisie,
+// puis dessine les graphiques, les roses des vents, les comparaisons aux autres années et le tableau.
+// Point de départ : render(), plus bas, appelée à l'ouverture et à chaque changement de période.
+
 const DATA_ROOT = "../data";
 const FIRST_DATA_YEAR = 2023;
 const PERIODS = ["quotidien", "mensuel", "annuel", "personnalise"];
@@ -39,10 +43,12 @@ const rangeEnd = document.getElementById("range-end");
 const status = document.getElementById("status");
 const charts = document.getElementById("charts");
 
+// Nombre sur deux chiffres : 7 -> « 07 »
 function pad(value) {
     return String(value).padStart(2, "0");
 }
 
+// Date, mois et année d'aujourd'hui
 function todayParts() {
     const now = new Date();
     return {
@@ -52,12 +58,14 @@ function todayParts() {
     };
 }
 
+// Période au chargement : celle de l'adresse de la page, sinon la journée en cours
 function setDefaultPeriod() {
     const requested = new URLSearchParams(location.search).get("periode");
     periodType.value = PERIODS.includes(requested) ? requested : "quotidien";
     updatePeriodInput(false);
 }
 
+// Adapte le formulaire à la période choisie : jour, mois, année ou dates libres
 function updatePeriodInput(resetValue) {
     const custom = periodType.value === "personnalise";
     document.getElementById("month-field").classList.toggle("hidden-field", !custom && periodType.value !== "annuel");
@@ -73,6 +81,7 @@ function updatePeriodInput(resetValue) {
     if (custom) {
         const query = new URLSearchParams(location.search);
         const today = todayParts().date;
+        // La date est-elle bien écrite « AAAA-MM-JJ » ?
         const valid = value => /^\d{4}-\d{2}-\d{2}$/.test(value || "");
         rangeStart.min = rangeEnd.min = `${FIRST_DATA_YEAR}-01-01`;
         if (resetValue || !rangeEnd.value) {
@@ -113,6 +122,7 @@ function updatePeriodInput(resetValue) {
     }
 }
 
+// Transforme un fichier CSV en liste d'objets, une ligne = un objet ; les nombres sont convertis
 function parseCsv(text) {
     const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(Boolean);
     if (lines.length < 2) return [];
@@ -129,12 +139,14 @@ function parseCsv(text) {
     });
 }
 
+// Chemin du fichier d'un jour
 function csvPath(date) {
     const year = date.slice(0, 4);
     const month = date.slice(5, 7);
     return `${DATA_ROOT}/${year}/${month}/${date}.csv`;
 }
 
+// Toutes les dates d'une période
 function getDates(period, selected) {
     if (period === "quotidien") return [selected];
     let year;
@@ -168,6 +180,7 @@ const LEGACY_COLUMNS = {
     "Pluie 6h": "Rain_6h", "Pluie 12h": "Rain_12h", "Pluie 24h": "Rain_24h"
 };
 
+// Traduit les colonnes des anciens fichiers, écrites en français
 function normalizeRows(rows) {
     if (!rows.length || !("Date" in rows[0])) return rows;
     return rows.map(row => {
@@ -178,6 +191,7 @@ function normalizeRows(rows) {
     });
 }
 
+// Relevés d'un jour ; null si le fichier n'existe pas
 async function loadDay(date) {
     const response = await fetch(csvPath(date));
     if (response.status === 404) return null;
@@ -195,9 +209,11 @@ function addHumidex(rows) {
     return rows;
 }
 
+// Charge tous les jours d'une période, 12 à la fois
 async function loadPeriod(dates) {
     const results = new Array(dates.length);
     let nextIndex = 0;
+    // Prend le prochain jour à charger, jusqu'au dernier
     async function worker() {
         while (nextIndex < dates.length) {
             const index = nextIndex++;
@@ -208,16 +224,19 @@ async function loadPeriod(dates) {
     return results;
 }
 
+// Valeurs numériques d'une colonne, sans les trous
 function finiteValues(rows, key) {
     return rows.map(row => row[key]).filter(Number.isFinite);
 }
 
+// Part de chaque direction parmi les relevés
 function directionShares(rows, key) {
     const counts = DIRECTIONS.map(direction => rows.filter(row => row[key] === direction).length);
     const total = counts.reduce((sum, count) => sum + count, 0);
     return total ? counts.map(count => count / total) : null;
 }
 
+// Rafale maximale dans chaque direction
 function maxStrengthByDirection(rows, angleKey, strengthKey) {
     return DIRECTIONS.map(direction => {
         const strengths = rows.filter(row => row[angleKey] === direction).map(row => row[strengthKey]).filter(Number.isFinite);
@@ -228,6 +247,7 @@ function maxStrengthByDirection(rows, angleKey, strengthKey) {
 // 50 teintes, du violet (0 km/h) au rouge (70 km/h)
 const GUST_SCALE_MAX = 70;
 const COLOR_STEPS = 50;
+// Couleur d'une valeur, du violet (0) au rouge (maximum)
 function paletteColor(value, scaleMax) {
     const step = Math.min(COLOR_STEPS - 1, Math.floor(Math.max(0, value) / scaleMax * COLOR_STEPS));
     return `hsl(${Math.round(270 * (1 - step / (COLOR_STEPS - 1)))}, 85%, 55%)`;
@@ -235,6 +255,7 @@ function paletteColor(value, scaleMax) {
 // Mensuel / annuel : même palette pour la part des rafales, de 0 à 60 %
 const SHARE_SCALE_MAX = 0.6;
 
+// Résume des relevés : moyenne, minimum et maximum de chaque variable, pluie totale, directions
 function aggregateDay(rows) {
     const values = {};
     const rainSamples = finiteValues(rows, "Rain");
@@ -263,6 +284,7 @@ function aggregateDay(rows) {
     return values;
 }
 
+// Points à tracer : un par relevé, par heure, par jour ou par mois selon la période
 function buildPoints(period, dates, dailyRows) {
     if (period === "quotidien") {
         return (dailyRows[0] || []).map((row, index) => ({
@@ -308,6 +330,7 @@ function buildPoints(period, dates, dailyRows) {
     });
 }
 
+// Crée un élément avec ses attributs ou son texte
 function element(name, attributes = {}, text = null) {
     const node = document.createElementNS(SVG_NS, name);
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
@@ -317,14 +340,17 @@ function element(name, attributes = {}, text = null) {
 
 // Sur un petit écran, le dessin est moins large : une fois mis à l'échelle, les textes gardent une taille lisible
 const NARROW_SCREEN = 600;
+// L'écran est-il étroit (téléphone) ?
 const isNarrow = () => typeof window !== "undefined" && window.innerWidth < NARROW_SCREEN;
 const chartWidth = (wide = 560) => isNarrow() ? 360 : wide;
+// Nombre écrit sur un axe, à la française
 const axisNumber = value => (Math.round(value * 100) / 100).toLocaleString("fr-FR", { useGrouping: false });
 
 // Étiquettes de l'axe horizontal : heures rondes pour un jour de relevés, sinon une étiquette régulière sans chevauchement
 function axisLabels(points, period, plotWidth) {
     const room = Math.max(2, Math.min(8, Math.floor(plotWidth / (Math.max(0, ...points.map(point => point.label.length)) * 7 + 12))));
     if (period === "quotidien" && points.length > 1 && points.every(point => /^\d{2}:\d{2}$/.test(point.label))) {
+        // Heure d'un point
         const hourOf = point => Number(point.label.slice(0, 2));
         const first = hourOf(points[0]);
         const last = hourOf(points[points.length - 1]);
@@ -354,6 +380,7 @@ const EXTRA_LINES = {
 };
 const shownExtras = new Set(["rosee"]);
 
+// Carte de température, avec les boutons point de rosée, windchill et humidex
 function temperatureCard(points, period) {
     const series = SERIES[0], daily = period === "quotidien", choices = EXTRA_LINES[daily ? "quotidien" : "periode"];
     const table = {
@@ -396,6 +423,7 @@ function halfHours(points) {
     });
 }
 
+// Graphique d'une variable : courbes pour une journée, moyenne et amplitude pour un mois ou une année
 function createChart(series, points, period) {
     const width = chartWidth();
     const height = 270;
@@ -496,6 +524,7 @@ function createChart(series, points, period) {
         minimum -= padding;
         maximum += padding;
     }
+    // Position verticale d'une valeur
     const y = value => margin.top + (maximum - value) / (maximum - minimum) * plotHeight;
     // Les barres sont centrées dans leur case, pour ne pas déborder sur l'axe
     const x = index => margin.left + (rangeChart ? (index + 0.5) * plotWidth / points.length
@@ -593,6 +622,7 @@ const THRESHOLDS = [
     { label: "Pluie ≥ 50", test: day => day.rain >= 50, color: "#6a1b9a" }
 ];
 
+// Compte, mois par mois, les jours qui remplissent chaque condition (Tn < 0 °C, pluie…)
 function thresholdCounts(dates, dailyRows) {
     const months = [...new Set(dates.map(date => date.slice(0, 7)))];
     const perMonth = months.map(() => THRESHOLDS.map(() => 0));
@@ -609,11 +639,13 @@ function thresholdCounts(dates, dailyRows) {
     return { months, perMonth, totals: THRESHOLDS.map((_, i) => perMonth.reduce((sum, row) => sum + row[i], 0)) };
 }
 
+// Mois abrégé : « juil. 26 »
 function monthLabel(month) {
     const [year, number] = month.split("-").map(Number);
     return new Date(Date.UTC(year, number - 1, 1)).toLocaleDateString("fr-FR", { month: "short", year: "2-digit", timeZone: "UTC" });
 }
 
+// Barres du nombre de jours par seuil et par mois, avec le cumul
 function createThresholdChart(title, indices, dates, dailyRows) {
     const width = chartWidth();
     const height = 300;
@@ -652,10 +684,12 @@ function createThresholdChart(title, indices, dates, dailyRows) {
     }
     const step = highest <= 10 ? 2 : highest <= 20 ? 5 : 10;
     const maximum = Math.ceil(highest / step) * step;
+    // Position verticale d'une valeur
     const y = value => margin.top + (maximum - value) / maximum * plotHeight;
     const cumulative = indices.map(index => perMonth.reduce((list, row) => [...list, (list[list.length - 1] || 0) + row[index]], []));
     const cumulStep = Math.max(1, Math.ceil(Math.max(...cumulative.map(list => list[list.length - 1])) / 5));
     const cumulMax = cumulStep * 5;
+    // Position verticale sur l'axe du cumul, à droite
     const yCumul = value => margin.top + (cumulMax - value) / cumulMax * plotHeight;
     const slot = plotWidth / months.length;
     const barWidth = slot * 0.84 / indices.length;
@@ -694,6 +728,7 @@ function createThresholdChart(title, indices, dates, dailyRows) {
     return card;
 }
 
+// Mêmes chiffres, en tableau
 function thresholdTable(indices, dates, dailyRows) {
     const { months, perMonth } = thresholdCounts(dates, dailyRows);
     const totals = indices.map(index => perMonth.reduce((sum, row) => sum + row[index], 0));
@@ -707,6 +742,7 @@ function thresholdTable(indices, dates, dailyRows) {
     };
 }
 
+// Pluie en barres et cumul en courbe, sur deux axes
 function createRainChart(points, period) {
     const width = chartWidth();
     const height = 300;
@@ -746,11 +782,15 @@ function createRainChart(points, period) {
     // Graduations entières : 4 intervalles d'un nombre entier de mm
     // (quotidien : multiples de 0,1 mm)
     const axisUnit = period === "quotidien" ? 0.1 : 1;
+    // Haut de l'axe, choisi pour des graduations rondes
     const integerAxisMax = value => Math.max(1, Math.ceil(Math.round(value / 4 / axisUnit * 1e6) / 1e6)) * axisUnit * 4;
     const rainAxisMax = integerAxisMax(maxRain);
     const cumulativeAxisMax = integerAxisMax(maxCumulative);
+    // Position verticale sur l'axe de la pluie
     const rainY = value => margin.top + (1 - value / rainAxisMax) * plotHeight;
+    // Position verticale sur l'axe du cumul
     const cumulativeY = value => margin.top + (1 - value / cumulativeAxisMax) * plotHeight;
+    // Position horizontale d'un point
     const x = index => margin.left + (index + 0.5) * plotWidth / points.length;
     const barWidth = Math.max(1, (plotWidth / points.length) * 0.72);
     const svg = element("svg", {
@@ -833,6 +873,7 @@ const ROSE_CLASSES = [
     { label: "> 50", min: 50, color: "#7b1fa2" }
 ];
 
+// Compte les rafales par direction et par classe de force
 function windRoseData(dailyRows) {
     const counts = DIRECTIONS.map(() => ROSE_CLASSES.map(() => 0));
     let total = 0;
@@ -849,7 +890,9 @@ function windRoseData(dailyRows) {
     return { counts, total };
 }
 
+// Dessine les pétales d'une rose des vents, une couleur par classe de force
 function addPetals(svg, counts, total, cx, cy, r) {
+    // Angle et distance au centre -> position dans le dessin
     const point = (angle, length) => [cx + length * Math.sin(angle), cy - length * Math.cos(angle)];
     DIRECTIONS.forEach((direction, index) => {
         const angle = index * Math.PI / 8;
@@ -916,11 +959,13 @@ function createMonthlyRoses(dates, dailyRows) {
     return card;
 }
 
+// Données des roses mensuelles, en tableau
 function monthlyRosesTable(dates, dailyRows) {
     const months = [...new Set(dates.map(date => date.slice(0, 7)))].map(month => ({ month, ...windRoseData(dailyRows.filter((_, i) => dates[i].slice(0, 7) === month)) }));
     return { headers: ["Mois", ...DIRECTIONS.map(direction => `${direction} (%)`)], rows: months.map(({ month, counts, total }) => [monthLabel(month), ...counts.map(row => total ? (row.reduce((a, b) => a + b, 0) / total * 100).toFixed(1) : "—")]) };
 }
 
+// Rose des vents de toute la période
 function createWindRoseChart(dailyRows) {
     const card = document.createElement("article");
     card.className = "chart-card";
@@ -941,8 +986,10 @@ function createWindRoseChart(dailyRows) {
     const radius = 170;
     const totals = counts.map(row => row.reduce((a, b) => a + b, 0) / total * 100);
     const maxPercent = Math.max(5, Math.ceil(Math.max(...totals) / 5) * 5);
+    // Pourcentage -> distance au centre
     const r = percent => percent / maxPercent * radius;
     const svg = element("svg", { viewBox: `0 0 ${size} ${size + 40}`, role: "img", "aria-label": "Rose des vents des rafales" });
+    // Angle et distance au centre -> position dans le dessin
     const point = (angle, length) => [cx + length * Math.sin(angle), cy - length * Math.cos(angle)];
     for (let percent = maxPercent / 5; percent <= maxPercent; percent += maxPercent / 5) {
         svg.append(element("circle", { cx, cy, r: r(percent), fill: "none", class: "grid-line" }));
@@ -966,6 +1013,7 @@ function createWindRoseChart(dailyRows) {
     return card;
 }
 
+// Données de la rose des vents, en tableau
 function windRoseTable(dailyRows) {
     const { counts, total } = windRoseData(dailyRows);
     return {
@@ -974,6 +1022,7 @@ function windRoseTable(dailyRows) {
     };
 }
 
+// Direction des rafales : un point par relevé pour une journée, des cases colorées sinon
 function createDirectionChart(points, period) {
     const width = chartWidth(period === "quotidien" ? 560 : 900); // 900 : les valeurs tiennent dans les cases
     const height = 300;
@@ -1002,6 +1051,7 @@ function createDirectionChart(points, period) {
     const x = period === "quotidien"
         ? index => margin.left + (points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth)
         : index => margin.left + (index + 0.5) * plotWidth / points.length;
+    // Position verticale d'une valeur
     const y = direction => margin.top + (DIRECTIONS.indexOf(direction) + 0.5) * plotHeight / DIRECTIONS.length;
 
     DIRECTIONS.forEach((direction, index) => {
@@ -1098,7 +1148,9 @@ function createDirectionChart(points, period) {
             legend.append(item);
         });
         heading.after(legend);
+        // Couleur de la classe de force
         const roseColor = strength => ROSE_CLASSES.reduce((color, rose) => strength >= rose.min ? rose.color : color, ROSE_CLASSES[0].color);
+        // Taille du point : plus la rafale est forte, plus il est gros
         const radius = strength => 2 + 6 * Math.min(1, Math.max(0, strength) / GUST_SCALE_MAX);
         points.forEach((point, index) => {
             const angle = point.values.GustAngle;
@@ -1116,6 +1168,7 @@ function createDirectionChart(points, period) {
     return card;
 }
 
+// Nom de la période en toutes lettres
 function formatPeriod(period, value) {
     if (period === "quotidien") {
         const [year, month, day] = value.split("-").map(Number);
@@ -1128,6 +1181,7 @@ function formatPeriod(period, value) {
     return value;
 }
 
+// Valeur d'une case de tableau, « — » si elle manque
 function formatCell(value, digits = 1) {
     if (Number.isFinite(value)) return value.toFixed(digits);
     return typeof value === "string" && value ? value : "—";
@@ -1179,6 +1233,7 @@ const COLOR_STOPS = {
     pressure: [[980, 270, 40, 96], [1010, 270, 45, 85], [1040, 270, 45, 65]]
 };
 
+// Couleur de fond d'une case du tableau, selon la grandeur et la valeur
 function scaleColor(kind, value) {
     if (!Number.isFinite(value)) return null;
     const stops = COLOR_STOPS[kind];
@@ -1192,17 +1247,20 @@ function scaleColor(kind, value) {
     return { bg: `hsl(${h.toFixed(0)} ${sat.toFixed(0)}% ${light.toFixed(0)}%)`, dark: light < 45 };
 }
 
+// Moyenne des valeurs connues
 const mean = values => {
     const numbers = values.filter(Number.isFinite);
     return numbers.length ? numbers.reduce((sum, value) => sum + value, 0) / numbers.length : null;
 };
 const unit = (value, suffix, digits = 1) => Number.isFinite(value) ? `${value.toFixed(digits)} ${suffix}` : "—";
+// Direction la plus fréquente
 const dominantDirection = rows => {
     const shares = directionShares(rows, "GustAngle");
     return shares ? DIRECTIONS[shares.indexOf(Math.max(...shares))] : "—";
 };
 const cell = (text, kind = null, value = null, extra = {}) => ({ text, color: kind ? scaleColor(kind, value) : null, ...extra });
 
+// Tableau d'une journée : une ligne par relevé
 function dailyReadingsTable(rows) {
     const groups = [
         ["Température", ["Température", "Point de rosée"]], ["Humidité", ["Humidité"]], ["Pression", ["Pression"]],
@@ -1226,6 +1284,7 @@ function dailyReadingsTable(rows) {
     };
 }
 
+// Tableau d'une période : une ligne par heure, jour ou mois, puis la ligne « Bilan »
 function summaryTable(period, dates, dailyRows, hourly = false) {
     const monthly = period === "annuel";
     const multiYear = dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
@@ -1250,11 +1309,13 @@ function summaryTable(period, dates, dailyRows, hourly = false) {
         }
         return { label, members, rows };
     });
+    // Jour où une grandeur est la plus haute ou la plus basse
     const extreme = (members, key, pick) => {
         const found = members.filter(day => Number.isFinite(day.agg[key]));
         if (!found.length) return null;
         return found.reduce((best, day) => pick(day.agg[key], best.agg[key]) ? day : best);
     };
+    // Tous les chiffres d'une ligne du tableau
     const stats = ({ members, rows }) => {
         const low = extreme(members, "TemperatureMin", (a, b) => a < b);
         const high = extreme(members, "TemperatureMax", (a, b) => a > b);
@@ -1283,7 +1344,9 @@ function summaryTable(period, dates, dailyRows, hourly = false) {
             rain: members.length ? members.reduce((sum, day) => sum + (day.agg.Rain || 0), 0) : null
         };
     };
+    // Garde seulement les nombres
     const finite = values => values.filter(Number.isFinite);
+    // Applique une fonction aux valeurs connues, ou null s'il n'y en a pas
     const safe = (fn, values) => finite(values).length ? fn(...finite(values)) : null;
     const at = (value, suffix, day, digits = 1) => Number.isFinite(value) ? `${unit(value, suffix, digits)}${monthly && day ? ` le ${day.slice(8, 10)}` : ""}` : "—";
     let running = 0;
@@ -1333,6 +1396,7 @@ function summaryTable(period, dates, dailyRows, hourly = false) {
     };
 }
 
+// Affiche le tableau coloré sous les graphiques
 function renderDataTable(period, dates, dailyRows, hourly = false) {
     const section = document.getElementById("tableau");
     const link = document.getElementById("table-link");
@@ -1374,6 +1438,7 @@ function renderDataTable(period, dates, dailyRows, hourly = false) {
     section.hidden = link.hidden = !rows.length;
 }
 
+// Ouvre un graphique en grand, avec ses données
 function openChartModal(card, data) {
     const overlay = document.createElement("div");
     overlay.className = "chart-modal";
@@ -1416,12 +1481,14 @@ function openChartModal(card, data) {
         toggle.textContent = wrapper.hidden ? "Voir les données" : "Masquer les données";
         if (!wrapper.hidden) wrapper.scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
+    // Ferme la fenêtre
     const dismiss = () => {
         overlay.remove();
         document.body.classList.remove("modal-open");
         document.removeEventListener("keydown", onKey);
         card.focus();
     };
+    // Échap ferme la fenêtre
     const onKey = event => { if (event.key === "Escape") dismiss(); };
     close.addEventListener("click", dismiss);
     overlay.addEventListener("click", event => { if (event.target === overlay) dismiss(); });
@@ -1433,12 +1500,14 @@ function openChartModal(card, data) {
     close.focus();
 }
 
+// Rend un graphique cliquable pour l'agrandir
 function makeEnlargeable(card, data) {
     if (!card.querySelector("svg")) return card;
     card.classList.add("chart-clickable");
     card.tabIndex = 0;
     card.setAttribute("role", "button");
     card.setAttribute("aria-label", `Agrandir : ${card.querySelector("h2").textContent}`);
+    // Ouvre ce graphique en grand
     const open = () => openChartModal(card, data);
     card.addEventListener("click", open);
     card.addEventListener("keydown", event => {
@@ -1450,6 +1519,7 @@ function makeEnlargeable(card, data) {
     return card;
 }
 
+// Dates de la période personnalisée, ou un message si elles ne conviennent pas
 function customDates() {
     const start = rangeStart.value;
     const end = rangeEnd.value;
@@ -1466,12 +1536,15 @@ function customDates() {
 
 // --- Résumé de la période et comparaison aux autres années (data/journaliers.csv, scripts/bilans.py) ---
 let historyPromise = null;
+// Bilans journaliers de toutes les années, chargés une seule fois
 const loadHistory = () => historyPromise ||= fetch(`${DATA_ROOT}/journaliers.csv`, { cache: "no-cache" }).then(response => response.ok ? response.text() : "").then(parseCsv).catch(() => []);
 const french = (value, digits = 1) => value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace("-", "−");
 const signed = (value, digits = 1) => `${value > 0 ? "+" : ""}${french(value, digits)}`;
+// Date en clair : « 6 janvier »
 const dayName = date => new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
 const plural = (count, one, many = `${one}s`) => `${count} ${count > 1 ? many : one}`;
 
+// Minimum, moyenne, maximum, pluie et rafale de chaque jour de la période
 function dailyTotals(dates, dailyRows) {
     return dates.map((date, i) => {
         const rows = dailyRows[i];
@@ -1483,17 +1556,21 @@ function dailyTotals(dates, dailyRows) {
 
 // Autres années : { "MM-JJ": [jours des autres années, à ±7 jours] } réduit à une moyenne
 const dayIndex = date => Math.round((Date.UTC(2001, Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) - Date.UTC(2001, 0, 1)) / 86400000); // le 29 février compte comme le 1er mars
+// Température habituelle de chaque jour : moyenne des autres années, à ±7 jours
 function reference(history, years) {
     const others = history.filter(day => !years.has(day.date.slice(0, 4)) && Number.isFinite(day.tmoy)), sums = Array.from({ length: 365 }, () => [0, 0]);
     others.forEach(day => { for (let shift = -7; shift <= 7; shift++) { const slot = sums[(dayIndex(day.date) + shift + 365) % 365]; slot[0] += day.tmoy; slot[1]++; } });
     return { mean: date => { const [sum, count] = sums[dayIndex(date) % 365]; return count ? sum / count : null; }, years: [...new Set(others.map(day => day.date.slice(0, 4)))] };
 }
+// « 2023 à 2025 »
 const yearsText = years => years.length > 1 ? `${years[0]} à ${years[years.length - 1]}` : years[0];
 
+// Cases de résumé en haut de la page
 function createSummary(dates, dailyRows, days, history) {
     const box = document.createElement("div");
     box.className = "summary";
     if (!days.length) return box;
+    // Ajoute une case : nom, valeur, notes
     const add = (label, value, ...notes) => {
         const card = document.createElement("div"), title = document.createElement("span"), strong = document.createElement("strong");
         card.className = "summary-card";
@@ -1502,6 +1579,7 @@ function createSummary(dates, dailyRows, days, history) {
         card.append(title, strong, ...notes.filter(Boolean).map(text => { const note = document.createElement("span"); note.className = "detail"; note.textContent = text; return note; }));
         box.append(card);
     };
+    // Élément où une grandeur est la meilleure, selon le critère donné
     const best = (list, key, better) => list.reduce((a, b) => !Number.isFinite(b[key]) ? a : !a || better(b[key], a[key]) ? b : a, null), more = (a, b) => a > b, less = (a, b) => a < b;
     const ref = reference(history, new Set(dates.map(date => date.slice(0, 4))));
     const gaps = days.map(day => { const usual = ref.mean(day.date); return usual === null ? null : day.tmoy - usual; }).filter(Number.isFinite);
@@ -1567,17 +1645,21 @@ function yearsCard(title, unit, dates, { curves, area, note, floor }) {
     return makeEnlargeable(card, { headers: ["Date", ...curves.map(curve => `${curve.label} (${unit})`)], rows: dates.map((date, i) => [date, ...curves.map(curve => formatCell(curve.values[i]))]) });
 }
 
+// Graphiques « face aux autres années » : température et pluie cumulée
 function yearCharts(dates, days, history) {
     const years = new Set(dates.map(date => date.slice(0, 4))), ref = reference(history, years);
     if (dates.length < 20 || years.size > 1 || !ref.years.length || !days.length) return [];
     const year = [...years][0], known = new Map(days.map(day => [day.date, day])), long = dates.length > 62;
+    // Moyenne glissante sur 7 jours pour une longue période
     const smooth = list => !long ? list : list.map((value, i) => { const around = list.slice(Math.max(0, i - 3), i + 4).filter(Number.isFinite); return Number.isFinite(value) && around.length > 3 ? around.reduce((a, b) => a + b, 0) / around.length : null; });
     const now = smooth(dates.map(date => known.get(date)?.tmoy ?? null)), usual = dates.map(date => ref.mean(date));
     const label = yearsText(ref.years);
     // pluie : cumul depuis le début de la période, année par année, si l'année est complète sur la période
     const colors = ["#8b949e", "#b39ddb", "#62d6c6", "#ffb74d", "#f48fb1"], past = new Map(history.map(day => [day.date, day.pluie]));
+    // Additionne la pluie jour après jour
     const cumulate = get => { let total = 0; return dates.map(date => { const value = get(date); if (value === null) return null; total += value; return total; }); };
     const others = ref.years.map((other, i) => {
+        // Même jour d'une autre année ; null pour un 29 février
         const same = date => date.endsWith("-02-29") ? null : `${other}${date.slice(4)}`;
         if (dates.filter(date => same(date) && past.has(same(date))).length < dates.length * 0.95) return null;
         return { label: other, color: colors[i % colors.length], width: 1.8, values: cumulate(date => { const value = same(date) ? past.get(same(date)) : 0; return Number.isFinite(value) ? value : 0; }) };
@@ -1595,6 +1677,7 @@ function yearCharts(dates, days, history) {
 
 let renderToken = 0;
 
+// Charge la période choisie et redessine toute la page
 async function render() {
     const token = ++renderToken;
     const custom = periodType.value === "personnalise";
@@ -1679,6 +1762,7 @@ rangeEnd.addEventListener("change", render);
 byMonth.addEventListener("change", render);
 byHour.addEventListener("change", render);
 
+// Passe à la période précédente (-1) ou suivante (+1)
 function shiftPeriod(offset) {
     const now = todayParts();
     const current = periodValue.value || now[{ quotidien: "date", mensuel: "month", annuel: "year" }[periodType.value]];

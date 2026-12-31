@@ -19,6 +19,7 @@ OLD = {"Temperature": "Température", "Rain": "Pluie 5min", "GustStrength": "Raf
 
 
 def summary(path):
+    """Bilan d'une journée à partir de son fichier de relevés ; None s'il est vide."""
     with path.open(encoding="utf-8-sig", newline="") as file:
         rows = list(csv.DictReader(file))
     if not rows:
@@ -26,6 +27,7 @@ def summary(path):
     names = {key: key if key in rows[0] else OLD[key] for key in OLD}
 
     def numbers(key):
+        """Couples (valeur, ligne) d'une colonne, sans les cases vides."""
         found = []
         for row in rows:
             try:
@@ -46,6 +48,7 @@ def summary(path):
 
 
 def main():
+    """Complète data/journaliers.csv avec les journées terminées."""
     today = datetime.now(ZoneInfo("Europe/Paris")).date()
     known = {}
     if OUT.exists() and "--tout" not in sys.argv:

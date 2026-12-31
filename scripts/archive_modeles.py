@@ -41,6 +41,7 @@ ALTITUDE = [f"{name}_{level}hPa" for level in LEVELS
 
 
 def path_of(name, run):
+    """Chemin du fichier d'un passage."""
     return OUT / name / f"{run:%Y}" / f"{run:%m}" / f"{run:%Y-%m-%d_%H}Z.csv.gz"
 
 
@@ -60,6 +61,7 @@ def fetch(name, run):
 
 
 def main():
+    """Télécharge les passages manquants, des plus récents aux plus anciens, dans la limite de temps donnée."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--max", type=int, default=20, help="nombre maximal de passages par modèle et par lancement")
     parser.add_argument("--minutes", type=float, default=10, help="durée maximale, partagée entre les modèles")

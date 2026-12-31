@@ -14,13 +14,17 @@ const TEST_SHARE = 0.2;
 const statusEl = document.getElementById("status");
 const resultEl = document.getElementById("result");
 
+// Nombre sur deux chiffres : 7 -> « 07 »
 const pad = value => String(value).padStart(2, "0");
+// Date -> « AAAA-MM-JJ »
 const isoDate = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+// Ajoute n jours à une date « AAAA-MM-JJ »
 const addDays = (iso, n) => {
     const [y, m, d] = iso.split("-").map(Number);
     return isoDate(new Date(y, m - 1, d + n));
 };
 
+// Transforme un CSV en liste d'objets ; les anciens noms de colonnes sont traduits
 function parseCsv(text) {
     const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(Boolean);
     if (lines.length < 2) return [];
@@ -38,7 +42,9 @@ function parseCsv(text) {
     });
 }
 
+// Moyenne, ou null pour une liste vide
 const mean = values => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+// Valeurs numériques d'une colonne
 const numbers = (rows, key) => rows.map(row => row[key]).filter(Number.isFinite);
 
 // Résumé d'une journée à partir de ses relevés
@@ -73,6 +79,7 @@ function summarize(rows) {
     };
 }
 
+// Charge un jour et le résume ; null s'il n'existe pas
 async function loadDay(iso) {
     const response = await fetch(`${DATA_ROOT}/${iso.slice(0, 4)}/${iso.slice(5, 7)}/${iso}.csv`);
     if (response.status === 404) return null;
@@ -80,6 +87,7 @@ async function loadDay(iso) {
     return summarize(parseCsv(await response.text()));
 }
 
+// Charge tous les jours depuis 2023, en gardant dans le navigateur ceux déjà lus
 async function loadHistory() {
     let cache = {};
     try { cache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { cache = {}; }
@@ -89,6 +97,7 @@ async function loadHistory() {
     const missing = dates.filter(d => !(d in cache) || d >= addDays(today, -1));
     let next = 0;
     let done = 0;
+    // Charge les jours manquants l'un après l'autre ; 12 travaillent en même temps
     const worker = async () => {
         while (next < missing.length) {
             const iso = missing[next++];
@@ -130,6 +139,7 @@ function buildSamples(days) {
     return samples;
 }
 
+// Régression ridge : centre et réduit les variables, puis résout le système par élimination de Gauss. Renvoie la fonction de prévision
 function fitRidge(samples, getTarget) {
     const p = samples[0].x.length;
     const means = Array.from({ length: p }, (_, j) => mean(samples.map(s => s.x[j])));
@@ -160,6 +170,7 @@ function fitRidge(samples, getTarget) {
     return x => weights[0] + x.reduce((sum, v, j) => sum + weights[j + 1] * (v - means[j]) / scales[j], 0);
 }
 
+// Crée un élément avec ses attributs ou son texte
 function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -167,6 +178,7 @@ function element(tag, text, className) {
     return node;
 }
 
+// Construit un tableau HTML
 function table(headers, rows) {
     const t = element("table");
     const head = element("tr");
@@ -180,9 +192,12 @@ function table(headers, rows) {
     return t;
 }
 
+// Valeur avec son unité
 const fmt = (value, target) => target.unit === "%" ? `${Math.round(value)} %` : `${value.toFixed(1)} ${target.unit}`;
+// Date en toutes lettres
 const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
+// Entraîne les modèles, prévoit le lendemain et affiche les erreurs sur les jours de test
 function run(days) {
     const samples = buildSamples(days);
     if (samples.length < 60) throw new Error("Historique insuffisant pour entraîner un modèle.");
@@ -202,6 +217,7 @@ function run(days) {
         validation: fitRidge(train, s => target.value(s.target)),
         final: fitRidge(samples, s => target.value(s.target))
     }));
+    // Revient à l'unité d'origine (la pluie est prévue en logarithme)
     const convert = (target, v) => target.back ? target.back(v) : v;
 
     resultEl.replaceChildren();
@@ -223,6 +239,7 @@ function run(days) {
         tmin: s => s.x[0], tmax: s => s.x[1], rain: s => Math.max(0, Math.expm1(s.x[9]))
     };
     const rows = models.slice(0, 3).map(({ target, validation }) => {
+        // Valeur observée le lendemain
         const observed = s => target.key === "rain" ? s.target.rain : target.value(s.target);
         const mae = mean(test.map(s => Math.abs(convert(target, validation(s.x)) - observed(s))));
         const base = mean(test.map(s => Math.abs(persistence[target.key](s) - observed(s))));

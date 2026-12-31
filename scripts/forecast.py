@@ -49,6 +49,9 @@ SCORED = [*VARIABLES, WIND_ANGLE]
 
 
 def load_hourly():
+    """Lit tous les relevés de la station et les résume heure par heure : moyennes, rafale maximale et pluie totale.
+
+    U et V sont les composantes du vent : une direction ne se moyenne pas directement (350° et 10° donnent 0°, pas 180°)."""
     frames = []
     for path in sorted(DATA.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv")):
         try:
@@ -80,6 +83,7 @@ def load_hourly():
 
 
 def base_features(hourly):
+    """Variables explicatives de la régression : dernières valeurs, valeurs passées, tendances de pression et pluie récente."""
     f = pd.DataFrame(index=hourly.index)
     for name in ["T", "H", "P", "W", "U", "V", "G"]:
         f[name] = hourly[name]
@@ -96,12 +100,16 @@ def base_features(hourly):
 
 
 def calendar(index):
+    """Heure et saison codées en sinus et cosinus : 23 h et 0 h restent ainsi voisines, comme décembre et janvier."""
     hour = 2 * np.pi * (index.hour.to_numpy() / 24)
     year = 2 * np.pi * (index.day_of_year.to_numpy() / 366)
     return np.column_stack([np.sin(hour), np.cos(hour), np.sin(year), np.cos(year)])
 
 
 def ridge_fit(x, y):
+    """Régression ridge : moindres carrés avec une pénalité qui évite des coefficients trop grands.
+
+    Les variables sont d'abord centrées et réduites ; la constante n'est pas pénalisée."""
     mean, scale = x.mean(axis=0), x.std(axis=0)
     scale[scale == 0] = 1
     z = (x - mean) / scale
@@ -113,6 +121,7 @@ def ridge_fit(x, y):
 
 
 def ridge_predict(model, x):
+    """Applique une régression entraînée à de nouvelles valeurs."""
     mean, scale, weights = model
     return weights[0] + ((x - mean) / scale) @ weights[1:]
 
@@ -162,6 +171,7 @@ def forecast(hourly, features, issue, points=POINTS):
 
 
 def forecast_path(issue):
+    """Chemin du fichier d'une prévision."""
     return OUT / f"{issue:%Y}" / f"{issue:%m}" / f"{issue:%Y-%m-%d}_{issue:%H}.csv"
 
 
@@ -171,6 +181,7 @@ def wrap(diff):
 
 
 def observed_angle(hourly, times):
+    """Direction observée en degrés ; NaN si le vent est trop faible pour qu'elle ait un sens."""
     u = hourly["U"].reindex(times).to_numpy()
     v = hourly["V"].reindex(times).to_numpy()
     angle = np.degrees(np.arctan2(u, v)) % 360
@@ -215,6 +226,7 @@ def write_matrices(allf, hourly):
     past = hourly[hourly.index < now]  # l'heure en cours est incomplète
 
     def clean(values, digits):
+        """Arrondit les valeurs et remplace les trous par None."""
         return [None if np.isnan(v) else (int(round(v)) if digits == 0 else round(float(v), digits)) for v in values]
 
     months = []
@@ -241,6 +253,7 @@ def write_matrices(allf, hourly):
 
 
 def update_index_and_stats(hourly):
+    """Met à jour tout ce qui dépend de l'archive : liste, matrices, scénarios, statistiques et scores."""
     files = sorted(OUT.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))
     (OUT / "index.json").write_text(json.dumps([str(p.relative_to(OUT)) for p in files], indent=1))
     frames = [pd.read_csv(p) for p in files]
@@ -457,6 +470,7 @@ def add_references(allf, hourly):
     years = allf["emission"].dt.year.to_numpy()
 
     def seasonal(key):
+        """Valeur normale pour la date et l'heure, calculée sur les années précédentes seulement."""
         result = np.full(len(allf), np.nan)
         for year in np.unique(years):
             past = hourly.loc[hourly.index < pd.Timestamp(year=int(year), month=1, day=1), key].dropna()
@@ -664,6 +678,7 @@ GUST_THRESHOLDS = (20.0, 30.0)  # km/h
 
 
 def circular_correlation(pred, obs):
+    """Corrélation adaptée à des directions, où 359° et 1° sont voisins."""
     a, b = np.radians(pred), np.radians(obs)
     a0 = np.arctan2(np.sin(a).mean(), np.cos(a).mean())
     b0 = np.arctan2(np.sin(b).mean(), np.cos(b).mean())
@@ -689,6 +704,7 @@ def error_scores(pred, obs, circular=False):
 
 
 def contingency(pred_event, obs_event):
+    """Compte les événements détectés, manqués, les fausses alertes et les rejets corrects."""
     return {"hits": int((pred_event & obs_event).sum()), "misses": int((~pred_event & obs_event).sum()),
             "false_alarms": int((pred_event & ~obs_event).sum()), "correct_negatives": int((~pred_event & ~obs_event).sum())}
 
@@ -785,6 +801,7 @@ def compute_scores(allf, hourly, details=True):
 
 
 def main():
+    """Fait la prévision de l'heure demandée (et des jours passés si besoin), puis met à jour l'archive et les scores."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--issue", help='Heure d\'émission "AAAA-MM-JJ HH" (heure de Paris), défaut : heure courante')
     parser.add_argument("--backfill-days", type=int, default=0,
