@@ -283,6 +283,82 @@ def lead_errors(allf, hourly):
     return variables
 
 
+def seasonal_design(times):
+    """Cycle annuel (2 harmoniques), cycle journalier (3 harmoniques) et leur interaction au premier ordre."""
+    year = 2 * np.pi * (times.dayofyear.to_numpy() + times.hour.to_numpy() / 24) / 365.25
+    day = 2 * np.pi * times.hour.to_numpy() / 24
+    annual = [f(k * year) for k in (1, 2) for f in (np.cos, np.sin)]
+    diurnal = [f(k * day) for k in (1, 2, 3) for f in (np.cos, np.sin)]
+    return np.column_stack([np.ones(len(times)), *annual, *diurnal, *(a * d for a in annual[:2] for d in diurnal)])
+
+
+def add_references(allf, hourly):
+    """Ajoute deux références plus exigeantes que la persistance, connues au moment de l'émission.
+
+    veille_* : valeur observée à la même heure la veille (l'avant-veille pour l'échéance 24 h, pas encore observée) ;
+    normale_* : valeur habituelle à cette date et à cette heure, ajustée sur les années antérieures à l'émission.
+    """
+    allf = allf.copy()
+    delay = pd.to_timedelta(np.where(allf["echeance"] >= HORIZON, 48, 24), unit="h")
+    previous = pd.DatetimeIndex(allf["heure"] - delay)
+    targets = pd.DatetimeIndex(allf["heure"])
+    years = allf["emission"].dt.year.to_numpy()
+
+    def seasonal(key):
+        result = np.full(len(allf), np.nan)
+        for year in np.unique(years):
+            past = hourly.loc[hourly.index < pd.Timestamp(year=int(year), month=1, day=1), key].dropna()
+            if len(past) < 24 * 300:  # moins d'un an d'observations : pas de normale
+                continue
+            weights = np.linalg.lstsq(seasonal_design(past.index), past.to_numpy(), rcond=None)[0]
+            rows = years == year
+            result[rows] = seasonal_design(targets[rows]) @ weights
+        return result
+
+    for column, (key, _) in VARIABLES.items():
+        allf[f"veille_{column}"] = hourly[key].reindex(previous).to_numpy()
+        normal = seasonal(key)
+        if column == "Humidity":
+            normal = np.clip(normal, 0, 100)
+        elif column in ("WindStrength", "GustStrength", "Rain"):
+            normal = np.maximum(normal, 0)
+        allf[f"normale_{column}"] = normal
+    allf[f"veille_{WIND_ANGLE}"] = observed_angle(hourly, previous)
+    allf[f"normale_{WIND_ANGLE}"] = np.degrees(np.arctan2(seasonal("U"), seasonal("V"))) % 360
+    return allf
+
+
+def diagnostics(allf, hourly):
+    """Références, erreur selon l'heure de la journée et part de l'erreur due à un biais régulier."""
+    result = {"references": {}, "heures": {}, "biais_regulier": {}}
+    hours = allf["heure"].dt.hour.to_numpy()
+    months = allf["emission"].dt.year.to_numpy() * 100 + allf["emission"].dt.month.to_numpy()
+    for column in SCORED:
+        pred, obs, pers = series(allf, hourly, column)
+        circular = column == WIND_ANGLE
+        diff = wrap if circular else np.asarray
+        sources = {"modele": pred, "persistance": pers, "veille": allf[f"veille_{column}"].to_numpy(dtype=float),
+                   "normale": allf[f"normale_{column}"].to_numpy(dtype=float)}
+        sources = {name: v for name, v in sources.items() if not np.isnan(v).all()}
+        ok = ~np.isnan(obs) & np.all([~np.isnan(v) for v in sources.values()], axis=0)
+        if ok.sum() >= 3:
+            result["references"][column] = {"n": int(ok.sum()), **{name: round(float(np.sqrt((diff(v[ok] - obs[ok]) ** 2).mean())), 3)
+                                                                    for name, v in sources.items()}}
+        ok = ~np.isnan(obs) & ~np.isnan(pred)
+        error = np.asarray(diff(pred[ok] - obs[ok]), dtype=float)
+        if len(error) < 24:
+            continue
+        frame = pd.DataFrame({"e": error, "h": hours[ok], "m": months[ok]})
+        by_hour = frame.groupby("h")["e"].agg(biais="mean", rmse=lambda e: np.sqrt((e ** 2).mean())).reindex(range(24))
+        result["heures"][column] = {name: [None if np.isnan(v) else round(float(v), 3) for v in by_hour[name]] for name in ("biais", "rmse")}
+        # biais régulier : erreur moyenne à chaque heure de la journée, mois par mois
+        regular = frame.groupby(["m", "h"])["e"].transform("mean").to_numpy()
+        total, rest = float((error ** 2).mean()), float(((error - regular) ** 2).mean())
+        result["biais_regulier"][column] = {"rmse": round(np.sqrt(total), 3), "sans_biais": round(np.sqrt(rest), 3),
+                                            "part": round(1 - rest / total, 3) if total else 0}
+    return result
+
+
 NWP = ("arome", "arpege")  # modèles de Météo-France téléchargés par scripts/modeles.py
 
 
@@ -375,13 +451,15 @@ def write_periods(allf, hourly):
     folder = OUT / "periodes"
     folder.mkdir(parents=True, exist_ok=True)
     years, months = allf["emission"].dt.strftime("%Y"), allf["emission"].dt.strftime("%Y-%m")
-    periods = [("total", allf)] + [(name, group) for keys in (years, months) for name, group in allf.groupby(keys)]
     nwp = load_nwp(sorted(allf["emission"].unique()))
+    allf = add_references(allf, hourly)
+    periods = [("total", allf)] + [(name, group) for keys in (years, months) for name, group in allf.groupby(keys)]
     for name, group in periods:
         group = group.reset_index(drop=True)
         content = compute_scores(group, hourly, details=False)
         content["variables"] = lead_errors(group, hourly)
         content["comparaison"] = compare_models(group, nwp, hourly)
+        content["diagnostic"] = diagnostics(group, hourly)
         text = json.dumps(content, separators=(",", ":"))
         path = folder / f"{name}.json"
         if not path.exists() or path.read_text() != text:  # un fichier n'est réécrit que si son contenu change

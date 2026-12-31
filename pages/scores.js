@@ -171,6 +171,61 @@ function eventRows(items) {
         return [row(item.groupe, "Modèle", m, p), row("", "Persis.", p, m)];
     });
 }
+const shortName = column => NAMES[column][0].replace(" (maximum horaire)", "").replace("Direction du vent", "Direction").replace(" horaire", "");
+const tableDigits = column => column === "WindAngle" ? 0 : column === "Rain" ? 2 : 1;
+
+// Références plus exigeantes que la persistance, et part de l'erreur due à un biais régulier
+function showDiagnostic(box, scores) {
+    const data = scores.diagnostic;
+    box.replaceChildren();
+    if (!data || !Object.keys(data.references).length) return;
+    const wrapFirst = node => { node.classList.add("wrap-first"); return node; };
+    box.append(el("h2", "Face à des références plus exigeantes"),
+        el("p", "Erreur (RMSE) comparée à deux références simples. Veille : la valeur observée à la même heure la veille. Normale : la valeur habituelle à cette date et à cette heure. Gain : par rapport à la meilleure référence, persistance comprise.", "note"),
+        wrapFirst(table(["", "Modèle", "Veille", "Normale", "Gain"], Object.entries(data.references).map(([column, r]) => {
+            const best = Math.min(...[r.persistance, r.veille, r.normale].filter(Number.isFinite));
+            const value = best ? 1 - r.modele / best : null;
+            const digits = tableDigits(column);
+            return [`${shortName(column)} (${NAMES[column][1]})`, num(r.modele, digits), num(r.veille, digits), num(r.normale, digits), { text: gainText(value), better: value > 0.02 }];
+        }))),
+        el("h3", "Part de l'erreur corrigible"),
+        el("p", "Biais régulier : erreur moyenne du modèle à chaque heure de la journée, mois par mois. Elle se corrige par un réglage. Le reste vient de ce que le modèle ne voit pas. Une part de moins de 5 % n'est pas significative.", "note"),
+        wrapFirst(table(["", "Erreur", "Sans biais", "Part"], Object.entries(data.biais_regulier).map(([column, b]) => {
+            const digits = tableDigits(column) + (column === "WindAngle" ? 0 : 1);
+            return [`${shortName(column)} (${NAMES[column][1]})`, num(b.rmse, digits), num(b.sans_biais, digits), { text: pct(b.part), better: b.part >= 0.1 }];
+        }))));
+}
+
+// Biais moyen à chaque heure de la journée : rouge = trop, bleu = pas assez
+function hourChart(column, values) {
+    const [label, unit] = NAMES[column];
+    const width = 420, height = 220, margin = { top: 14, right: 12, bottom: 30, left: 46 };
+    const card = el("article", undefined, "chart");
+    card.append(el("h3", `Biais selon l'heure de la journée (${unit})`));
+    const known = values.filter(Number.isFinite);
+    if (!known.length) return card;
+    const steps = niceTicks(Math.max(...known.map(Math.abs), 1e-3));
+    const hi = steps[steps.length - 1].value;
+    const plotWidth = width - margin.left - margin.right;
+    const py = v => margin.top + (1 - (v + hi) / (2 * hi)) * (height - margin.top - margin.bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${label} : biais selon l'heure de la journée` });
+    const shown = steps.length > 4 ? steps.filter((_, i) => i % 2 === (steps.length - 1) % 2) : steps;
+    [...shown.filter(s => s.value).flatMap(s => [[s.value, `+${s.text}`], [-s.value, `−${s.text}`]]), [0, "0"]].forEach(([value, text]) => {
+        svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(value), y2: py(value), stroke: value ? "#3b4652" : "#b7c0ca", "stroke-width": value ? 0.5 : 1 }));
+        svg.append(svgEl("text", { x: margin.left - 6, y: py(value) + 4, "text-anchor": "end", "font-size": 13, fill: "#b7c0ca" }, text));
+    });
+    values.forEach((value, hour) => {
+        const x = margin.left + (hour + 0.12) * plotWidth / 24;
+        if (hour % 3 === 0) svg.append(svgEl("text", { x: margin.left + (hour + 0.5) * plotWidth / 24, y: height - 8, "text-anchor": "middle", "font-size": 13, fill: "#b7c0ca" }, `${hour} h`));
+        if (!Number.isFinite(value)) return;
+        const bar = svgEl("rect", { x, width: 0.76 * plotWidth / 24, y: Math.min(py(0), py(value)), height: Math.abs(py(value) - py(0)), fill: value > 0 ? "#ff6b6b" : "#5b9dff" });
+        bar.append(svgEl("title", {}, `${hour} h : ${signed(value, 2)} ${unit}`));
+        svg.append(bar);
+    });
+    card.append(svg, el("p", "Rouge : le modèle prévoit trop. Bleu : pas assez.", "note"));
+    return card;
+}
+
 // Comparaison avec AROME et ARPEGE, sur les mêmes prévisions et les mêmes heures
 const SOURCES = [["modele", "Modèle", "Modèle", "#ff8c1a", ""], ["arome", "AROME", "AROME", "#4da3ff", "7 3"],
     ["arpege", "ARPEGE", "ARPEGE", "#40e0b0", "2 3"], ["persistance", "Persistance", "Persis.", "#b7c0ca", ""]];
@@ -244,6 +299,8 @@ function showVariable(box, column, scores, stats) {
     box.append(el("p", `RMSE en ${unit}, selon l'échéance. Biais du modèle : + s'il prévoit trop, − s'il prévoit trop peu.`, "note"));
     box.append(table(COMPACT_HEADERS, groups.map(g => compactRow(g.groupe, g, digits))));
     if (stats && stats.variables[column]) box.append(leadChart(label, unit, stats.variables[column].echeances));
+    const hours = scores.diagnostic && scores.diagnostic.heures[column];
+    if (hours && column !== "WindAngle") box.append(hourChart(column, hours.biais));
     if (column === "WindAngle") {
         box.append(el("h3", "Direction correcte (écart ≤ 45°)"));
         box.append(table(["", "Modèle", "Persis."], groups.map(g => [g.groupe,
@@ -372,7 +429,8 @@ async function init() {
     const periodNote = el("p", undefined, "note");
     const summaryBox = el("div");
     const compareBox = el("div");
-    summaryEl.append(el("h2", "En bref"), picker("Période ", period), periodNote, summaryBox, compareBox);
+    const diagnosticBox = el("div");
+    summaryEl.append(el("h2", "En bref"), picker("Période ", period), periodNote, summaryBox, compareBox, diagnosticBox);
 
     const variable = el("select");
     Object.entries(NAMES).forEach(([column, [name]]) => variable.append(new Option(name, column)));
@@ -393,6 +451,7 @@ async function init() {
         dailyTitle.textContent = `Extrêmes et cumul sur 24 h${suffix}`;
         showSummary(summaryBox, data);
         showComparison(compareBox, data);
+        showDiagnostic(diagnosticBox, data);
         showVariable(variableBox, variable.value, data, data);
         showDaily(dailyBox, data);
     };
