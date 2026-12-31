@@ -455,25 +455,47 @@ def write_model_matrices(emissions):
         (folder / "index.json").write_text(json.dumps(months))
 
 
+def season_name(moment):
+    """Saison météorologique ; l'hiver porte l'année de son mois de décembre (2026-hiver : décembre 2026 à février 2027)."""
+    names = {12: "hiver", 1: "hiver", 2: "hiver", 3: "printemps", 4: "printemps", 5: "printemps",
+             6: "ete", 7: "ete", 8: "ete", 9: "automne", 10: "automne", 11: "automne"}
+    return f"{moment.year - (moment.month < 3)}-{names[moment.month]}"
+
+
+def period_summary(content):
+    """Résumé d'une période : [RMSE du modèle, RMSE de la persistance] par variable, de 0 à 24 h."""
+    summary = {"previsions": content["forecasts"], "horaire": {}}
+    for column, groups in content["horaire"].items():
+        for group in groups:
+            if group["groupe"] == "0–24 h":
+                summary["horaire"][column] = [group["modele"]["rmse"], group["persistance"]["rmse"]]
+    return summary
+
+
 def write_periods(allf, hourly):
-    """Scores par période d'émission : data/previsions/periodes/total.json, AAAA.json et AAAA-MM.json (prévisions terminées)."""
+    """Scores par période d'émission (prévisions terminées), dans data/previsions/periodes/ :
+    total.json, AAAA.json, AAAA-saison.json et AAAA-MM.json, plus synthese.json pour les comparer."""
     folder = OUT / "periodes"
     folder.mkdir(parents=True, exist_ok=True)
     years, months = allf["emission"].dt.strftime("%Y"), allf["emission"].dt.strftime("%Y-%m")
+    seasons = allf["emission"].map(season_name)
+    summaries = {}
     nwp = load_nwp(sorted(allf["emission"].unique()))
     allf = add_references(allf, hourly)
-    periods = [("total", allf)] + [(name, group) for keys in (years, months) for name, group in allf.groupby(keys)]
+    periods = [("total", allf)] + [(name, group) for keys in (years, seasons, months) for name, group in allf.groupby(keys)]
     for name, group in periods:
         group = group.reset_index(drop=True)
         content = compute_scores(group, hourly, details=False)
         content["variables"] = lead_errors(group, hourly)
         content["comparaison"] = compare_models(group, nwp, hourly)
         content["diagnostic"] = diagnostics(group, hourly)
+        summaries[name] = period_summary(content)
         text = json.dumps(content, separators=(",", ":"))
         path = folder / f"{name}.json"
         if not path.exists() or path.read_text() != text:  # un fichier n'est réécrit que si son contenu change
             path.write_text(text)
     (folder / "index.json").write_text(json.dumps([name for name, _ in periods]))
+    (folder / "synthese.json").write_text(json.dumps(summaries, separators=(",", ":")))
 
 
 LEAD_GROUPS = [("0–6 h", 0, 6), ("7–12 h", 7, 12), ("13–24 h", 13, 24), ("0–24 h", 0, 24)]

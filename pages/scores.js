@@ -351,7 +351,30 @@ function recentTable(rows) {
 }
 
 const PERIOD_MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const periodLabel = name => name === "total" ? "Total (toutes les prévisions)" : name.length === 4 ? `Année ${name}` : `${PERIOD_MONTHS[Number(name.slice(5)) - 1]} ${name.slice(0, 4)}`;
+const SEASON_NAMES = ["printemps", "ete", "automne", "hiver"];
+const periodKind = name => name === "total" ? "total" : /^\d{4}$/.test(name) ? "annee" : /^\d{4}-\d{2}$/.test(name) ? "mois" : "saison";
+function periodLabel(name) {
+    const [year, part] = name.split("-");
+    const kind = periodKind(name);
+    if (kind === "total") return "Total";
+    if (kind === "annee") return `Année ${year}`;
+    if (kind === "mois") return `${PERIOD_MONTHS[Number(part) - 1]} ${year}`;
+    return part === "hiver" ? `hiver ${year}-${Number(year) + 1}` : `${part === "ete" ? "été" : part} ${year}`;
+}
+// Mois et saisons s'écrivent en abrégé dans le tableau et sous le graphique
+const SHORT_MONTHS = ["janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+function shortPeriod(name) {
+    const [year, part] = name.split("-");
+    const kind = periodKind(name);
+    if (kind === "mois") return `${SHORT_MONTHS[Number(part) - 1]} ${year.slice(2)}`;
+    if (kind === "saison") return part === "hiver" ? `Hiver ${year.slice(2)}-${String(Number(year) + 1).slice(2)}` : `${{ printemps: "Print.", ete: "Été", automne: "Aut." }[part]} ${year.slice(2)}`;
+    return kind === "annee" ? year : "Total";
+}
+const periodOrder = name => {
+    const [year, part = "00"] = name.split("-");
+    const rank = SEASON_NAMES.indexOf(part);
+    return Number(year) * 100 + (rank < 0 ? Number(part) : rank);
+};
 
 function showSummary(box, scores) {
     const hourly = el("div", undefined, "summaries");
@@ -388,113 +411,224 @@ function showDaily(box, scores) {
     }
 }
 
-// Scores d'une période, avec les erreurs par échéance ; sans fichier de périodes, on garde le total
-async function loadPeriods(scores, stats) {
-    const total = { ...scores, variables: stats ? stats.variables : {} };
-    const cache = {};
-    let names = ["total"];
-    try {
-        const response = await fetch(`${ROOT}/periodes/index.json`, { cache: "no-cache" });
-        if (response.ok) names = await response.json();
-        else cache.total = Promise.resolve(total);
-    } catch { cache.total = Promise.resolve(total); /* fichier absent : total seul */ }
-    const years = names.filter(name => /^\d{4}$/.test(name)).sort().reverse();
-    const months = names.filter(name => /^\d{4}-\d{2}$/.test(name)).sort().reverse();
-    return {
-        years, months,
-        load: name => {
-            cache[name] ??= fetch(`${ROOT}/periodes/${name}.json`, { cache: "no-cache" }).then(response => {
-                if (!response.ok) throw new Error("Période indisponible.");
-                return response.json();
-            });
-            return cache[name].catch(error => { delete cache[name]; throw error; });
-        }
-    };
+// Comparaison des périodes d'un onglet : gain sur la persistance, une ligne par période
+const OVERVIEW = [["Temperature", "Temp."], ["Humidity", "Hum."], ["Pressure", "Pres."], ["WindStrength", "Vent"], ["GustStrength", "Raf."], ["WindAngle", "Dir."], ["Rain", "Pluie"]];
+function overviewTable(names, synthesis, selected, choose) {
+    const wrap = table(["", ...OVERVIEW.map(([, short]) => short)], [...names].reverse().map(name => [
+        "", ...OVERVIEW.map(([column]) => {
+            const pair = synthesis[name].horaire[column];
+            return pair && pair[1] ? gainText(1 - pair[0] / pair[1]).replace(" %", "") : "—";
+        })]));
+    wrap.classList.add("overview");
+    const rows = [...wrap.querySelectorAll("tr")].slice(1);
+    [...names].reverse().forEach((name, i) => {
+        const cells = rows[i].children;
+        const button = el("button", shortPeriod(name));
+        button.type = "button";
+        button.setAttribute("aria-label", `Voir ${periodLabel(name)}`);
+        button.addEventListener("click", () => choose(name));
+        cells[0].append(button);
+        if (name === selected) rows[i].className = "current";
+        OVERVIEW.forEach(([column], j) => {
+            const pair = synthesis[name].horaire[column];
+            if (!pair || !pair[1]) return;
+            const value = 1 - pair[0] / pair[1];
+            const strength = Math.min(Math.abs(value) / 0.6, 1) * 0.55;
+            cells[j + 1].style.background = value >= 0 ? `rgba(63, 185, 80, ${strength})` : `rgba(248, 81, 73, ${strength})`;
+        });
+    });
+    return wrap;
+}
+
+// Erreur du modèle et de la persistance, période par période
+function periodChart(column, names, synthesis, selected, choose) {
+    const [label, unit] = NAMES[column];
+    const width = 420, height = 230, margin = { top: 14, right: 14, bottom: 32, left: 42 };
+    const card = el("article", undefined, "chart");
+    card.append(el("h3", `Erreur (RMSE) sur 24 h, en ${unit}`));
+    const points = names.map(name => synthesis[name].horaire[column] || [NaN, NaN]);
+    const known = points.flat().filter(Number.isFinite);
+    if (!known.length) return card;
+    const ticks = niceTicks(Math.max(...known));
+    const hi = ticks[ticks.length - 1].value;
+    const slot = (width - margin.left - margin.right) / names.length;
+    const px = i => margin.left + (i + 0.5) * slot;
+    const py = v => margin.top + (1 - v / hi) * (height - margin.top - margin.bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${label} : erreur du modèle et de la persistance par période` });
+    ticks.forEach(({ value, text }) => {
+        svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(value), y2: py(value), stroke: "#3b4652", "stroke-width": 0.5 }));
+        svg.append(svgEl("text", { x: margin.left - 6, y: py(value) + 4, "text-anchor": "end", "font-size": 13, fill: "#b7c0ca" }, text));
+    });
+    const at = names.indexOf(selected);
+    if (at >= 0) svg.prepend(svgEl("rect", { x: margin.left + at * slot, y: margin.top, width: slot, height: height - margin.top - margin.bottom, fill: "#3a434d" }));
+    const every = Math.ceil(names.length / 12);
+    names.forEach((name, i) => {
+        if ((names.length - 1 - i) % every) return;
+        const text = periodKind(name) === "mois" ? ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][Number(name.slice(5)) - 1] : shortPeriod(name);
+        svg.append(svgEl("text", { x: px(i), y: height - 10, "text-anchor": "middle", "font-size": 13, fill: name === selected ? "#8ecbff" : "#b7c0ca" }, text));
+    });
+    [[1, "#b7c0ca"], [0, "#ff8c1a"]].forEach(([k, color]) => {
+        const line = points.map((p, i) => Number.isFinite(p[k]) ? `${px(i)},${py(p[k])}` : null).filter(Boolean);
+        svg.append(svgEl("polyline", { points: line.join(" "), fill: "none", stroke: color, "stroke-width": 2.5 }));
+        points.forEach((p, i) => { if (Number.isFinite(p[k])) svg.append(svgEl("circle", { cx: px(i), cy: py(p[k]), r: 3.5, fill: color })); });
+    });
+    names.forEach((name, i) => {
+        const hit = svgEl("rect", { x: margin.left + i * slot, y: 0, width: slot, height, fill: "transparent", style: "cursor:pointer" });
+        hit.append(svgEl("title", {}, `${periodLabel(name)} : ${num(points[i][0], digitsOf(column))} ${unit} contre ${num(points[i][1], digitsOf(column))}`));
+        hit.addEventListener("click", () => choose(name));
+        svg.append(hit);
+    });
+    const legend = el("div", undefined, "legend");
+    [["Modèle", "#ff8c1a"], ["Persistance", "#b7c0ca"]].forEach(([text, color]) => { const item = el("span", text); item.style.setProperty("--c", color); legend.append(item); });
+    card.append(svg, legend);
+    return card;
+}
+
+const TABS = {
+    mois: { title: "Scores par mois", compare: "Mois par mois" }, saison: { title: "Scores par saison", compare: "Saison par saison" },
+    annee: { title: "Scores par année", compare: "Année par année" }, total: { title: "Scores au total" }
+};
+const capital = text => text[0].toUpperCase() + text.slice(1);
+
+async function fetchJson(path, message) {
+    const response = await fetch(`${ROOT}/${path}`, { cache: "no-cache" });
+    if (!response.ok) throw new Error(message);
+    return response.json();
 }
 
 async function init() {
-    const [scoresResponse, statsResponse] = await Promise.all([
-        fetch(`${ROOT}/scores.json`, { cache: "no-cache" }), fetch(`${ROOT}/stats.json`, { cache: "no-cache" })
+    const [scores, synthesis] = await Promise.all([
+        fetchJson("scores.json", "Aucun score disponible pour l'instant."),
+        fetchJson("periodes/synthese.json", "Les scores par période seront disponibles après la prochaine prévision.")
     ]);
-    if (!scoresResponse.ok) throw new Error("Aucun score disponible pour l'instant.");
-    const scores = await scoresResponse.json();
-    const stats = statsResponse.ok ? await statsResponse.json() : null;
+    const cache = {};
+    const load = name => {
+        cache[name] ??= fetchJson(`periodes/${name}.json`, "Période indisponible.");
+        return cache[name].catch(error => { delete cache[name]; throw error; });
+    };
     const [date, hour] = scores.updated.split(" ");
     const count = value => value.toLocaleString("fr-FR");
+    const plural = value => value > 1 ? "s" : "";
     statusEl.textContent = `${count(scores.forecasts)} prévisions terminées sur ${count(scores.archived ?? scores.forecasts)} archivées. Mis à jour le ${date.split("-").reverse().join("/")} à ${hour}.`;
 
-    // 1. Période, résumé, détail d'une variable et prévisions de 24 h
-    const periods = await loadPeriods(scores, stats);
-    const picker = (text, select) => {
-        const label = el("label", text);
-        label.append(select);
-        const box = el("div", undefined, "pickers");
-        box.append(label);
-        return box;
-    };
-    const period = el("select");
-    period.append(new Option(periodLabel("total"), "total"), ...periods.years.map(name => new Option(periodLabel(name), name)));
-    if (periods.months.length) {
-        const group = el("optgroup");
-        group.label = "Par mois";
-        group.append(...periods.months.map(name => new Option(periodLabel(name), name)));
-        period.append(group);
-    }
-    const periodNote = el("p", undefined, "note");
-    const summaryBox = el("div");
-    const compareBox = el("div");
-    const diagnosticBox = el("div");
-    summaryEl.append(el("h2", "En bref"), picker("Période ", period), periodNote, summaryBox, compareBox, diagnosticBox);
+    const lists = { mois: [], saison: [], annee: [], total: [] };
+    Object.keys(synthesis).forEach(name => lists[periodKind(name)].push(name));
+    Object.values(lists).forEach(list => list.sort((a, b) => periodOrder(a) - periodOrder(b)));
+
+    const title = el("h2"), stepper = el("div", undefined, "stepper"), periodNote = el("p", undefined, "note");
+    const previous = el("button", "‹"), next = el("button", "›"), select = el("select");
+    previous.type = next.type = "button";
+    previous.setAttribute("aria-label", "Période précédente");
+    next.setAttribute("aria-label", "Période suivante");
+    select.setAttribute("aria-label", "Période");
+    stepper.append(previous, select, next);
+    const compareTitle = el("h2"), compareNoteEl = el("p", "Gain du modèle sur la persistance, en %, de 0 à 24 h. Vert : le modèle fait mieux. Touche une période pour l'ouvrir.", "note"), overview = el("div");
+    const summaryTitle = el("h2"), summaryBox = el("div"), modelsBox = el("div"), diagnosticBox = el("div");
+    summaryEl.append(title, stepper, periodNote, summaryTitle, summaryBox, compareTitle, compareNoteEl, overview, modelsBox, diagnosticBox);
 
     const variable = el("select");
     Object.entries(NAMES).forEach(([column, [name]]) => variable.append(new Option(name, column)));
-    const variableTitle = el("h2"), variableBox = el("div"), dailyTitle = el("h2"), dailyBox = el("div");
-    content.append(variableTitle, picker("Variable ", variable), variableBox, dailyTitle, dailyBox);
+    const label = el("label", "Variable "), picker = el("div", undefined, "pickers");
+    label.append(variable);
+    picker.append(label);
+    const variableTitle = el("h2"), evolution = el("div"), variableBox = el("div"), dailyTitle = el("h2"), dailyBox = el("div"), recentBox = el("div");
+    content.append(variableTitle, picker, evolution, variableBox, dailyTitle, dailyBox, recentBox);
 
-    let current;
+    // Adresse : #mois=2026-07, #saison=2026-ete, #annee=2026 ou #total ; sans période, la plus récente
+    function fromAddress() {
+        const [tab, name] = location.hash.slice(1).split("=");
+        const kind = TABS[tab] ? tab : "mois";
+        const list = lists[kind];
+        return { kind, name: list.includes(name) ? name : list[list.length - 1] };
+    }
+    // Changer de période garde la position dans la page ; changer d'onglet passe par les liens
+    const choose = name => {
+        history.replaceState(null, "", `#${periodKind(name)}=${name}`);
+        show();
+    };
+
+    let current, shown;
     let request = 0;
-    const showPeriod = async () => {
-        const mine = ++request;
+    const showColumn = () => {
+        const { kind, name } = shown;
+        evolution.replaceChildren(...(lists[kind].length > 1 ? [periodChart(variable.value, lists[kind], synthesis, name, choose)] : []));
+        showVariable(variableBox, variable.value, current, current);
+    };
+    async function show() {
+        const mine = ++request, { kind, name } = fromAddress();
+        document.querySelectorAll("#tabs a").forEach(link => {
+            if (link.hash === `#${kind}`) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+        });
+        const list = lists[kind], position = list.indexOf(name);
+        title.textContent = TABS[kind].title;
+        stepper.hidden = kind === "total";
+        stepper.style.display = kind === "total" ? "none" : "";
+        select.replaceChildren(...[...list].reverse().map(item => new Option(capital(periodLabel(item)), item)));
+        select.value = name;
+        previous.disabled = position <= 0;
+        next.disabled = position >= list.length - 1;
         let data;
-        try { data = await periods.load(period.value); } catch (error) { if (mine === request) periodNote.textContent = error.message; return; }
+        try { data = await load(name); } catch (error) { if (mine === request) periodNote.textContent = error.message; return; }
         if (mine !== request) return;
         current = data;
-        const suffix = period.value === "total" ? "" : ` — ${period.value.length === 4 ? period.value : periodLabel(period.value)}`;
-        periodNote.textContent = `${count(data.forecasts)} prévision${data.forecasts > 1 ? "s" : ""} terminée${data.forecasts > 1 ? "s" : ""}, selon leur date d'émission.`;
+        shown = { kind, name };
+        const suffix = ` — ${periodLabel(name).replace("Année ", "").replace("Total", "total")}`;
+        periodNote.textContent = `${count(data.forecasts)} prévision${plural(data.forecasts)} terminée${plural(data.forecasts)}, selon leur date d'émission.`
+            + (kind === "saison" ? ` ${seasonMonths(name, lists.mois)}` : "");
+        summaryTitle.textContent = `En bref${suffix}`;
         variableTitle.textContent = `Détail par variable${suffix}`;
         dailyTitle.textContent = `Extrêmes et cumul sur 24 h${suffix}`;
         showSummary(summaryBox, data);
-        showComparison(compareBox, data);
+        const several = list.length > 1;
+        compareTitle.textContent = several ? TABS[kind].compare : "";
+        [compareTitle, compareNoteEl, overview].forEach(node => { node.hidden = !several; });
+        overview.replaceChildren(...(several ? [overviewTable(list, synthesis, name, choose)] : []));
+        showComparison(modelsBox, data);
         showDiagnostic(diagnosticBox, data);
-        showVariable(variableBox, variable.value, data, data);
+        showColumn();
         showDaily(dailyBox, data);
-    };
-    period.addEventListener("change", showPeriod);
-    variable.addEventListener("change", () => showVariable(variableBox, variable.value, current, current));
-    await showPeriod();
+        showRecent(recentBox, kind, name, scores.detail || []);
+        window.scorePeriod = name;
+        document.dispatchEvent(new CustomEvent("scoreperiod", { detail: name }));
+    }
+    select.addEventListener("change", () => choose(select.value));
+    const move = step => { const list = lists[shown.kind], name = list[list.indexOf(select.value) + step]; if (name) choose(name); };
+    previous.addEventListener("click", () => move(-1));
+    next.addEventListener("click", () => move(1));
+    variable.addEventListener("change", showColumn);
+    window.addEventListener("hashchange", show);
+    await show();
+}
 
-    // 2. Dernières prévisions
-    content.append(el("h2", "Dernières prévisions terminées"));
-    const recent = [...(scores.detail || [])].reverse();
-    if (!recent.length) {
-        content.append(el("p", "Aucune prévision terminée pour l'instant.", "note"));
-        return;
-    }
-    content.append(el("p", "RMSE sur les 24 h (modèle / persistance), puis extrêmes et cumul (prévu / observé). En vert : le modèle fait mieux. Le tableau défile vers la droite.", "note"));
+// Une saison peut être incomplète : on dit quels mois elle contient
+function seasonMonths(name, months) {
+    const [year, part] = name.split("-");
+    const wanted = part === "hiver" ? [`${year}-12`, `${Number(year) + 1}-01`, `${Number(year) + 1}-02`]
+        : { printemps: ["03", "04", "05"], ete: ["06", "07", "08"], automne: ["09", "10", "11"] }[part].map(month => `${year}-${month}`);
+    const present = wanted.filter(month => months.includes(month));
+    return present.length === 3 ? "" : `Saison incomplète : ${present.map(periodLabel).join(" et ")} seulement.`;
+}
+
+// Dernières prévisions terminées (30 jours gardés) : onglet Mois pour le mois choisi, onglet Total pour toutes
+function showRecent(box, kind, name, detail) {
+    box.replaceChildren();
+    const rows = [...detail].reverse().filter(item => kind === "total" || (kind === "mois" && item.emission.startsWith(name)));
+    if (!rows.length) return;
+    box.append(el("h2", "Dernières prévisions terminées"),
+        el("p", "RMSE sur les 24 h (modèle / persistance), puis extrêmes et cumul (prévu / observé). En vert : le modèle fait mieux. Seuls les 30 derniers jours sont listés. Le tableau défile vers la droite.", "note"));
     const list = el("div");
-    list.append(recentTable(recent.slice(0, RECENT)));
-    content.append(list);
-    if (recent.length > RECENT) {
-        const toggle = el("button", `Afficher les ${recent.length} dernières`, "more");
-        toggle.type = "button";
-        let open = false;
-        toggle.addEventListener("click", () => {
-            open = !open;
-            list.replaceChildren(recentTable(open ? recent : recent.slice(0, RECENT)));
-            toggle.textContent = open ? "Réduire la liste" : `Afficher les ${recent.length} dernières`;
-        });
-        content.append(toggle);
-    }
+    list.append(recentTable(rows.slice(0, RECENT)));
+    box.append(list);
+    if (rows.length <= RECENT) return;
+    const toggle = el("button", `Afficher les ${rows.length} prévisions`, "more");
+    toggle.type = "button";
+    let open = false;
+    toggle.addEventListener("click", () => {
+        open = !open;
+        list.replaceChildren(recentTable(open ? rows : rows.slice(0, RECENT)));
+        toggle.textContent = open ? "Réduire la liste" : `Afficher les ${rows.length} prévisions`;
+    });
+    box.append(toggle);
 }
 
 init().catch(error => { statusEl.textContent = error.message; });
