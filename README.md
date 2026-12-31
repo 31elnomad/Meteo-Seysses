@@ -30,6 +30,8 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`.
 | Heure de Paris, commune à toutes les pages | `pages/heure.js` |
 | Bandeau « Données en retard » (toutes les pages de données) | `pages/alerte.js` |
 
+Les tests (`tests/`) se lancent tout seuls à chaque pull request (`tests.yml`) : une croix rouge veut dire qu'il ne faut pas merger.
+
 ## Par où commencer
 
 1. `scripts/forecast.py`, fonctions `load_hourly`, `base_features`, `ridge_fit` puis `forecast` : c'est toute la prévision V1.1.

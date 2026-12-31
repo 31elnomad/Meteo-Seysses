@@ -1,0 +1,32 @@
+name: Tests
+
+# Vérifie le code à chaque pull request, avant le merge. Les relevés enregistrés toutes les 5 min ne le lancent pas.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Pages (graphiques et heure de Paris)
+        run: |
+          for file in pages/*.js; do node --check "$file"; done
+          node --test tests/graphiques.test.js
+      - name: Récupération Netatmo
+        if: always()
+        run: |
+          pip install -q -r requirements.txt
+          python -m unittest tests.test_netatmo
