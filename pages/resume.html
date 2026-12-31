@@ -27,6 +27,8 @@
     .hour .wet { color: #4da3ff; font-weight: 600; }
     .hour .dry { color: #7f8b99; }
     .hour .wind { display: flex; align-items: center; gap: 3px; color: #cbd5df; }
+    .mine { display: flex; flex-direction: column; align-items: center; gap: 2px; width: calc(100% - 8px); margin-top: auto; padding-top: 6px; border-top: 1px solid #3b4652; color: #ff8c1a; }
+    .hour .mine .wind { color: inherit; }
     .periods { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
     .period { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; background: #2b333d; border: 1px solid #3b4652; border-radius: 10px; font-size: 14px; }
     .period > strong { font-size: 15px; }
@@ -80,7 +82,7 @@
     <div id="cards" class="cards"></div>
     <h2>Heure par heure</h2>
     <div id="hours" class="hours" tabindex="0" aria-label="Temps heure par heure"></div>
-    <p class="note">Fais glisser pour voir la suite. En bas de chaque case : pluie dans l'heure, direction et rafales (km/h).</p>
+    <p class="note">Fais glisser pour voir la suite. De haut en bas : température, pluie dans l'heure, direction et rafales (km/h). En blanc et bleu, AROME ; <span style="color:#ff8c1a">en orange, la V1.1</span>, qui n'a pas de nuages donc pas de pictogramme.</p>
     <h2>Évolution</h2>
     <div class="chart">
       <p id="reader" class="reader">Touche le graphique pour lire les valeurs.</p>
@@ -96,7 +98,7 @@
     <p class="note">Rafales : AROME les prévoit en terrain dégagé, la V1.1 pour la station, plus abritée. Ce résumé est automatique ; pour un danger, voir la <a class="more" href="https://vigilance.meteofrance.fr/fr/haute-garonne">vigilance Météo-France</a>.</p>
     <p><a class="more" href="./prevision.html">Voir le détail par variable et par modèle</a></p>
   </main>
-  <script src="./resume.js?v=4"></script>
+  <script src="./resume.js?v=5"></script>
   <script src="./alerte.js?v=1"></script>
 </body>
 </html>
