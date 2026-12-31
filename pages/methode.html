@@ -83,6 +83,14 @@
     <h2 id="alerte-donnees">Le bandeau « Données en retard »</h2>
     <p>Il apparaît sous le menu quand une source n'arrive plus. L'âge maximal accepté tient compte des délais normaux : station 1 h, V1.1 4 h 30, AROME-PI 5 h, AROME 13 h, PE-AROME 17 h, ARPEGE 18 h après l'heure du dernier relevé ou du dernier départ.</p>
 
+    <h2 id="controle-capteurs">Le bandeau « Capteur à vérifier »</h2>
+    <p>Chaque nuit, <code>scripts/controle.py</code> vérifie que la station suit toujours AROME, pour les sept paramètres. Il cherche deux choses :</p>
+    <ul>
+      <li><strong>Une rupture</strong> : sur 14 jours, la station s'écarte de ce que ses 90 jours précédents laissaient attendre d'après le modèle. Seuils : 1,2 °C, 6 % d'humidité, 1,3 hPa, 2,5 km/h pour le vent moyen, 6 km/h pour les rafales et 60° pour la direction.</li>
+      <li><strong>Une perte d'accord</strong> : sur 30 jours, la station et le modèle ne varient plus ensemble. Corrélation minimale : 0,8 pour la température, 0,5 pour l'humidité, 0,95 pour la pression, 0,2 pour le vent moyen et 0,35 pour les rafales.</li>
+    </ul>
+    <p>Pour la <strong>pluie</strong>, l'alerte part si la station mesure moins du quart, ou plus du triple, de la pluie du modèle en 30 jours, avec au moins 20 mm. Une alerte n'est levée que si AROME <strong>et</strong> ARPEGE la confirment : sinon, c'est peut-être le modèle qui se trompe. Elle reste affichée 5 jours après le dernier déclenchement.</p>
+    <p>Une panne nette est signalée en une à deux semaines, en général ; jusqu'à un mois pour un pluviomètre bouché ou un vent bloqué, car il faut assez de pluie ou de vent pour en juger. Une alerte ne prouve pas la panne : la direction du vent, en particulier, peut se déclencher sans raison lors d'un long changement de temps. Le détail est sur la page <a href="./graphiques.html#capteurs">Observations</a>.</p>
     <h2 id="v11">1. Mon modèle : V1.1</h2>
     <table class="fiche">
       <tr><th>Principe</th><td>régression ridge entraînée sur l'historique de la station (depuis juin 2023)</td></tr>

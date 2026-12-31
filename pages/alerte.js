@@ -1,6 +1,7 @@
-// Bandeau affiché sous le menu quand des données n'arrivent plus. Rien ne s'affiche si tout est à jour.
+// Bandeaux affichés sous le menu : données en retard, et capteurs qui ne suivent plus AROME (scripts/controle.py).
+// Rien ne s'affiche si tout va bien.
 (() => {
-    const DATA = new URL("../data/", document.currentScript.src).href, HOUR = 3600000;
+    const DATA = new URL("../data/", document.currentScript.src).href, SENSORS_PAGE = new URL("graphiques.html#capteurs", document.currentScript.src).href, HOUR = 3600000;
     // Télécharge un fichier du dossier data ; erreur s'il n'existe pas
     const get = async path => { const response = await fetch(DATA + path, { cache: "no-cache" }); if (!response.ok) throw new Error(path); return response; };
     // Découpe un instant en année, mois, jour, heure et minute, à l'heure de Paris
@@ -52,7 +53,7 @@
 
     // Âge d'une donnée en clair : « il y a 1 h 35 » ou « il y a 3 jours »
     const age = time => { const hours = (Date.now() - time) / HOUR; return hours < 48 ? `il y a ${Math.floor(hours)} h${hours < 5 ? ` ${String(Math.floor(hours % 1 * 60)).padStart(2, "0")}` : ""}` : `il y a ${Math.floor(hours / 24)} jours`; };
-    // Compare l'âge de chaque source à sa limite, puis affiche, met à jour ou retire le bandeau
+    // Compare l'âge de chaque source à sa limite
     async function check() {
         const late = (await Promise.all(SOURCES.map(async ([name, find, limit, what]) => {
             try {
@@ -60,19 +61,35 @@
                 return Date.now() - time > limit * HOUR ? `${name} : ${time ? `${what} ${age(time)}` : "aucune donnée récente"}` : null;
             } catch { return null; } // réseau coupé chez le visiteur : ce n'est pas une panne des données
         }))).filter(Boolean);
-        let banner = document.getElementById("alerte");
-        if (!late.length) { banner?.remove(); return; }
+        show("alerte", "⚠️ Données en retard", late);
+    }
+    // Capteurs en alerte d'après le contrôle de la nuit
+    async function checkSensors() {
+        try {
+            const { capteurs } = await (await get("controle.json")).json(), found = capteurs.filter(sensor => sensor.texte);
+            const link = document.createElement("a");
+            link.href = SENSORS_PAGE;
+            link.textContent = "Voir le contrôle des capteurs";
+            link.style.color = "#8ecbff";
+            show("alerte-capteurs", found.length > 1 ? "⚠️ Capteurs à vérifier" : "⚠️ Capteur à vérifier", found.length ? [...found.map(sensor => sensor.texte), link] : []);
+        } catch { /* pas encore de contrôle, ou réseau coupé */ }
+    }
+    // Affiche, met à jour ou retire un bandeau
+    function show(id, heading, lines) {
+        let banner = document.getElementById(id);
+        if (!lines.length) { banner?.remove(); return; }
         if (!banner) {
             banner = document.createElement("div");
-            banner.id = "alerte";
+            banner.id = id;
             banner.setAttribute("role", "status");
             banner.style.cssText = "margin:0;padding:10px 16px;background:#5a3a10;border-bottom:1px solid #ff8c1a;color:#ffe0b8;font-size:14px;line-height:1.5;text-align:center";
             document.querySelector("nav").after(banner);
         }
         const title = document.createElement("strong");
-        title.textContent = "⚠️ Données en retard";
-        banner.replaceChildren(title, ...late.map(text => { const line = document.createElement("div"); line.textContent = text; return line; }));
+        title.textContent = heading;
+        banner.replaceChildren(title, ...lines.map(text => { const line = document.createElement("div"); line.append(text); return line; }));
     }
     check();
+    checkSensors();
     setInterval(check, 5 * 60000);
 })();

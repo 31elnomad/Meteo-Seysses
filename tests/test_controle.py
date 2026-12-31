@@ -1,0 +1,92 @@
+"""Contrôle des capteurs : pannes simulées sur une station inventée. Lancer : python -m unittest tests.test_controle"""
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import controle  # noqa: E402
+
+LAST = pd.Timestamp("2026-06-30")
+BREAK = LAST - pd.Timedelta(days=13)
+
+
+def weather():
+    """Station et deux modèles sur 160 jours : même temps, avec de petites erreurs différentes."""
+    rng = np.random.default_rng(1)
+    index = pd.date_range(LAST - pd.Timedelta(days=159), LAST + pd.Timedelta(hours=23), freq="h")
+    n = len(index)
+    slow = pd.Series(rng.normal(size=n)).rolling(48, min_periods=1).mean().to_numpy() * 7
+    base = {"T": 15 + 5 * slow + 5 * np.sin(np.arange(n) * np.pi / 12), "H": 65 - 12 * slow, "P": 1015 + 6 * slow,
+            "W": 14 + 5 * slow, "G": 24 + 8 * slow, "R": np.where(rng.random(n) < 0.06, 1.0, 0.0), "D": 280 + 30 * slow}
+    noise = {"T": 0.8, "H": 4, "P": 0.3, "W": 2, "G": 3, "R": 0, "D": 10}
+    models = [pd.DataFrame({k: v + rng.normal(size=n) * noise[k] for k, v in base.items()}, index=index) for _ in range(2)]
+    station = pd.DataFrame({k: v + rng.normal(size=n) * noise[k] for k, v in base.items()}, index=index)
+    station["W"], station["G"] = 0.4 * station["W"] + 3, 0.6 * station["G"]  # station abritée : plus faible, mais liée
+    angle = np.radians(station.pop("D"))
+    station["U"], station["V"] = station["W"] * np.sin(angle), station["W"] * np.cos(angle)
+    return station, models
+
+
+class Controle(unittest.TestCase):
+    def states(self, change=None, start=BREAK, model_change=None):
+        station, models = weather()
+        if change:
+            change(station, station.index >= start)
+        if model_change:
+            model_change(models[0], models[0].index >= start)
+        return {s["cle"]: s for s in controle.check(station, models, LAST, shown=20)}
+
+    def alerts(self, **options):
+        return {key: s["etat"] for key, s in self.states(**options).items() if s["etat"] != "ok"}
+
+    def test_station_saine(self):
+        self.assertEqual(self.alerts(), {})
+
+    def test_ruptures(self):
+        for key, step in {"T": 2, "H": -9, "P": 2, "W": 4, "G": -9}.items():
+            def change(table, after, key=key, step=step):
+                table.loc[after, key] += step
+            with self.subTest(key):
+                found = self.states(change=change)
+                self.assertEqual(found[key]["etat"], "rupture")
+                self.assertAlmostEqual(found[key]["ecart"], step, delta=1)
+                self.assertIn("de plus" if step > 0 else "de moins", found[key]["texte"])
+
+    def test_capteur_bloque(self):
+        def change(table, after):
+            table.loc[after, "P"] = 1015.0
+        self.assertIn(self.alerts(change=change, start=LAST - pd.Timedelta(days=40)).get("P"), ("rupture", "accord"))
+
+    def test_vent_qui_ne_suit_plus(self):
+        def change(table, after):
+            table.loc[after, "W"] = 5 + np.random.default_rng(2).normal(size=after.sum())
+        self.assertEqual(self.states(change=change, start=LAST - pd.Timedelta(days=60))["W"]["etat"], "accord")
+
+    def test_girouette_tournee(self):
+        def change(table, after):
+            table.loc[after, "U"], table.loc[after, "V"] = table["V"][after], -table["U"][after]
+        self.assertEqual(self.alerts(change=change), {"D": "rupture"})
+
+    def test_pluviometre_bouche(self):
+        def change(table, after):
+            table.loc[after, "R"] = 0
+        found = self.states(change=change, start=LAST - pd.Timedelta(days=40))
+        self.assertEqual(found["R"]["etat"], "rupture")
+        self.assertIn("0 mm mesurés", found["R"]["texte"])
+
+    def test_erreur_d_un_seul_modele(self):
+        def change(table, after):
+            table.loc[after, "T"] += 5
+        self.assertEqual(self.alerts(model_change=change), {})
+
+    def test_station_muette(self):
+        def change(table, after):
+            table.loc[after, "T"] = np.nan
+        self.assertEqual(self.alerts(change=change), {"T": "inconnu"})
+
+
+if __name__ == "__main__":
+    unittest.main()
