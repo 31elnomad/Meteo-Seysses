@@ -61,17 +61,23 @@
         });
     }
 
-    function chart(variable, rows, arpege, obs) {
+    let marginShown = true;
+    function chart(variable, rows, arpege, obs, margins) {
         const width = 420, height = 210, left = 46, right = 8, top = 24, bottom = 24, n = rows.length;
         const byHour = Object.fromEntries((arpege || []).map(row => [row.heure, row[variable.key]])); // ARPEGE part 1 ou 2 h après
         const series = [[ARP.color, "5 3", rows.map(row => byHour[row.heure])], [V1.color, "", rows.map(row => row[variable.key])],
             ["#ffffff", "", rows.map(row => obs[row.heure] ? obs[row.heure][variable.key] : null)]];
-        const values = series.flatMap(([, , list]) => list).filter(Number.isFinite);
+        const margin = marginShown && margins ? margins[variable.key] : null;
+        const values = [...series.flatMap(([, , list]) => list), ...(margin ? [...margin.bas, ...margin.haut] : [])].filter(Number.isFinite);
         const { lo, hi, ticks } = scale(variable.zero ? 0 : Math.min(...values), Math.max(...values));
         const px = i => left + i / (n - 1) * (width - left - right), py = v => top + (1 - (v - lo) / (hi - lo)) * (height - top - bottom);
         const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} sur 3 jours` });
         ticks.forEach(([value, text]) => svg.append(svgEl("line", { x1: left, x2: width - right, y1: py(value), y2: py(value), stroke: "#3b4652", "stroke-width": 0.5 }),
             svgEl("text", { x: left - 6, y: py(value) + 4, "text-anchor": "end", "font-size": 12, fill: "#b7c0ca" }, text)));
+        if (margin) {
+            const edge = list => list.map((value, i) => `${px(i)},${py(value)}`);
+            svg.append(svgEl("polygon", { points: [...edge(margin.haut), ...edge(margin.bas).reverse()].join(" "), fill: V1.color, opacity: 0.2 }));
+        }
         // un trait à chaque minuit, le nom du jour au milieu de sa partie visible
         const days = [...new Set(rows.map(row => row.heure.slice(0, 10)))];
         days.forEach(day => {
@@ -144,7 +150,8 @@
     let request = 0;
     async function show(path) {
         const mine = ++request;
-        const [rows, arpege] = await Promise.all([readCsv(`${LONG}/${path}`), readCsv(`${ARPEGE}/${path}`).catch(() => null)]);
+        const [rows, arpege, marginFile] = await Promise.all([readCsv(`${LONG}/${path}`), readCsv(`${ARPEGE}/${path}`).catch(() => null),
+            fetch(`${LONG}/marges/${path.replace(/\.csv$/, ".json")}`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null)]);
         if (!rows) throw new Error("Prévision introuvable.");
         const days = [...new Set(rows.map(row => row.heure.slice(0, 10)))];
         const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -163,7 +170,18 @@
             item.style.setProperty("--c", color);
             return item;
         }));
-        byId("charts").replaceChildren(...VARIABLES.map(variable => chart(variable, rows, arpege, obs)));
+        const margins = marginFile && Object.values(marginFile.variables).every(({ bas, haut }) => bas.length === rows.length && haut.length === rows.length) ? marginFile.variables : null;
+        const draw = () => byId("charts").replaceChildren(...VARIABLES.map(variable => chart(variable, rows, arpege, obs, margins)));
+        if (margins) {
+            const button = el("button"), item = el("span", "Marge d'erreur de la V1.1 (8 cas sur 10)", "legend-item marge");
+            item.style.setProperty("--c", V1.color);
+            button.type = "button";
+            button.setAttribute("aria-pressed", String(marginShown));
+            button.append(item);
+            button.addEventListener("click", () => { marginShown = !marginShown; button.setAttribute("aria-pressed", String(marginShown)); draw(); });
+            byId("legend").append(button);
+        }
+        draw();
     }
 
     async function start() {

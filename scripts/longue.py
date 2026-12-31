@@ -4,6 +4,7 @@
   (les 25 premières sont celles de la prévision de 24 h déjà publiée) ;
 - data/modeles/arpege3j/AAAA/MM/… : passage d'ARPEGE du même réseau (0 h ou 12 h UTC, soit 1 ou 2 h plus tard à Paris).
   Il n'est publié que 5 à 6 h après son départ : le lancement de 6 h ou de 18 h l'ajoute ;
+- data/previsions/longue/marges/AAAA/MM/….json : marge d'erreur de la V1.1 (8 cas sur 10) ;
 - data/previsions/longue/index.json : émissions disponibles.
 
 Deux réseaux par jour suffisent, et le dépôt reste léger.
@@ -15,6 +16,7 @@ import json
 import time
 from datetime import datetime
 
+import numpy as np
 import pandas as pd
 
 import forecast as fc
@@ -24,6 +26,38 @@ HOURS = 72
 SLOTS = (0, 12)  # réseaux
 OUT = fc.OUT / "longue"
 ARPEGE = modeles.OUT / "arpege3j"
+
+
+MARGIN_DAYS = 60  # jours récents rejoués pour mesurer l'erreur
+MARGIN_SEASON = 30  # et mêmes dates des années précédentes, à 30 jours près
+
+
+def margins(hourly, features, issue, result):
+    """Marge d'erreur : intervalle qui aurait contenu l'observation 8 fois sur 10 si la même régression avait été
+    émise à cette heure, à 3 h près, pendant les 60 derniers jours et à la même saison des années précédentes."""
+    last = issue - pd.Timedelta(hours=1)
+    history, base = hourly.loc[:last], features.loc[:last]
+    near = np.abs((base.index.hour.to_numpy() + 1 - issue.hour + 12) % 24 - 12) <= 3
+    age = ((last - base.index) / pd.Timedelta(days=1)).to_numpy()
+    season = np.abs((age + 182.625) % 365.25 - 182.625) <= MARGIN_SEASON
+    replayed = near & (season | (age <= MARGIN_DAYS))
+    content = {column: {"bas": [], "haut": []} for column in fc.MARGIN_LIMITS}
+    for lead in range(len(result)):
+        step = lead + 1
+        x = np.column_stack([base.to_numpy(), fc.calendar(base.index + pd.Timedelta(hours=step))])
+        for column, (low, high) in fc.MARGIN_LIMITS.items():
+            y = history[fc.VARIABLES[column][0]].shift(-step).reindex(base.index).to_numpy()
+            valid = ~(np.isnan(x).any(axis=1) | np.isnan(y))
+            used = valid & replayed
+            if used.sum() < fc.MARGIN_MIN:
+                return None
+            error = y[used] - fc.ridge_predict(fc.ridge_fit(x[valid], y[valid]), x[used])
+            bounds = float(result[column].iloc[lead]) + np.percentile(error, [10, 90])
+            if low is not None or high is not None:
+                bounds = np.clip(bounds, low, high)
+            content[column]["bas"].append(round(float(bounds[0]), 1))
+            content[column]["haut"].append(round(float(bounds[1]), 1))
+    return {"variables": content}
 
 
 def fetch_arpege(issue):
@@ -71,6 +105,12 @@ def main():
             (OUT / name).parent.mkdir(parents=True, exist_ok=True)
             result.to_csv(OUT / name, index=False)
             print(f"3 jours : {name}")
+        margin_path = (OUT / "marges" / name).with_suffix(".json")
+        if not margin_path.exists():
+            content = margins(hourly, features, issue, pd.read_csv(OUT / name))
+            if content is not None:
+                margin_path.parent.mkdir(parents=True, exist_ok=True)
+                margin_path.write_text(json.dumps(content, separators=(",", ":")))
         if arpege and not (ARPEGE / name).exists():
             try:
                 result = fetch_arpege(issue)
