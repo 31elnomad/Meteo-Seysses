@@ -62,6 +62,7 @@ def fetch(name, run):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--max", type=int, default=20, help="nombre maximal de passages par modèle et par lancement")
+    parser.add_argument("--minutes", type=float, default=10, help="durée maximale, partagée entre les modèles")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     unavailable = json.loads(MISSING.read_text()) if MISSING.exists() else {}
@@ -72,7 +73,10 @@ def main():
         runs = pd.date_range(FIRST, last, freq=f"{model['step']}h")[::-1]
         todo = [run for run in runs if run.strftime("%Y-%m-%d_%H") not in known and not path_of(name, run).exists()]
         written = failures = 0
+        end = time.monotonic() + 60 * args.minutes / len(modeles.MODELS)
         for run in todo[:args.max]:
+            if time.monotonic() > end:
+                break
             try:
                 table = fetch(name, run)
             except (OSError, ValueError, KeyError) as error:  # panne, limite d'appels ou réponse illisible

@@ -107,6 +107,7 @@ def fetch(name, issue):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--max", type=int, default=60, help="nombre maximal d'émissions par modèle et par lancement")
+    parser.add_argument("--minutes", type=float, default=10, help="durée maximale, partagée entre les modèles")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     unavailable = json.loads(MISSING.read_text()) if MISSING.exists() else {}
@@ -116,7 +117,10 @@ def main():
         known = set(unavailable.get(name, []))
         todo = [p for p in issues if p.stem not in known and not (OUT / name / p.relative_to(fc.OUT)).exists()]
         written = failures = 0
+        end = time.monotonic() + 60 * args.minutes / len(MODELS)
         for path in todo[:args.max]:
+            if time.monotonic() > end:
+                break
             issue = pd.Timestamp(datetime.strptime(path.stem, "%Y-%m-%d_%H"))
             try:
                 result = fetch(name, issue)
