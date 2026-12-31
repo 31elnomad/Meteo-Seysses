@@ -1,6 +1,6 @@
 // Page Capteurs : lit data/controle.json, écrit chaque nuit par scripts/controle.py, et data/journal.json, rempli à la main
 (() => {
-    const SVG_NS = "http://www.w3.org/2000/svg", DAY = 86400000, WIDTH = 420;
+    const SVG_NS = "http://www.w3.org/2000/svg", DAY = 86400000, WIDTH = 420, LOW_BATTERY = 15; // % (même seuil dans alerte.js)
     const ALERT = "#ff8c1a", BREAK = "#ffd9a8", EVENT = "#8ecbff", GRID = "#3b4652", TEXT = "#b7c0ca";
     const MODELS = [["AROME", "#4da3ff", 1], ["ARPEGE", "#40e0b0", 2]]; // nom, couleur, colonne du suivi mensuel
     const byId = id => document.getElementById(id);
@@ -23,9 +23,9 @@
     function showSensors(sensors) {
         byId("sensors").replaceChildren(...sensors.map(sensor => {
             const row = el("div", undefined, "sensor"), { cle, etat, unite } = sensor;
-            const [text, className] = etat === "ok" ? [cle === "C" ? "✓ Normal" : "✓ Suit AROME", "state good"] : etat === "inconnu" ? ["Pas assez de mesures", "state"]
-                : etat === "rupture" ? [`⚠️ Rupture vers le ${french(sensor.depuis)}`, "state bad"] : [etat === "plancher" ? "⚠️ Ne descend plus" : "⚠️ Ne suit plus AROME", "state bad"];
-            const figures = etat === "inconnu" ? "" : cle === "C" ? `${number(sensor.part, 1)} % des relevés à 0 ou 1 km/h en 30 jours${etat === "ok" ? "" : ` · signalé depuis le ${french(sensor.depuis)}`}` : cle === "R" ? `${number(sensor.station, 0)} mm en 30 jours, contre ${number(sensor.modele, 0)} mm pour AROME`
+            const [text, className] = etat === "ok" ? [cle === "C" || cle === "S" ? "✓ Normal" : "✓ Suit AROME", "state good"] : etat === "inconnu" ? [cle === "S" ? "Trop peu d'heures saturées" : "Pas assez de mesures", "state"]
+                : etat === "rupture" ? [`⚠️ Rupture vers le ${french(sensor.depuis)}`, "state bad"] : [etat === "plancher" ? "⚠️ Ne descend plus" : etat === "plafond" ? "⚠️ Ne monte plus assez" : "⚠️ Ne suit plus AROME", "state bad"];
+            const figures = etat === "inconnu" ? "" : cle === "S" ? `${number(sensor.moyenne, 0)} % en moyenne quand AROME prévoit de l'air saturé (60 jours)${etat === "ok" ? "" : ` · signalé depuis le ${french(sensor.depuis)}`}` : cle === "C" ? `${number(sensor.part, 1)} % des relevés à 0 ou 1 km/h en 30 jours${etat === "ok" ? "" : ` · signalé depuis le ${french(sensor.depuis)}`}` : cle === "R" ? `${number(sensor.station, 0)} mm en 30 jours, contre ${number(sensor.modele, 0)} mm pour AROME`
                 : `Écart ${number(sensor.ecart, digits(cle), true)}${unite === "°" ? "°" : ` ${unite}`}${sensor.correlation === undefined ? "" : ` · accord ${number(sensor.correlation, 2)}`}${etat === "accord" ? ` · signalé depuis le ${french(sensor.depuis)}` : ""}`;
             row.append(el("strong", sensor.nom), el("span", text, className), el("span", figures, "figures"));
             return row;
@@ -37,6 +37,7 @@
         const current = Date.parse(last) - Date.parse(alert.fin) <= 5 * DAY;
         const when = current ? `depuis le ${french(alert.debut)}` : `du ${french(alert.debut)} au ${french(alert.fin)}`;
         if (alert.etat === "plancher") return `${current ? "ne descend plus" : "ne descendait plus"} à 0 ou 1 km/h ${when}`;
+        if (alert.etat === "plafond") return `${current ? "ne monte plus" : "ne montait plus"} assez quand l'air est saturé, ${when}`;
         return alert.etat === "accord" ? `${current ? "ne suit plus" : "ne suivait plus"} AROME ${when}` : `rupture ${alert.rupture ? `vers le ${french(alert.rupture)}, signalée ` : "signalée "}${when}`;
     }
 
@@ -107,7 +108,7 @@
     function chart({ title, rows, lines, alerts, unit, precision, limit, range }) {
         const box = el("div", undefined, "box"), reader = el("p", "Touche le graphique pour lire les valeurs.", "reader");
         const height = 210, left = 38, right = 8, top = 14, bottom = 26, slot = (WIDTH - left - right) / rows.length;
-        const values = [0, ...(limit ? [limit] : []), ...rows.flatMap(row => lines.map(([, , column]) => row[column]))].filter(Number.isFinite);
+        const values = [...(range ? [] : [0]), ...(limit ? [limit] : []), ...rows.flatMap(row => lines.map(([, , column]) => row[column]))].filter(Number.isFinite);
         const marks = range || ticks(Math.min(...values), Math.max(...values)), lo = Math.min(marks[0], ...values), hi = marks[marks.length - 1];
         // Mois (rang) -> position au milieu de sa case
         const px = i => left + (i + 0.5) * slot;
@@ -149,12 +150,13 @@
         svg.addEventListener("pointerdown", read);
         const legend = el("div", undefined, "legend");
         lines.forEach(([name, color]) => { const item = el("span", name); item.style.setProperty("--c", color); legend.append(item); });
-        if (limit) { const item = el("span", `Seuil d'alerte : ${number(limit, 2)}`); item.style.setProperty("--c", ALERT); item.style.setProperty("--s", "dotted"); legend.append(item); }
+        if (limit) { const item = el("span", `Seuil d'alerte : ${number(limit, limit > 1 ? 0 : 2)}`); item.style.setProperty("--c", ALERT); item.style.setProperty("--s", "dotted"); legend.append(item); }
         box.append(el("h3", title), reader, svg, legend);
         return box;
     }
 
     const NOTES = {
+        S: "Humidité mesurée aux heures où AROME prévoit au moins 95 %. Rester autour de 90 à 95 % est normal pour ce capteur. Une baisse d'une année à l'autre montrerait qu'il vieillit. Une alerte part sous 87 % en moyenne sur 60 jours. Les mois secs, il n'y a pas de valeur.",
         A: "Écart moyen de 13 h à 18 h. Un abri mal protégé du soleil fait monter cette courbe, surtout au printemps et en été.",
         N: "Écart moyen de 0 h à 6 h. La nuit, le soleil ne joue pas : un changement vient plutôt de l'emplacement ou du capteur.",
         C: "Un anémomètre en bon état descend souvent à 0 ou 1 km/h la nuit et par temps calme. Une alerte part sous 1 % des relevés en 30 jours, si les modèles voient au moins 15 heures calmes.",
@@ -167,13 +169,38 @@
     // Graphiques du paramètre choisi
     function showCharts(sensor, rows, alerts) {
         const { cle, nom, unite, minimum } = sensor, unit = unite === "°" ? "°" : ` ${unite}`;
-        const nodes = cle === "C" ? [chart({ title: "Vent faible : relevés à 0 ou 1 km/h (%)", rows, lines: [["Station", "#ffffff", 1]], alerts, unit: "", precision: 0 })] : [chart({ title: `${nom} : station moins modèle (${unite})`, rows, lines: MODELS, alerts, unit, precision: digits(cle) })];
+        const nodes = cle === "S" ? [chart({ title: "Air saturé : humidité mesurée (%)", rows, lines: [["Station", "#ffffff", 1]], alerts, unit: "", precision: 0, limit: 87, range: [80, 85, 90, 95, 100] })] : cle === "C" ? [chart({ title: "Vent faible : relevés à 0 ou 1 km/h (%)", rows, lines: [["Station", "#ffffff", 1]], alerts, unit: "", precision: 0 })] : [chart({ title: `${nom} : station moins modèle (${unite})`, rows, lines: MODELS, alerts, unit, precision: digits(cle) })];
         if (minimum !== null && minimum !== undefined) {
             const low = Math.min(...rows.map(row => row[3]).filter(Number.isFinite)) < 0;
             nodes.push(chart({ title: `${nom} : accord avec AROME (corrélation)`, rows, lines: [["AROME", "#4da3ff", 3]], alerts, unit: "", precision: 2, limit: minimum, range: low ? [-0.5, 0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1] }));
         }
         if (NOTES[cle]) nodes.push(el("p", NOTES[cle], "note"));
         byId("charts").replaceChildren(...nodes);
+    }
+
+    // --- piles et signal : data/modules.csv, une ligne par module et par jour ---
+    function showModules(text) {
+        const rows = text.trim().split(/\r?\n/).slice(1).map(line => { const [date, name, battery, signal] = line.split(","); return { date, name, battery: battery === "" ? null : Number(battery), signal: signal === "" ? null : Number(signal) }; });
+        if (!rows.length) return;
+        const last = rows[rows.length - 1].date;
+        byId("modules").replaceChildren(...rows.filter(row => row.date === last).map(({ name, battery, signal }) => {
+            const box = el("div", undefined, "sensor"), history = rows.filter(row => row.name === name && row.battery !== null);
+            // signal Netatmo : plus le nombre est petit, meilleur il est (l'échelle du wifi de la base est un peu différente)
+            const [good, poor] = name === "Base" ? [56, 71] : [70, 80], quality = signal === null ? "" : `signal ${signal <= good ? "bon" : signal <= poor ? "moyen" : "faible"} (${signal})`;
+            // pile changée : remontée d'au moins 30 points d'un relevé au suivant
+            const changed = history.filter((row, i) => i && row.battery - history[i - 1].battery >= 30).pop();
+            const low = battery !== null && battery <= LOW_BATTERY;
+            box.append(el("strong", name), el("span", battery === null ? "Sur secteur" : `${low ? "⚠️ " : ""}Pile à ${battery} %`, battery === null ? "state" : `state ${low ? "bad" : "good"}`),
+                el("span", [quality, changed ? `pile changée vers le ${french(changed.date)}` : ""].filter(Boolean).join(" · "), "figures"));
+            if (history.length > 1) {
+                const first = Date.parse(history[0].date), span = Date.parse(last) - first || 1, svg = svgEl("svg", { viewBox: "0 0 400 40", role: "img", "aria-label": `Pile du module ${name} depuis le ${french(history[0].date)}`, class: "battery" });
+                svg.append(svgEl("line", { x1: 0, x2: 400, y1: 38, y2: 38, stroke: GRID }), svgEl("polyline", { points: history.map(row => `${(Date.parse(row.date) - first) / span * 400},${38 - row.battery / 100 * 36}`).join(" "), fill: "none", stroke: low ? ALERT : "#7fd18b", "stroke-width": 2 }));
+                box.append(svg);
+            }
+            return box;
+        }));
+        byId("modules-date").textContent = `Relevé du ${french(last)}, une fois par jour depuis le ${french(rows[0].date)}. Une pile à ${LOW_BATTERY} % ou moins est signalée dans le bandeau.`;
+        byId("modules-box").hidden = false;
     }
 
     // --- vent par direction ---
@@ -257,8 +284,8 @@
             fetch("../data/journal.json", { cache: "no-cache" }).then(answer => answer.ok ? answer.json() : []).catch(() => [])]);
         if (!response.ok) throw new Error("Le contrôle des capteurs n'est pas encore disponible.");
         const { jour, capteurs, alertes, mois, secteurs } = await response.json(), select = byId("sensor");
-        const good = capteurs.filter(sensor => sensor.etat === "ok").length;
-        byId("status").textContent = `${good} contrôles sur ${capteurs.length} sont bons. Dernière journée contrôlée : ${french(jour)}.`;
+        const bad = capteurs.filter(sensor => sensor.texte).length;
+        byId("status").textContent = `${bad ? `${bad} alerte${bad > 1 ? "s" : ""}` : "Aucune alerte"} sur ${capteurs.length} contrôles. Dernière journée contrôlée : ${french(jour)}.`;
         byId("content").hidden = false;
         showSensors(capteurs);
         showTimeline(capteurs, alertes, jour, journal);
@@ -269,6 +296,7 @@
         select.addEventListener("change", show);
         show();
         if (secteurs) showDirections(secteurs, journal);
+        fetch("../data/modules.csv", { cache: "no-cache" }).then(answer => answer.ok ? answer.text() : "").then(showModules).catch(() => {}); // pas encore de relevé des piles
     }
     init().catch(error => { byId("status").textContent = error.message; });
 })();

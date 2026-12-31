@@ -43,6 +43,11 @@ class Retries(unittest.TestCase):
                 gd.netatmo_get("u", {})
         self.assertLessEqual(sum(c.args[0] for c in sleep.call_args_list), gd.MAX_WAIT)
 
+    def test_module_states(self, get, sleep):
+        modules = [{"type": "NAModule2", "battery_percent": 64, "rf_status": 71}, {"type": "NAModule3"}, {"type": "autre", "battery_percent": 5}]
+        self.assertEqual(gd.module_states({"body": {"devices": [{"type": "NAMain", "wifi_status": 50, "modules": modules}]}}),
+                         [("Base", "", 50), ("Anémomètre", 64, 71), ("Pluviomètre", "", "")])
+
     @patch("scripts.getdata_2.get_access_token", return_value="jeton")
     def test_measures(self, token, get, sleep):
         stations = b'{"body": {"devices": [{"_id": "a", "type": "x", "modules": [{"_id": "v", "type": "NAModule2"}]}]}}'
