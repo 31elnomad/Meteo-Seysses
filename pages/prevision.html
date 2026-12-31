@@ -27,6 +27,7 @@
     #forecast-archive { align-self: flex-end; }
     .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; font-size: 13px; color: #cbd5df; }
     .legend-item::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+    .legend-item.marge::before { height: 12px; opacity: .4; }
     .legend button { background: none; border: 1px solid #3b4652; border-radius: 6px; color: inherit; font: inherit; padding: 6px 10px; cursor: pointer; }
     .legend button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 12px; }
@@ -55,7 +56,7 @@
     <p>Prévision du lendemain par régression statistique entraînée sur tes propres observations.</p>
     <section id="hourly">
       <h2>Prévision heure par heure (24 h)</h2>
-      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles). Émise à H h, une prévision couvre de H h à H+24 h, soit 25 points (émise à 9 h : de 9 h à 9 h le lendemain). Une fois ses 24 h écoulées et observées, elle est marquée <strong>terminée</strong> et entre dans les scores. Les prévisions dont les 24 h ne sont pas écoulées sont dans « Prévisions en cours », les autres dans « Archives ».</p>
+      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles). Bande orange : marge d'erreur, qui contient l'observation environ 8 fois sur 10. Émise à H h, une prévision couvre de H h à H+24 h, soit 25 points (émise à 9 h : de 9 h à 9 h le lendemain). Une fois ses 24 h écoulées et observées, elle est marquée <strong>terminée</strong> et entre dans les scores. Les prévisions dont les 24 h ne sont pas écoulées sont dans « Prévisions en cours », les autres dans « Archives ».</p>
       <h3>Prévisions en cours</h3>
       <div id="forecast-active" class="buttons"></div>
       <h3>Archives</h3>
@@ -81,7 +82,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=21"></script>
+  <script src="./prevision-horaire.js?v=22"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>
