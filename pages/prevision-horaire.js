@@ -34,6 +34,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 const hourlyEl = document.getElementById("hourly");
 const picker = document.getElementById("forecast-picker");
+const latestButton = document.getElementById("forecast-latest");
+const stateEl = document.getElementById("forecast-state");
 const chartsEl = document.getElementById("hourly-charts");
 const tableEl = document.getElementById("hourly-table");
 const statsEl = document.getElementById("hourly-stats");
@@ -497,6 +499,42 @@ async function loadFinished() {
     return new Set(detail.map(item => `${item.emission.slice(0, 10)} ${item.emission.slice(11, 13)}`));
 }
 
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const LEVELS = {
+    year: { label: "Année", text: value => value },
+    month: { label: "Mois", text: value => MONTHS[Number(value) - 1] },
+    day: { label: "Jour", text: value => String(Number(value)) },
+    run: { label: "Réseau", text: value => `${value} h` }
+};
+
+// Menus en cascade : chaque menu ne propose que les valeurs existantes pour les choix précédents.
+// « keys » : tableaux de valeurs ([année, mois, jour, …]) ; « onChange » reçoit la combinaison choisie.
+function cascade(container, levels, keys, onChange) {
+    const selects = levels.map(({ label }) => {
+        const wrapper = el("label", label);
+        const select = document.createElement("select");
+        wrapper.append(select);
+        container.append(wrapper);
+        return select;
+    });
+    const fill = wanted => {
+        let remaining = keys;
+        selects.forEach((select, i) => {
+            const values = [...new Set(remaining.map(key => key[i]))].sort();
+            select.replaceChildren(...values.map(value => new Option(levels[i].text(value), value)));
+            // garde le choix demandé s'il existe, sinon prend la valeur existante la plus proche
+            const value = values.includes(wanted[i]) ? wanted[i]
+                : values.reduce((a, b) => Math.abs(b - wanted[i]) < Math.abs(a - wanted[i]) ? b : a);
+            select.value = value;
+            remaining = remaining.filter(key => key[i] === value);
+        });
+    };
+    const current = () => selects.map(select => select.value);
+    selects.forEach(select => select.addEventListener("change", () => { fill(current()); onChange(current()); }));
+    fill(keys[0]);
+    return { select: fill };
+}
+
 async function init() {
     const index = await (await fetch(`${FORECAST_ROOT}/index.json`, { cache: "no-cache" })).json();
     if (!index.length) {
@@ -505,26 +543,26 @@ async function init() {
     }
     const sorted = [...index].sort().reverse();
     const finished = await loadFinished();
-    const current = document.createElement("optgroup");
-    current.label = "En cours ou observations incomplètes";
-    const archives = document.createElement("optgroup");
-    archives.label = "Archives (prévisions terminées)";
-    sorted.forEach(path => {
-        const [, , file] = path.split("/");
-        const [date, hour] = file.replace(".csv", "").split("_");
-        const label = `${date.split("-").reverse().join("/")} à ${hour} h`;
-        (finished.has(`${date} ${hour}`) ? archives : current).append(new Option(label, path));
-    });
-    picker.append(...[current, archives].filter(group => group.children.length));
-    picker.addEventListener("change", () => { showForecast(picker.value).catch(e => { hourlyStatus.textContent = e.message; }); });
-    picker.value = sorted[0];
-    await showForecast(sorted[0]);
-    const days = [...new Set(index.flatMap(path => {
-        const date = path.split("/")[2].slice(0, 10);
-        return [date];
-    }))].sort().reverse();
-    days.forEach(day => dayPicker.append(new Option(day.split("-").reverse().join("/"), day)));
-    dayPicker.addEventListener("change", () => showDay(dayPicker.value, index).catch(e => { hourlyStatus.textContent = e.message; }));
+    const report = e => { hourlyStatus.textContent = e.message; };
+
+    // Prévisions archivées : année > mois > jour > réseau (heure d'émission)
+    const parts = path => path.split("/")[2].replace(".csv", "").split(/[-_]/);
+    const pathOf = ([year, month, day, run]) => `${year}/${month}/${year}-${month}-${day}_${run}.csv`;
+    const show = async key => {
+        const path = pathOf(key);
+        const [year, month, day, run] = key;
+        const elapsed = Date.now() - new Date(`${year}-${month}-${day}T${run}:00:00`).getTime();
+        stateEl.textContent = finished.has(`${year}-${month}-${day} ${run}`) ? "Prévision terminée."
+            : elapsed < 26 * 3600000 ? "Prévision en cours." : "Observations incomplètes : cette prévision n'entre pas dans les scores.";
+        await showForecast(path);
+    };
+    const runs = cascade(picker, [LEVELS.year, LEVELS.month, LEVELS.day, LEVELS.run], sorted.map(parts), key => show(key).catch(report));
+    latestButton.addEventListener("click", () => { runs.select(parts(sorted[0])); show(parts(sorted[0])).catch(report); });
+    await show(parts(sorted[0]));
+
+    const days = [...new Set(sorted.map(path => path.split("/")[2].slice(0, 10)))];
+    cascade(dayPicker, [LEVELS.year, LEVELS.month, LEVELS.day], days.map(day => day.split("-")),
+        key => showDay(key.join("-"), index).catch(report));
     await showDay(days[0], index);
     hourlyStatus.textContent = "";
     const statsResponse = await fetch(`${FORECAST_ROOT}/stats.json`, { cache: "no-cache" });
