@@ -10,7 +10,7 @@
     nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
     nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
     nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
-    main { max-width: 1000px; margin: 40px auto; padding: 0 20px; text-align: center; }
+    main { max-width: 1000px; margin: 24px auto 40px; padding: 0 20px; text-align: center; }
     h2 { margin-top: 32px; font-size: 20px; }
     .note { font-size: 14px; }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -21,18 +21,28 @@
     .pickers { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
     .pickers label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #b7c0ca; }
     .pickers select { font-size: 16px; }
+    .cards.four { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .cards.four .card { padding: 10px 8px; }
+    .cards.four .label { margin: 0; }
+    details { margin: 10px 0; }
+    details > summary { cursor: pointer; padding: 12px 14px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; color: #8ecbff; font-size: 15px; text-align: left; }
+    details[open] > summary { border-color: #8ecbff; margin-bottom: 10px; }
+    .pickers.sticky { position: sticky; top: 0; z-index: 2; margin-top: 14px; padding: 8px 0; background: #1b1f24; }
+    .pickers.sticky label { flex-direction: row; align-items: center; gap: 10px; font-size: 15px; }
+    .buttons.row { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; padding-bottom: 6px; }
+    .buttons.row button { flex: none; }
     .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
     .buttons button, #forecast-archive { background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; padding: 8px 12px; font-size: 15px; cursor: pointer; }
     .buttons button[aria-pressed="true"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
     #forecast-archive { align-self: flex-end; }
-    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; font-size: 13px; color: #cbd5df; }
+    .legend { align-items: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; margin-top: 6px; font-size: 13px; color: #cbd5df; }
     .legend-item::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
     .legend-item.marge::before { height: 12px; opacity: .4; }
-    .legend-item.pe-arome::before { width: 44px; height: 12px; background: linear-gradient(90deg, #c792ff26, #c792ffd9, #c792ff26); }
-    .legend button { background: none; border: 1px solid #3b4652; border-radius: 6px; color: inherit; font: inherit; padding: 6px 10px; cursor: pointer; }
+    .legend-item.pe-arome::before { width: 22px; height: 12px; background: linear-gradient(90deg, #c792ff26, #c792ffd9, #c792ff26); }
+    .legend button { background: none; border: 1px solid #3b4652; border-radius: 6px; color: inherit; font: inherit; padding: 6px 8px; cursor: pointer; }
     .legend button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 12px; }
-    #hourly-stats, #forecast-balance, #result { overflow-x: auto; }
+    #result { overflow-x: auto; }
     .chart { min-width: 0; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
     .chart h3 { margin: 4px 0; font-size: 15px; }
     .chart svg { width: 100%; height: auto; }
@@ -59,36 +69,37 @@
   <main>
     <h1>Prévision météo</h1>
     <div class="tabs" role="navigation" aria-label="Durée de la prévision"><a href="./prevision.html" aria-current="page">24 heures</a><a href="./prevision-3-jours.html">3 jours</a></div>
-    <p>Prévision du lendemain par régression statistique entraînée sur tes propres observations.</p>
     <section id="hourly">
-      <h2>Prévision heure par heure (24 h)</h2>
-      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles). Bande orange : marge d'erreur, qui contient l'observation environ 8 fois sur 10. Émise à H h, une prévision couvre de H h à H+24 h, soit 25 points (émise à 9 h : de 9 h à 9 h le lendemain). Une fois ses 24 h écoulées et observées, elle est marquée <strong>terminée</strong> et entre dans les scores. Les prévisions dont les 24 h ne sont pas écoulées sont dans « Prévisions en cours », les autres dans « Archives ».</p>
-      <h3>Prévisions en cours</h3>
-      <div id="forecast-active" class="buttons"></div>
-      <h3>Archives</h3>
-      <div class="pickers"><div id="forecast-picker" class="pickers"></div><button type="button" id="forecast-archive">Afficher</button></div>
+      <div id="forecast-active" class="buttons row" role="group" aria-label="Prévisions en cours"></div>
       <p id="forecast-state" class="note" aria-live="polite"></p>
       <p id="hourly-status" class="note">Chargement…</p>
-      <h2>Bilan de la prévision</h2>
-      <div id="forecast-summary" class="cards"></div>
+      <h2>Prévision</h2>
+      <div id="forecast-summary" class="cards four"></div>
+      <div class="pickers sticky"><label>Variable <select id="variable"></select></label></div>
       <div id="hourly-series" class="legend"></div>
       <div id="hourly-charts" class="charts"></div>
-      <div id="hourly-table" class="table-wrap"></div>
-      <h2>Journée par journée : toutes les émissions superposées</h2>
-      <p class="note">Pour la journée choisie (0 h → 24 h), chaque couleur est une prévision émise toutes les 3 h (la veille ou le jour même) ; trait blanc : observations.</p>
-      <div id="day-picker" class="pickers"></div>
-      <div id="day-legend" class="legend"></div>
-      <div id="day-charts" class="charts"></div>
-      <h2>Comparaison prévu / observé des prévisions passées</h2>
-      <div id="forecast-balance"><p class="note">Calcul du bilan…</p></div>
-      <h2>Fiabilité des prévisions archivées</h2>
-      <div id="hourly-stats"></div>
+      <details><summary>Tableau heure par heure</summary><div id="hourly-table" class="table-wrap"></div></details>
+      <details><summary>Autres valeurs sur 24 h</summary><div id="forecast-more" class="cards four"></div></details>
+      <details><summary>Archives : revoir une ancienne prévision</summary>
+        <div class="pickers"><div id="forecast-picker" class="pickers"></div><button type="button" id="forecast-archive">Afficher</button></div>
+      </details>
+      <details id="day-box"><summary>Journée par journée : toutes les émissions</summary>
+        <p class="note">Pour la journée choisie (0 h → 24 h), chaque couleur est une prévision émise toutes les 3 h, la veille ou le jour même ; trait blanc : observations. La variable est celle du menu.</p>
+        <div id="day-picker" class="pickers"></div>
+        <div id="day-charts" class="charts"></div>
+        <div id="day-legend" class="legend"></div>
+      </details>
     </section>
-    <h2>Prévision du lendemain (par jour)</h2>
-    <p id="status">Chargement de l'historique…</p>
-    <div id="result"></div>
+    <details><summary>Ancienne prévision du lendemain, par jour</summary>
+      <p id="status">Chargement de l'historique…</p>
+      <div id="result"></div>
+    </details>
+    <details><summary>Comment lire cette page</summary>
+      <p class="note">La V1.1 est une régression entraînée sur les observations de la station. Elle est émise toutes les 3 h et couvre de H h à H+24 h. Trait blanc : observations, toutes les 5 minutes. À côté du nom des modèles : l'heure de leur réseau, en UTC (03Z = 3 h UTC). Bande orange : marge d'erreur, qui contient l'observation environ 8 fois sur 10. Une fois ses 24 h écoulées et observées, une prévision est <strong>terminée</strong> et entre dans les scores. Détails dans la page <a href="./methode.html" style="color:#8ecbff">Méthode</a>.</p>
+    </details>
+    <p class="note">Fiabilité des prévisions passées : voir la page <a href="./scores-v1-1.html" style="color:#8ecbff">Scores</a>.</p>
   </main>
-  <script src="./prevision-horaire.js?v=31"></script>
+  <script src="./prevision-horaire.js?v=32"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>
