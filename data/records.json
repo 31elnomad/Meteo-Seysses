@@ -1,0 +1,7 @@
+[
+{"date": "2026-11-10", "nom": "Humidité la plus haute", "valeur": 97.0, "unite": "%", "portee": "mois", "ancien": 96.0, "ancien_date": "2023-11-12", "complet": false},
+{"date": "2026-11-30", "nom": "Mois le plus sec", "valeur": 26.9, "unite": "mm", "portee": "mois", "ancien": 28.8, "ancien_date": "2024-11", "complet": true},
+{"date": "2026-12-19", "nom": "Pression la plus basse", "valeur": 996.1, "unite": "hPa", "portee": "mois", "ancien": 996.8, "ancien_date": "2025-12-21", "complet": false},
+{"date": "2026-12-19", "nom": "Pluie en 1 heure", "valeur": 3.9, "unite": "mm", "portee": "mois", "ancien": 3.2, "ancien_date": "2023-12-08", "complet": false},
+{"date": "2026-12-20", "nom": "Pression la plus basse", "valeur": 994.4, "unite": "hPa", "portee": "mois", "ancien": 996.1, "ancien_date": "2026-12-19", "complet": false}
+]
