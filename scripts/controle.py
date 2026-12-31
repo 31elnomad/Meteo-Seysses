@@ -15,7 +15,8 @@ Le passé des modèles (jusqu'à fin 2026) est dans data/modeles/historique/ ; l
 dont on garde les trois premières heures.
 
 data/controle.json contient l'état des capteurs (« capteurs ») et tous les épisodes d'alerte depuis avril 2024 (« alertes »),
-que la page Observations signale sur ses graphiques, et l'écart avec les modèles mois par mois (« mois »).
+que la page Observations signale sur ses graphiques, l'écart avec les modèles mois par mois (« mois »)
+et le vent par direction (« secteurs »).
 
 Usage : python scripts/controle.py [--force : refait la journée] [--tout : rejoue tout le passé]
 """
@@ -290,6 +291,23 @@ def follow(hourly, models, last, old):
     return result
 
 
+def by_direction(hourly, model, last, old):
+    """Vent et rafales par direction, mois par mois : {mois: 8 secteurs (N, NE, … NO) de [heures, vent station, vent AROME, rafales station, rafales AROME]}.
+
+    Ce sont des sommes, que la page additionne sur la période choisie avant de faire les moyennes. La direction est celle
+    d'AROME, et les heures où il prévoit moins de 5 km/h sont écartées : la direction n'y a pas de sens."""
+    table = hourly[["W", "G"]].join(model[["W", "G", "D"]].add_suffix("_m"), how="inner").loc[:last + DAY - pd.Timedelta(hours=1)].dropna()
+    table = table[table["W_m"] >= 5]
+    whole = str((model.index[0] + 31 * DAY).to_period("M"))  # premier mois sûrement complet
+    result = {month: rows for month, rows in old.items() if month < whole}
+    for month, part in table.groupby(table.index.to_period("M")):
+        if str(month) >= (whole if result else "2024-01"):
+            sector = ((part["D_m"] + 22.5) // 45 % 8).astype(int)
+            sums = part.assign(n=1).groupby(sector)[["n", "W", "W_m", "G", "G_m"]].sum().reindex(range(8), fill_value=0)
+            result[str(month)] = sums.round().astype(int).to_numpy().tolist()
+    return dict(sorted(result.items()))
+
+
 def save_calm(model, last):
     """data/calme.csv : part des heures calmes de chaque jour (vent sous 5 km/h, en %) selon AROME, pour la page Observations."""
     days = (model["W"] < 5).groupby(model.index.normalize()).agg(["mean", "size"])
@@ -305,7 +323,7 @@ def main():
     """Contrôle la dernière journée terminée, si ce n'est pas déjà fait."""
     last = pd.Timestamp(datetime.now(ZoneInfo("Europe/Paris")).date()) - DAY
     known = json.loads(OUT.read_text()) if OUT.exists() else {}
-    everything = "--tout" in sys.argv or set(known.get("mois", [])) != set(SENSORS) or not CALM_DAYS.exists()
+    everything = "--tout" in sys.argv or set(known.get("mois", [])) != set(SENSORS) or not CALM_DAYS.exists() or "secteurs" not in known
     if known.get("jour") == f"{last:%Y-%m-%d}" and not everything and "--force" not in sys.argv:
         print("Contrôle déjà fait pour cette journée")
         return
@@ -315,11 +333,13 @@ def main():
     hourly = fc.load_hourly().join(low_wind(first))
     sensors, episodes = check(hourly, models, last, shown, () if everything else known["alertes"])
     months = follow(hourly, models, last, {} if everything else known["mois"])
+    sectors = by_direction(hourly, models[0], last, {} if everything else known["secteurs"])
     save_calm(models[0], last)
     # une ligne par capteur, par alerte et par paramètre : fichier court et lisible
     line = lambda items: "[\n" + ",\n".join(json.dumps(item, ensure_ascii=False) for item in items) + "\n]"
     track = ",\n".join(f"{json.dumps(key)}: {json.dumps(rows)}" for key, rows in months.items())
-    OUT.write_text(f'{{"jour": "{last:%Y-%m-%d}",\n"capteurs": {line(sensors)},\n"alertes": {line(episodes)},\n"mois": {{\n{track}\n}}}}\n')
+    winds = ",\n".join(f"{json.dumps(month)}: {json.dumps(rows)}" for month, rows in sectors.items())
+    OUT.write_text(f'{{"jour": "{last:%Y-%m-%d}",\n"capteurs": {line(sensors)},\n"alertes": {line(episodes)},\n"mois": {{\n{track}\n}},\n"secteurs": {{\n{winds}\n}}}}\n')
     for line in (*sensors, *episodes):
         print(line)
 

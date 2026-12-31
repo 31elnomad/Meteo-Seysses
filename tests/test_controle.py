@@ -81,6 +81,16 @@ class Controle(unittest.TestCase):
             table.loc[after, "low"] = 0
         self.assertEqual(self.alerts(change=change, start=LAST - pd.Timedelta(days=40)), {"C": "plancher"})
 
+    def test_vent_par_direction(self):
+        station, models = weather()
+        models[0]["D"] = 90.0  # vent d'est selon AROME
+        found = controle.by_direction(station, models[0], LAST, {"2025-12": "gardé"})
+        self.assertEqual(found["2025-12"], "gardé")
+        hours, wind, model_wind, *_ = found["2026-05"][2]
+        self.assertGreater(hours, 500)
+        self.assertEqual(sum(row[0] for row in found["2026-05"]), hours)  # tout est à l'est
+        self.assertLess(wind, model_wind)
+
     def test_suivi_mensuel(self):
         station, models = weather()
         found = controle.follow(station, models, LAST, {"T": [["2025-12", 9, 9, 9], ["2026-05", 9, 9, 9]]})

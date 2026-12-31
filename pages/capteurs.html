@@ -35,6 +35,12 @@
     .reader { min-height: 20px; margin: 4px 0; font-size: 13px; color: #b7c0ca; text-align: center; }
     label { display: block; margin: 0 0 10px; text-align: center; }
     select { padding: 8px 10px; background: #1b1f24; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; font: inherit; }
+    .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; }
+    .pair .box + .box { margin-top: 0; }
+    .pair svg { max-width: 340px; margin: 0 auto; }
+    table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 6px 4px; border-top: 1px solid #3b4652; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
     details { margin-top: 10px; font-size: 14px; }
     details li, #journal li { margin: 6px 0; }
     #journal { margin: 4px 0 10px; padding-left: 24px; font-size: 14px; }
@@ -70,10 +76,14 @@
       <h2>Station contre modèles, mois par mois</h2>
       <label for="sensor">Paramètre <select id="sensor"></select></label>
       <div id="charts"></div>
+      <h2 id="directions">Vent par direction</h2>
+      <p class="note">Station contre AROME, selon la direction d'où vient le vent d'après AROME. Utile pour repérer un obstacle : mur, haie, maison.</p>
+      <label for="wind-period">Période <select id="wind-period"></select></label>
+      <div id="roses"></div>
     </div>
   </main>
   <script src="./heure.js?v=1"></script>
-  <script src="./controle.js?v=3"></script>
+  <script src="./controle.js?v=4"></script>
   <script src="./alerte.js?v=3"></script>
 </body>
 </html>
