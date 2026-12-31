@@ -381,23 +381,28 @@ async function loadEnsemble(rows) {
     } catch { return null; }
 }
 
+const MODEL_MARKS = { arome: "M0 -5 L4.2 0 L0 5 L-4.2 0 Z", arpege: "M0 -4.5 L4.4 3.6 L-4.4 3.6 Z" };
 // Boîtes à moustaches des scénarios toutes les 3 h, une par source : boîte du 1er au 3e quartile, trait à la médiane,
-// moustaches jusqu'aux scénarios extrêmes, observation en point blanc. sources : voir scenarioChart
+// moustaches jusqu'aux scénarios extrêmes. Observation en point blanc ; AROME (losange) et ARPEGE (triangle) à droite.
+// sources : voir scenarioChart
 function boxChart(variable, rows, sources) {
     const quantile = (sorted, q) => { const at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
+    const models = rows.models.filter(model => !hiddenModels.has(model.key));
     // heures de PE-AROME s'il est là, sinon une heure sur trois
     const ensemble = sources.find(source => source.name === ENSEMBLE.label);
     const slots = (ensemble ? ensemble.points.map(point => Math.round(point.x + 0.5)) : rows.map((_, i) => i).filter(i => i % 3 === 0)).filter(i => rows[i]).map(i => {
         const obs = rows[i].obs ? rows[i].obs[variable.key] : null;
-        return { i, obs: Number.isFinite(obs) ? obs : null, boxes: sources.map(source => {
+        return { i, obs: Number.isFinite(obs) ? obs : null, models: models.map(model => [model, model.rows[i][variable.key]]).filter(([, value]) => Number.isFinite(value)), boxes: sources.map(source => {
             const members = (source === ensemble ? source.points.find(point => Math.round(point.x + 0.5) === i) : source.points[i]).members, sorted = [...members].sort((a, b) => a - b);
             return [0, 0.25, 0.5, 0.75, 1].map(q => quantile(sorted, q));
         }) };
     });
-    const width = 420, height = 230, margin = { top: 14, right: 10, bottom: 28, left: 46 };
-    const values = slots.flatMap(slot => [...slot.boxes.flat(), slot.obs]).filter(value => value !== null);
+    const width = 420, height = 270, margin = { top: 14, right: 8, bottom: 28, left: 40 };
+    const values = slots.flatMap(slot => [...slot.boxes.flat(), ...slot.models.map(([, value]) => value), slot.obs]).filter(value => value !== null);
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
-    const step = (width - margin.left - margin.right) / slots.length, box = Math.min(step * 0.28, 15), shift = sources.length > 1 ? step * 0.21 : 0;
+    const step = (width - margin.left - margin.right) / slots.length, box = Math.min(step * 0.21, 13);
+    // place de chaque élément dans la case de l'heure : boîtes, observation entre elles, modèles à droite
+    const places = sources.length > 1 ? [-0.35, 0] : [-0.25], obsPlace = sources.length > 1 ? -0.175 : -0.02, modelPlaces = { arome: 0.23, arpege: 0.4 };
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : boîtes à moustaches des scénarios toutes les 3 h` });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
@@ -407,7 +412,7 @@ function boxChart(variable, rows, sources) {
         const x = margin.left + (k + 0.5) * step;
         if (k) svg.append(svgEl("line", { x1: x - step / 2, x2: x - step / 2, y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }));
         slot.boxes.forEach(([low, q1, median, q3, high], j) => {
-            const at = x + (sources.length > 1 ? (j ? shift : -shift) : 0), color = sources[j].color, group = svgEl("g", { stroke: color, "stroke-width": 1.5 });
+            const at = x + places[j] * step, color = sources[j].color, group = svgEl("g", { stroke: color, "stroke-width": 1.5 });
             const line = (x1, y1, x2, y2, attrs = {}) => group.append(svgEl("line", { x1, y1, x2, y2, ...attrs }));
             group.append(svgEl("title", {}, `${rows[slot.i].heure}, ${sources[j].title} : médiane ${text(median)} ${variable.unit}, moitié des scénarios de ${text(q1)} à ${text(q3)}, tous de ${text(low)} à ${text(high)}`));
             line(at, py(q3), at, py(high)); line(at, py(q1), at, py(low));
@@ -416,13 +421,23 @@ function boxChart(variable, rows, sources) {
             line(at - box / 2, py(median), at + box / 2, py(median), { "stroke-width": 3 });
             svg.append(group);
         });
-        if (slot.obs !== null) svg.append(svgEl("circle", { cx: x, cy: py(slot.obs), r: 4, fill: "#fff", stroke: "#252b33", "stroke-width": 1.2 }));
+        if (slot.obs !== null) svg.append(svgEl("circle", { cx: x + obsPlace * step, cy: py(slot.obs), r: 4, fill: "#fff", stroke: "#252b33", "stroke-width": 1.2 }));
+        slot.models.forEach(([model, value]) => {
+            const mark = svgEl("path", { d: MODEL_MARKS[model.key], transform: `translate(${x + modelPlaces[model.key] * step} ${py(value)})`, fill: model.color, stroke: "#252b33", "stroke-width": 1 });
+            mark.append(svgEl("title", {}, `${rows[slot.i].heure}, ${model.label} : ${text(value)} ${variable.unit}`));
+            svg.append(mark);
+        });
         svg.append(svgEl("text", { x, y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${Number(rows[slot.i].heure.slice(11, 13))} h`));
     });
     const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend");
-    [...sources.map(source => [source.name === ENSEMBLE.label ? source.name : "V1.1", source.color]), ...(slots.some(slot => slot.obs !== null) ? [["Observations", "#fff"]] : [])].forEach(([name, color]) => {
-        const item = el("span", name, "legend-item");
+    [...sources.map(source => [source.name === ENSEMBLE.label ? source.name : "V1.1", source.color]), ...models.map(model => [model.label, model.color, model.key === "arome" ? "◆" : "▲"]), ...(slots.some(slot => slot.obs !== null) ? [["Observations", "#fff"]] : [])].forEach(([name, color, glyph]) => {
+        const item = el("span", name, glyph ? undefined : "legend-item");
         item.style.setProperty("--c", color);
+        if (glyph) {
+            const mark = el("b", `${glyph} `);
+            mark.style.color = color;
+            item.prepend(mark);
+        }
         legend.append(item);
     });
     card.append(el("h3", `${variable.label} : boîtes à moustaches (${variable.unit})`), svg, legend,
