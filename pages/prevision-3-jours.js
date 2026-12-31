@@ -98,7 +98,8 @@
     }
 
     // Tmin, Tmax, pluie et rafale par jour civil ; un jour partiel dit quelles heures il couvre
-    function daysTable(rows, arpege) {
+    function daysTable(rows, arpege, obs) {
+        const end = rows[rows.length - 1].heure; // cette dernière échéance ouvre l'heure suivante : sa pluie n'est pas comptée
         const table = el("table", undefined, "days"), head = el("tr");
         ["", "", "Tmin (°C)", "Tmax (°C)", "Pluie (mm)", "Raf. (km/h)"].forEach(text => head.append(el("th", text)));
         table.append(head);
@@ -108,7 +109,7 @@
             [[V1, mine, "v"], ...(arpege ? [[ARP, arpege.filter(row => row.heure.startsWith(day)), "a"]] : [])].forEach(([source, list, style], k) => {
                 const line = el("tr");
                 if (!k) {
-                    const cell = el("td", dayName(day)), from = mine[0].heure.slice(11, 13), to = Number(mine[mine.length - 1].heure.slice(11, 13)) + 1;
+                    const cell = el("td", dayName(day)), from = mine[0].heure.slice(11, 13), to = Number(mine[mine.length - 1].heure.slice(11, 13));
                     cell.rowSpan = arpege ? 2 : 1;
                     if (mine.length < 23) cell.append(el("br"), el("small", from === "00" ? `jusqu'à ${to} h` : `dès ${Number(from)} h`));
                     line.append(cell);
@@ -117,9 +118,25 @@
                 // ARPEGE peut finir quelques heures plus tôt : sans presque tout le jour, pas de bilan
                 const enough = list.length >= mine.length - 5, of = key => list.map(row => row[key]);
                 (enough ? [`${num(Math.min(...of("Temperature")), 1)}`, `${num(Math.max(...of("Temperature")), 1)}`,
-                    `${num(of("Rain").reduce((a, b) => a + b, 0), 1)}`, `${num(Math.max(...of("GustStrength")), 0)}`] : ["—", "—", "—", "—"]).forEach(text => line.append(el("td", text)));
+                    `${num(list.reduce((sum, row) => sum + (row.heure === end ? 0 : row.Rain), 0), 1)}`, `${num(Math.max(...of("GustStrength")), 0)}`] : ["—", "—", "—", "—"]).forEach(text => line.append(el("td", text)));
                 table.append(line);
             });
+        });
+        // Toute la période ; pour les observations, les heures déjà connues
+        const seen = rows.map(row => obs[row.heure]).filter(item => item && Number.isFinite(item.RainTotal));
+        const lines = [["V1.1", rows, "v"], ...(arpege ? [["ARPEGE", arpege, "a"]] : []), ...(seen.length ? [["Observé", seen, ""]] : [])];
+        lines.forEach(([label, list, style], k) => {
+            const line = el("tr", undefined, k ? "total" : "total first"), of = key => list.map(row => row[key]).filter(Number.isFinite);
+            if (!k) {
+                const cell = el("td", "3 jours");
+                cell.rowSpan = lines.length;
+                line.append(cell);
+            }
+            const source = el("td", label, style);
+            if (list === seen && seen.length < rows.length) source.append(el("br"), el("small", `${seen.length} h`));
+            line.append(source, ...[num(Math.min(...of("Temperature")), 1), num(Math.max(...of("Temperature")), 1),
+                num(list[list.length - 1].RainTotal, 1), num(Math.max(...of("GustStrength")), 0)].map(text => el("td", text)));
+            table.append(line);
         });
         return table;
     }
@@ -139,8 +156,8 @@
         const text = value => `${value.slice(8, 10)}/${value.slice(5, 7)} à ${Number(value.slice(11, 13))} h`;
         byId("status").textContent = `Du ${text(rows[0].heure)} au ${text(rows[rows.length - 1].heure)}. `
             + (arpege ? `ARPEGE : passage du ${text(arpege[0].passage)} UTC, jusqu'au ${text(arpege[arpege.length - 1].heure)}.` : "ARPEGE n'est pas encore arrivé pour ce réseau (il l'est vers 6 h pour 0 h, vers 18 h pour 12 h).");
-        byId("days").replaceChildren(daysTable(rows, arpege));
-        byId("days-note").textContent = "Calculé sur les heures prévues du jour. Un jour en partie couvert indique ses heures.";
+        byId("days").replaceChildren(daysTable(rows, arpege, obs));
+        byId("days-note").textContent = "Calculé sur les heures prévues du jour. Un jour en partie couvert indique ses heures. « 3 jours » : cumul de pluie et extrêmes sur toute la prévision ; pour « Observé », sur les heures déjà passées.";
         byId("legend").replaceChildren(...[[V1.label, V1.color], ...(arpege ? [[ARP.label, ARP.color]] : []), ["Observations", "#fff"]].map(([label, color]) => {
             const item = el("span", label, "legend-item");
             item.style.setProperty("--c", color);
