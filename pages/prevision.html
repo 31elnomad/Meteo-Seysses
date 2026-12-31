@@ -18,6 +18,10 @@
     .card .label { display: block; font-size: 13px; color: #b7c0ca; margin-bottom: 6px; }
     .card strong { font-size: 24px; color: #8ecbff; }
     select { background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; padding: 6px 8px; }
+    .pickers { display: flex; flex-wrap: wrap; gap: 10px; }
+    .pickers label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #b7c0ca; }
+    .pickers select { font-size: 16px; }
+    #forecast-latest { background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
     .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; font-size: 13px; color: #cbd5df; }
     .legend-item::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-top: 12px; }
@@ -45,8 +49,9 @@
     <p>Prévision du lendemain par régression statistique entraînée sur tes propres observations.</p>
     <section id="hourly">
       <h2>Prévision heure par heure (24 h)</h2>
-      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles). Émise à H h, une prévision couvre de H h à H+24 h, soit 25 points (émise à 9 h : de 9 h à 9 h le lendemain). Une fois ses 24 h écoulées et observées, elle passe dans les <strong>Archives</strong>.</p>
-      <label>Prévision émise le <select id="forecast-picker"></select></label>
+      <p class="note">Émise toutes les 3 h (0 h, 3 h, … 21 h, heure de Paris) et archivée pour calculer des statistiques. Trait blanc : observations (quand elles sont disponibles). Émise à H h, une prévision couvre de H h à H+24 h, soit 25 points (émise à 9 h : de 9 h à 9 h le lendemain). Une fois ses 24 h écoulées et observées, elle est marquée <strong>terminée</strong> et entre dans les scores. Les prévisions archivées se choisissent par année, mois, jour et réseau (heure d'émission).</p>
+      <div id="forecast-picker" class="pickers"></div>
+      <p><button type="button" id="forecast-latest">Dernière prévision</button> <span id="forecast-state" class="note"></span></p>
       <p id="hourly-status" class="note">Chargement…</p>
       <h2>Bilan de la prévision</h2>
       <div id="forecast-summary" class="cards"></div>
@@ -54,7 +59,7 @@
       <div id="hourly-table" class="table-wrap"></div>
       <h2>Journée par journée : toutes les émissions superposées</h2>
       <p class="note">Pour la journée choisie (0 h → 24 h), chaque couleur est une prévision émise toutes les 3 h (la veille ou le jour même) ; trait blanc : observations.</p>
-      <label>Journée <select id="day-picker"></select></label>
+      <div id="day-picker" class="pickers"></div>
       <div id="day-legend" class="legend"></div>
       <div id="day-charts" class="charts"></div>
       <h2>Comparaison prévu / observé des prévisions passées</h2>
@@ -66,7 +71,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=16"></script>
+  <script src="./prevision-horaire.js?v=17"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>

@@ -182,7 +182,7 @@
           const dt = e => { const [a, h] = e.split(" "); const [y, m, j] = a.split("-"); return `${j}/${m}/${y} ${h.slice(0, 2)} h`; };
           box.innerHTML = "<table><tr><th>Émission</th><th>Tmin prévue / observée</th><th>Tmax prévue / observée</th><th>Pluie 24 h prévue / observée</th><th>Rafale max prévue / observée</th></tr>" +
             d.map(x => `<tr><td>${dt(x.emission)}</td><td>${f(x.tmin[0], " °C")} / ${f(x.tmin[1], " °C")}</td><td>${f(x.tmax[0], " °C")} / ${f(x.tmax[1], " °C")}</td><td>${f(x.pluie[0], " mm")} / ${f(x.pluie[1], " mm")}</td><td>${f(x.rafale_max[0], " km/h")} / ${f(x.rafale_max[1], " km/h")}</td></tr>`).join("") + "</table>" +
-            "<p>Chaque ligne est une prévision de 24 h ; la page Prévision (sélecteur « Archives ») montre les courbes heure par heure correspondantes.</p>";
+            "<p>Chaque ligne est une prévision de 24 h ; la page Prévision (menus Année, Mois, Jour, Réseau) montre les courbes heure par heure correspondantes.</p>";
         } catch (e) { box.textContent = "Exemples indisponibles."; }
       })();
     </script>
