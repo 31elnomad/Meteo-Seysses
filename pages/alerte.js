@@ -90,18 +90,22 @@
             const records = await (await get("records.json")).json(), day = time => { const p = parts(time); return `${p.year}-${p.month}-${p.day}`; };
             const today = day(Date.now()), yesterday = day(Date.now() - 24 * HOUR);
             const recent = records.filter(({ date, portee, complet }) => date === today || date === yesterday && (portee === "absolu" || complet));
-            const last = new Map(recent.map(record => [record.nom, record])); // battu deux jours de suite : seulement le dernier
+            const last = new Map(recent.map(record => [record.nom + record.portee, record])); // battu deux jours de suite : seulement le dernier
             const number = value => String(value).replace(".", ",").replace("-", "−"), french = date => date.split("-").reverse().join("/");
             const month = date => new Date(`${date.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" });
-            const lines = [...last.values()].map(({ date, nom, valeur, unite, portee, ancien, ancien_date }) => {
+            const line = ({ date, nom, valeur, unite, portee, ancien, ancien_date }) => {
                 const with_unit = value => `${number(value)}${unite ? ` ${unite}` : ""}`;
-                return `${date === today ? "Aujourd'hui" : "Hier"}, ${nom.toLowerCase()} : ${with_unit(valeur)}, record ${portee === "absolu" ? "de la station" : `pour ${/^[ao]/.test(month(date)) ? "un mois d'" : "un mois de "}${month(date)}`} (avant : ${with_unit(ancien)}, ${ancien_date.length === 10 ? "le " : "en "}${french(ancien_date)})`;
+                return `${date === today ? "Aujourd'hui" : "Hier"}, ${nom.toLowerCase()} : ${with_unit(valeur)}${portee === "absolu" ? "" : `, record pour ${/^[ao]/.test(month(date)) ? "un mois d'" : "un mois de "}${month(date)}`} (avant : ${with_unit(ancien)}, ${ancien_date.length === 10 ? "le " : "en "}${french(ancien_date)})`;
+            };
+            // Un bandeau par sorte de record : violet pour la station, vert pour le mois ; le dernier affiché se place au-dessus
+            [["mois", "du mois", "background:#1f3d33;border-bottom:1px solid #4fc38a;color:#d5f5e4"],
+             ["absolu", "de la station", "background:#3b2a5c;border-bottom:1px solid #b18cff;color:#eadfff"]].forEach(([scope, label, colors]) => {
+                const lines = [...last.values()].filter(({ portee }) => portee === scope).map(line), link = document.createElement("a");
+                link.href = RECORDS_PAGE;
+                link.textContent = "Voir les records";
+                link.style.color = "#8ecbff";
+                show(`alerte-records-${scope}`, `🏆 ${lines.length > 1 ? "Records" : "Record"} ${label} ${lines.length > 1 ? "battus" : "battu"}`, lines.length ? [...lines, link] : [], colors);
             });
-            const link = document.createElement("a");
-            link.href = RECORDS_PAGE;
-            link.textContent = "Voir les records";
-            link.style.color = "#8ecbff";
-            show("alerte-records", lines.length > 1 ? "🏆 Records battus" : "🏆 Record battu", lines.length ? [...lines, link] : [], "background:#1f3d33;border-bottom:1px solid #4fc38a;color:#d5f5e4");
         } catch { /* pas encore de fichier, ou réseau coupé */ }
     }
     // Affiche, met à jour ou retire un bandeau
