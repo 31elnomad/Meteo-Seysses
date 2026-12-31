@@ -423,33 +423,49 @@ function dispersionChart(variable, rows) {
     return card;
 }
 
-// Les 25 scénarios d'une source, V1.1 ou PE-AROME : dégradé, trajectoires et probabilités.
-// source : { name, color, light, points: [{ x, members }], main: [[x, valeur]], note }
+// Scénarios de la V1.1 (scripts/forecast.py, scenarios) et de PE-AROME sur le même graphique, avec les probabilités.
+// sources : [{ name, color, light, points: [{ x, members }], main: [[x, valeur]] }]
 const RISKS = { Temperature: [["gel (0 °C ou moins)", members => Math.min(...members) <= 0], ["plus de 30 °C", members => Math.max(...members) >= 30], ["plus de 35 °C", members => Math.max(...members) >= 35]] };
-function scenarioChart(variable, rows, source) {
-    const hours = source.points.map(point => point.members), count = hours[0].length;
-    const width = 420, height = 210, margin = { top: 14, right: 12, bottom: 28, left: 46 };
+function scenarioChart(variable, rows, sources) {
+    const width = 420, height = 250, margin = { top: 14, right: 12, bottom: 28, left: 46 };
     const seen = rows.map((row, i) => [i, row.obs ? row.obs[variable.key] : null]).filter(([, value]) => Number.isFinite(value));
-    const values = [...hours.flat(), ...seen.map(([, value]) => value)];
+    const values = [...sources.flatMap(source => source.points.flatMap(point => point.members)), ...seen.map(([, value]) => value)];
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
-    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : ${count} scénarios de ${source.name}` });
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : scénarios de ${sources.map(source => source.name).join(" et ")}` });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     rows.forEach((row, i) => { if (i % 3 === 0) svg.append(svgEl("text", { x: px(i), y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`)); });
-    drawFan(svg, source.points.map(({ x, members }) => ({ x, ...spread(members) })), px, py, source.color);
     const line = (points, attrs) => svg.append(svgEl("polyline", { points: points.map(([i, value]) => `${px(i)},${py(value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }));
-    for (let k = 0; k < count; k += 1) line(source.points.map(({ x, members }) => [x, members[k]]), { stroke: source.light, "stroke-width": 0.7, opacity: 0.55 });
-    line(source.main, { stroke: source.color, "stroke-width": 2.5 });
-    if (seen.length) line(seen, { stroke: "#fff", "stroke-width": 2.5 });
+    // une seule source : son dégradé en fond ; deux sources : les traits seuls, pour ne pas mélanger les couleurs
+    if (sources.length === 1) drawFan(svg, sources[0].points.map(({ x, members }) => ({ x, ...spread(members) })), px, py, sources[0].color);
+    sources.forEach(source => source.points[0].members.forEach((_, k) => line(source.points.map(({ x, members }) => [x, members[k]]),
+        { stroke: sources.length === 1 ? source.light : source.color, "stroke-width": 0.9, opacity: 0.5 })));
+    sources.forEach(source => { line(source.main, { stroke: "#252b33", "stroke-width": 5 }); line(source.main, { stroke: source.color, "stroke-width": 3 }); });
+    if (seen.length) { line(seen, { stroke: "#252b33", "stroke-width": 4.5 }); line(seen, { stroke: "#fff", "stroke-width": 2.5 }); }
     const card = el("article", undefined, "chart");
-    card.append(el("h3", `${variable.label} : ${count} scénarios de ${source.name} (${variable.unit})`), svg);
-    // une probabilité n'est affichée que si au moins un scénario atteint le seuil
-    const paths = Array.from({ length: count }, (_, k) => hours.map(members => members[k]));
-    const risks = (RISKS[variable.key] || []).map(([label, test]) => [label, paths.filter(test).length / count]).filter(([, share]) => share > 0);
-    card.append(el("p", `${risks.length ? `Probabilité sur 24 h : ${risks.map(([label, share]) => `${label} ${Math.round(share * 100)} %`).join(" · ")}. ` : ""}${source.note}`, "note"));
+    const legend = el("div", undefined, "legend");
+    [...sources.map(source => [source.name, source.color]), ...(seen.length ? [["Observations", "#fff"]] : [])].forEach(([name, color]) => {
+        const item = el("span", name, "legend-item");
+        item.style.setProperty("--c", color);
+        legend.append(item);
+    });
+    card.append(el("h3", `${variable.label} : scénarios (${variable.unit})`), svg, legend);
+    // une probabilité n'est affichée que si au moins un scénario d'une des sources atteint le seuil
+    const share = (source, test) => { const count = source.points[0].members.length; return Array.from({ length: count }, (_, k) => source.points.map(point => point.members[k])).filter(test).length / count; };
+    const risks = (RISKS[variable.key] || []).map(([label, test]) => [label, sources.map(source => [source.name, share(source, test)])]).filter(([, list]) => list.some(([, value]) => value > 0));
+    risks.forEach(([label, list]) => card.append(el("p", `Probabilité sur 24 h, ${label} : ${list.map(([name, value]) => `${name} ${Math.round(value * 100)} %`).join(" · ")}`, "note")));
+    card.append(el("p", "Traits fins : les scénarios. Trait épais : la prévision de la V1.1 ou la médiane de PE-AROME.", "note"));
     return card;
+}
+
+// Sources de scénarios disponibles et non masquées
+function scenarioSources(variable, rows) {
+    const own = rows.scenarios && !hiddenModels.has("marge") ? rows.scenarios[variable.key] : null;
+    const band = rows.ensemble && !hiddenModels.has(ENSEMBLE.key) ? rows.ensemble.bands[variable.key] || [] : [];
+    return [...(own ? [{ name: "V1.1", color: FORECAST_COLOR, light: "#ffc38a", points: own.map((members, x) => ({ x, members })), main: rows.map((row, i) => [i, row[variable.key]]) }] : []),
+        ...(band.length ? [{ name: "PE-AROME", color: ENSEMBLE.color, light: "#e6d0ff", points: band, main: band.map(point => [point.x, point.median]) }] : [])];
 }
 
 // Cumul à la fin de chaque heure ; le point H+24 ouvre l'heure suivante et n'ajoute rien, comme dans le bilan.
@@ -548,14 +564,7 @@ async function showForecast(path) {
     const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
     const redraw = () => chartsEl.replaceChildren(...shown.flatMap(variable => variable.angle ? [directionChart(rows)] : [chart(variable, rows),
         ...(rows.ensemble && !hiddenModels.has(ENSEMBLE.key) && (rows.ensemble.bands[variable.key] || []).length ? [dispersionChart(variable, rows)] : []),
-        ...(rows.scenarios && rows.scenarios[variable.key] && !hiddenModels.has("marge") ? [scenarioChart(variable, rows, {
-            name: "la V1.1", color: FORECAST_COLOR, light: "#ffc38a", points: rows.scenarios[variable.key].map((members, x) => ({ x, members })), main: rows.map((row, i) => [i, row[variable.key]]),
-            note: "Traits fins : les scénarios, tirés des erreurs passées de la V1.1. Trait épais : la prévision."
-        })] : []),
-        ...(rows.ensemble && !hiddenModels.has(ENSEMBLE.key) && (rows.ensemble.bands[variable.key] || []).length ? [scenarioChart(variable, rows, {
-            name: "PE-AROME", color: ENSEMBLE.color, light: "#e6d0ff", points: rows.ensemble.bands[variable.key], main: rows.ensemble.bands[variable.key].map(point => [point.x, point.median]),
-            note: "Traits fins : les 25 simulations d'AROME, un point toutes les 3 h. Trait épais : la médiane."
-        })] : [])]), rainTotalChart(rows));
+        ...(scenarioSources(variable, rows).length ? [scenarioChart(variable, rows, scenarioSources(variable, rows))] : [])]), rainTotalChart(rows));
     showSeries(rows, redraw);
     redraw();
     tableEl.replaceChildren(dataTable(
