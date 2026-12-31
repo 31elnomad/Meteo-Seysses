@@ -50,11 +50,17 @@
     .chart svg { width: 100%; height: auto; }
     .strip-box { grid-column: 1 / -1; min-width: 0; }
     .strip-box > h3 { margin: 12px 0 8px; font-size: 16px; }
-    .strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
-    .strip .panel { flex: 0 0 min(88%, 420px); scroll-snap-align: start; }
+    .strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .legend.runs { gap: 5px; font-size: 12px; }
     .legend.runs button { padding: 5px 6px; }
     .legend.runs button[aria-pressed="false"] { text-decoration: none; }
+    @media (max-width: 699px) {
+      .strip .chart { padding: 6px 4px; }
+      .strip .legend.runs { gap: 4px 3px; font-size: 11px; }
+      .strip .legend.runs button { padding: 4px 3px; }
+      .strip .legend-item::before { width: 8px; margin-right: 3px; }
+      .strip .legend:not(.runs) { gap: 2px 6px; font-size: 11px; }
+    }
     .table-wrap { max-height: 420px; overflow: auto; margin-top: 12px; }
     table { border-collapse: collapse; margin: 12px auto; font-size: 14px; }
     th, td { border: 1px solid #3b4652; padding: 6px 10px; }
@@ -105,7 +111,7 @@
     </details>
     <p class="note">Fiabilité des prévisions passées : voir la page <a href="./scores-v1-1.html" style="color:#8ecbff">Scores</a>.</p>
   </main>
-  <script src="./prevision-horaire.js?v=40"></script>
+  <script src="./prevision-horaire.js?v=41"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>
