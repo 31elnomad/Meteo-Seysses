@@ -1,42 +1,118 @@
-# Meteo-Seysses
+# Météo Seysses
 
-Site : https://31elnomad.github.io/Meteo-Seysses/
+**Site : https://31elnomad.github.io/Meteo-Seysses/**
 
-Relevés de ma station Netatmo à Seysses, ma prévision sur 24 h (V1.1), les modèles de Météo-France et les scores.
+Les relevés de ma station Netatmo à Seysses (Haute-Garonne) depuis juin 2023, ma propre prévision sur 24 h, et sa comparaison avec les modèles de Météo-France.
+
+Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [vigilance Météo-France](https://vigilance.meteofrance.fr/) fait foi.
+
+## Ce qu'on trouve sur le site
+
+| Page | Contenu | Fichiers |
+|---|---|---|
+| Accueil | Derniers relevés | `index.html` |
+| Observations, relevés | Graphiques par jour, mois, année ou dates libres | `pages/graphiques.html`, `graphiques.js` |
+| Observations, capteurs | État des capteurs, alertes, écart avec AROME | `pages/capteurs.html`, `controle.js` |
+| Prévision, résumé | Prochaines 24 h, avec pictogrammes et risques | `pages/resume.html`, `resume.js` |
+| Prévision, détail | Tous les modèles, variable par variable | `pages/prevision.html`, `prevision-horaire.js`, `prevision.js` |
+| Scores | Erreurs des prévisions passées | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
+| Méthode | Tout ce qui est calculé, expliqué | `pages/methode.html` |
+
+Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soit l'appareil) et `pages/alerte.js` (bandeaux « Données en retard » et « Capteur à vérifier »).
+
+## Les prévisions
+
+| Nom | Origine | Portée affichée | Mise à jour |
+|---|---|---|---|
+| **V1.1** | Mon modèle : régression ridge sur l'historique de la station, avec 25 scénarios | 24 h, heure par heure | toutes les 3 h |
+| AROME, ARPEGE | Météo-France, via Open-Meteo | 24 h, heure par heure | avec chaque V1.1 |
+| PE-AROME | Météo-France (API) : 25 scénarios | toutes les 3 h | 4 réseaux par jour |
+| AROME-PI | Météo-France, via Open-Meteo | 6 h, tous les quarts d'heure | toutes les heures |
+
+La V1.1 n'utilise que les relevés de la station : elle ne voit pas arriver les perturbations.
 
 ## Comment ça marche
 
 1. Des **automatismes** GitHub (`.github/workflows/`) lancent les scripts Python à intervalles réguliers.
 2. Les **scripts** (`main.py`, `scripts/`) téléchargent ou calculent, puis écrivent des fichiers dans `data/`.
-3. Les **pages** (`index.html`, `pages/`) lisent ces fichiers dans le navigateur et dessinent les graphiques.
+3. Les **pages** lisent ces fichiers dans le navigateur et dessinent les graphiques.
 
-Les scripts et les pages ne se parlent que par les fichiers de `data/`.
+Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a ni serveur ni base de données.
 
-| Automatisme | Lance | Écrit |
-|---|---|---|
-| `cron.yml` | `main.py`, `scripts/bilans.py` | `data/AAAA/MM/*.csv`, `data/journaliers.csv` |
-| `prevision.yml` | `scripts/forecast.py`, `modeles.py`, `archive_modeles.py`, `controle.py` | `data/previsions/`, `data/modeles/`, `data/controle.json` |
-| `ensembles.yml` | `scripts/ensembles.py` | `data/modeles/pe-arome/` |
-| `arome-pi.yml` | `scripts/arome_pi.py` | `data/modeles/arome-pi/` |
+| Automatisme | Quand | Lance | Écrit |
+|---|---|---|---|
+| `cron.yml` | toutes les 5 à 10 min | `main.py`, `scripts/bilans.py` | relevés, bilans journaliers |
+| `prevision.yml` | 0 h, 3 h, … 21 h (Paris) | `scripts/forecast.py`, `modeles.py`, `archive_modeles.py`, `controle.py` | V1.1, scores, AROME, ARPEGE, contrôle des capteurs |
+| `ensembles.yml` | à chaque réseau PE-AROME | `scripts/ensembles.py` | PE-AROME |
+| `arome-pi.yml` | toutes les heures | `scripts/arome_pi.py` | AROME-PI |
+| `tests.yml` | à chaque pull request | les tests | rien |
 
-| Page du site | Fichiers |
+L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc `cron.yml` et `prevision.yml` toutes les 5 min, et les deux derniers téléchargements suivent `cron.yml`. Une étape déjà faite n'est pas refaite.
+
+## Les données
+
+| Dossier ou fichier (dans `data/`) | Contenu |
 |---|---|
-| Accueil | `index.html` |
-| Résumé des prévisions | `pages/resume.html`, `resume.js` |
-| Détail des prévisions | `pages/prevision.html`, `prevision-horaire.js`, `prevision.js` |
-| Observations, relevés | `pages/graphiques.html`, `graphiques.js` |
-| Observations, capteurs | `pages/capteurs.html`, `controle.js` |
-| Scores | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
-| Méthode | `pages/methode.html` |
-| Heure de Paris, commune à toutes les pages | `pages/heure.js` |
-| Bandeaux « Données en retard » et « Capteur à vérifier » (toutes les pages de données) | `pages/alerte.js` |
+| `AAAA/MM/AAAA-MM-JJ.csv` | Relevés de la station, un toutes les 5 min |
+| `journaliers.csv` | Un bilan par jour : minimum, moyenne, maximum, pluie, rafale |
+| `previsions/AAAA/MM/AAAA-MM-JJ_HH.csv` | Une prévision V1.1, nommée par son heure de départ (Paris) |
+| `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1 (scénarios gardés 30 jours) |
+| `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période |
+| `modeles/arome/`, `modeles/arpege/` | AROME et ARPEGE, aux mêmes heures et avec les mêmes colonnes que la V1.1 |
+| `modeles/passages/` | Réseaux complets d'AROME et d'ARPEGE, avec les niveaux d'altitude |
+| `modeles/pe-arome/`, `modeles/arome-pi/` | Un fichier par réseau, nommé par son heure de départ (UTC, « Z ») |
+| `modeles/historique/` | AROME et ARPEGE heure par heure, de fin 2023 à novembre 2026, pour le contrôle des capteurs |
+| `controle.json` | État des capteurs, alertes et suivi mensuel |
 
-Les tests (`tests/`) se lancent tout seuls à chaque pull request (`tests.yml`) : une croix rouge veut dire qu'il ne faut pas merger.
+Unités : °C, %, hPa, km/h et mm. Les directions sont en lettres dans les relevés (N, NNE…) et en degrés dans les prévisions. Certains anciens fichiers de relevés ont des noms de colonnes en français : les scripts et les pages lisent les deux.
 
-## Par où commencer
+## Fiabilité des mesures
+
+- **Vent** : l'anémomètre est bas et abrité, il mesure donc moins qu'AROME. Depuis l'été 2025, il mesure aussi trop de vent par temps calme, et depuis fin octobre 2026 le vent moyen ne suit plus AROME. Les scores de vent sont à lire avec prudence. L'état du jour est sur la page [Capteurs](https://31elnomad.github.io/Meteo-Seysses/pages/capteurs.html).
+- **Température, humidité, pression** : aucune rupture détectée depuis avril 2024.
+
+## Lire le code
+
+Chaque fonction a un commentaire qui dit ce qu'elle fait. Pour commencer :
 
 1. `scripts/forecast.py`, fonctions `load_hourly`, `base_features`, `ridge_fit` puis `forecast` : c'est toute la prévision V1.1.
 2. `pages/resume.js` : une page assez courte. Commencer par la fin, avec `init`, qui appelle les autres fonctions.
 3. `scripts/modeles.py`, fonction `convert` : comment AROME et ARPEGE sont ramenés aux mêmes grandeurs que la station.
+4. `scripts/controle.py`, fonctions `measure` puis `judge` : comment une panne de capteur est repérée.
 
 Dans une page, l'ordre est toujours le même : charger les fichiers, préparer les valeurs, dessiner.
+
+## Essayer chez soi
+
+Il faut Python 3.12, et Node 22 pour tester les pages.
+
+```bash
+pip install -r requirements.txt
+
+# voir le site sur http://localhost:8000
+python -m http.server
+
+# lancer les tests
+python -m unittest tests.test_netatmo tests.test_controle
+node --test tests/graphiques.test.js
+```
+
+Le site, `scripts/forecast.py` et `scripts/controle.py` marchent sans compte ni clé. `scripts/ensembles.py` demande en plus le paquet `eccodes`.
+
+## Modifier le projet
+
+Chaque changement passe par une pull request. Les tests se lancent tout seuls : avec une croix rouge, ne pas merger. Quand un fichier `.js` change, augmenter son numéro `?v=` dans la page HTML, sinon les navigateurs peuvent garder l'ancien.
+
+Les clés sont dans les secrets du dépôt (Settings → Secrets and variables → Actions), jamais dans le code :
+
+| Secret | Sert à |
+|---|---|
+| `CLIENT_ID`, `CLIENT_SECRET`, `REFRESH_TOKEN` | Lire la station Netatmo |
+| `GH_PAT` | Enregistrer le nouveau jeton Netatmo à chaque lancement |
+| `METEOFRANCE_API_KEY` | Télécharger PE-AROME |
+
+## Sources et licence
+
+Relevés : station Netatmo personnelle. AROME, ARPEGE, PE-AROME et AROME-PI : Météo-France, en direct ou par [Open-Meteo](https://open-meteo.com/).
+
+Code sous licence [GNU GPL v3](LICENSE).
