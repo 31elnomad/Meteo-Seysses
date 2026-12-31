@@ -253,7 +253,17 @@ def update_index_and_stats(hourly):
     write_matrices(allf, hourly)
     allf = complete_forecasts(allf, hourly)
     stats = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
-             "forecasts": int(allf["emission"].nunique()), "archived": archived, "variables": {}}
+             "forecasts": int(allf["emission"].nunique()), "archived": archived, "variables": lead_errors(allf, hourly)}
+    (OUT / "stats.json").write_text(json.dumps(stats, indent=1))
+    scores = compute_scores(allf, hourly)
+    scores["archived"] = archived
+    (OUT / "scores.json").write_text(json.dumps(scores, indent=1))
+    write_periods(allf, hourly)
+
+
+def lead_errors(allf, hourly):
+    """Erreur du modèle et de la persistance pour chaque variable et chaque échéance."""
+    variables = {}
     for column in SCORED:
         predicted, observed, persistence = series(allf, hourly, column)
         ok = ~np.isnan(observed) & ~np.isnan(persistence) & ~np.isnan(predicted)
@@ -268,11 +278,25 @@ def update_index_and_stats(hourly):
                 "biais": round(float(diff(predicted[sel] - observed[sel]).mean()), 2) if n else None,
                 "mae_persistance": round(float(np.abs(diff(persistence[sel] - observed[sel])).mean()), 4) if n else None,
             })
-        stats["variables"][column] = {"n": int(ok.sum()), "echeances": leads}
-    (OUT / "stats.json").write_text(json.dumps(stats, indent=1))
-    scores = compute_scores(allf, hourly)
-    scores["archived"] = archived
-    (OUT / "scores.json").write_text(json.dumps(scores, indent=1))
+        variables[column] = {"n": int(ok.sum()), "echeances": leads}
+    return variables
+
+
+def write_periods(allf, hourly):
+    """Scores par période d'émission : data/previsions/periodes/total.json, AAAA.json et AAAA-MM.json (prévisions terminées)."""
+    folder = OUT / "periodes"
+    folder.mkdir(parents=True, exist_ok=True)
+    years, months = allf["emission"].dt.strftime("%Y"), allf["emission"].dt.strftime("%Y-%m")
+    periods = [("total", allf)] + [(name, group) for keys in (years, months) for name, group in allf.groupby(keys)]
+    for name, group in periods:
+        group = group.reset_index(drop=True)
+        content = compute_scores(group, hourly, details=False)
+        content["variables"] = lead_errors(group, hourly)
+        text = json.dumps(content, separators=(",", ":"))
+        path = folder / f"{name}.json"
+        if not path.exists() or path.read_text() != text:  # un fichier n'est réécrit que si son contenu change
+            path.write_text(text)
+    (folder / "index.json").write_text(json.dumps([name for name, _ in periods]))
 
 
 LEAD_GROUPS = [("0–6 h", 0, 6), ("7–12 h", 7, 12), ("13–24 h", 13, 24), ("0–24 h", 0, 24)]
@@ -337,17 +361,18 @@ def forecast_details(allf, hourly):
     return details
 
 
-def compute_scores(allf, hourly):
+def compute_scores(allf, hourly, details=True):
     """Scores des prévisions archivées : horaires par groupe d'échéances, et sur 24 h (Tmin, Tmax, pluie)."""
-    scores = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
-              "forecasts": int(allf["emission"].nunique()), "horaire": {}, "pluie": {}, "journalier": {}}
+    scores = {"forecasts": int(allf["emission"].nunique()), "horaire": {}, "pluie": {}, "journalier": {}}
     leads = allf["echeance"].to_numpy()
     events = {"Rain": ("pluie", RAIN_THRESHOLDS), "GustStrength": ("rafales", GUST_THRESHOLDS)}
     scores["rafales"] = {}
-    # Le détail est limité aux émissions récentes (fichier léger) ; « terminees » liste toutes les émissions terminées
-    emissions = sorted(allf["emission"].unique())
-    scores["terminees"] = [pd.Timestamp(e).strftime("%Y-%m-%d %H") for e in emissions]
-    scores["detail"] = forecast_details(allf[allf["emission"].isin(emissions[-DETAIL_MAX:])].reset_index(drop=True), hourly)
+    if details:
+        scores["updated"] = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M")
+        # Le détail est limité aux émissions récentes (fichier léger) ; « terminees » liste toutes les émissions terminées
+        emissions = sorted(allf["emission"].unique())
+        scores["terminees"] = [pd.Timestamp(e).strftime("%Y-%m-%d %H") for e in emissions]
+        scores["detail"] = forecast_details(allf[allf["emission"].isin(emissions[-DETAIL_MAX:])].reset_index(drop=True), hourly)
     for column in SCORED:
         pred, obs, pers = series(allf, hourly, column)
         circular = column == WIND_ANGLE

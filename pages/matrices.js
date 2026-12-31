@@ -29,7 +29,7 @@
 
     const byId = id => document.getElementById(id);
     const viewEl = byId("matrix-view"), variableEl = byId("matrix-variable"), monthEl = byId("matrix-month"), runEl = byId("matrix-run");
-    const chartsEl = byId("matrix-charts"), legendEl = byId("matrix-legend"), detailEl = byId("matrix-detail");
+    const chartsEl = byId("matrix-charts"), legendEl = byId("matrix-legend"), detailEl = byId("matrix-detail"), noteEl = byId("matrix-note");
     const cache = {};
     const french = (value, digits = 1) => value.toFixed(digits).replace(".", ",");
     const known = value => value !== null && value !== undefined;
@@ -47,7 +47,8 @@
     };
 
     // Une ligne par émission : prévu, observé et persistance (dernière heure observée) pour les 25 échéances
-    function rowsOf(data, key, run) {
+    const rowsOf = (list, key, run) => list.flatMap(data => monthRows(data, key, run));
+    function monthRows(data, key, run) {
         const start = time(data.debut), observed = data.observe[key];
         return data.emissions.map((emission, i) => ({ emission, i })).filter(({ emission }) => !run || emission.slice(11, 13) === run)
             .map(({ emission, i }) => {
@@ -97,7 +98,8 @@
             const x = Math.round(col * width * ratio) / ratio, next = Math.round((col + 1) * width * ratio) / ratio;
             for (let lead = 0; lead < LEADS; lead++) {
                 g.fillStyle = colour(col, lead);
-                g.fillRect(x, (LEADS - 1 - lead) * ROW, next - x, ROW);
+                const top = Math.round((LEADS - 1 - lead) * ROW * ratio) / ratio, bottom = Math.round((LEADS - lead) * ROW * ratio) / ratio;
+                g.fillRect(x, top, next - x, bottom - top);
             }
         }
         g.fillStyle = "rgba(40,48,57,.45)";
@@ -135,6 +137,54 @@
             + `${source === "model" ? "prévu" : "persistance"} ${show(row[source][lead])}, observé ${show(row.observed[lead])}.`;
     };
     const SOURCES = [["model", "Modèle"], ["persistence", "Persistance"]];
+
+    // Année ou total : une colonne par mois, chaque case résume toutes ses prévisions
+    const PURPLE = [107, 63, 160], GREEN = [26, 138, 90];
+    const fade = ([r, g, b], share) => `rgb(${[r, g, b].map(c => Math.round(255 + (c - 255) * share)).join(",")})`;
+    const monthName = month => `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+    function drawMonths(data, view) {
+        const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : variableEl.value, variable = VARS[key];
+        const months = data.map(item => item.emissions[0].slice(0, 7));
+        const rows = data.map(item => monthRows(item, key, runEl.value));
+        const scale = variable.scale / 2;
+        if (view === "erreur") {
+            legend([[`linear-gradient(90deg, #00f, #fff, #f00)`, `erreur moyenne du mois (biais), de −${french(scale, scale % 1 ? 1 : 0)} à +${french(scale, scale % 1 ? 1 : 0)} ${variable.unit}`], [MISSING, "Pas observé"]]);
+        } else if (view === "juste") {
+            legend([[`linear-gradient(90deg, rgb(${PURPLE}), #fff)`, `heures justes (± ${String(variable.tolerance).replace(".", ",")} ${variable.unit}), de 0 à 100 %`], [MISSING, "Pas observé"]]);
+        } else {
+            legend([[`linear-gradient(90deg, #fff, rgb(${GREEN}))`, "CSI, de 0 à 100 % (parfait)"], [MISSING, "Ni prévu ni observé"]]);
+        }
+        const summary = list => {
+            if (!list.length) return null;
+            if (view === "seuil") {
+                const any = list.filter(([a, b]) => event.test(a) || event.test(b)).length;
+                return any ? { value: list.filter(([a, b]) => event.test(a) && event.test(b)).length / any, text: "CSI" } : null;
+            }
+            const gaps = list.map(([a, b]) => gap(variable, a, b));
+            return view === "juste" ? { value: gaps.filter(d => Math.abs(d) <= variable.tolerance).length / gaps.length }
+                : { value: gaps.reduce((sum, d) => sum + d, 0) / gaps.length, rmse: rmse(gaps) };
+        };
+        const digits = variable.angle ? 0 : 2;
+        const text = result => !result ? "aucun cas" : view === "erreur"
+            ? `erreur moyenne ${result.value < 0 ? "−" : "+"}${french(Math.abs(result.value), digits)} ${variable.unit}, RMSE ${french(result.rmse, digits)} ${variable.unit}`
+            : `${Math.round(100 * result.value)} % ${view === "juste" ? "d'heures justes" : "de CSI"}`;
+        SOURCES.forEach(([source, name]) => {
+            const cells = rows.map(list => Array.from({ length: LEADS }, (_, lead) => summary(list.map(row => [row[source][lead], row.observed[lead]]).filter(([a, b]) => known(a) && known(b)))));
+            const all = summary(pairs(rows.flat(), source));
+            const score = !all ? "aucun cas" : view === "erreur" ? `RMSE ${french(all.rmse, digits)} ${variable.unit}` : view === "juste" ? text(all) : `CSI ${Math.round(100 * all.value)} %`;
+            const step = Math.ceil(months.length / 12);
+            draw(`${name} : ${score}`, months.length, (col, lead) => {
+                const result = cells[col][lead];
+                if (!result) return MISSING;
+                return view === "erreur" ? bwr(result.value / scale) : view === "juste" ? fade(PURPLE, 1 - result.value) : fade(GREEN, result.value);
+            }, {
+                minWidth: 8,
+                labels: Object.fromEntries(months.map((month, i) => [i, month]).filter(([i]) => i % step === 0).map(([i, month]) => [i, `${month.slice(5)}`])),
+                lines: Object.fromEntries(months.map((month, i) => [i, month]).filter(([i, month]) => i && month.endsWith("-01")).map(([i]) => [i, true])),
+                detail: (col, lead) => `${name}, ${monthName(months[col])} à +${lead} h : ${text(cells[col][lead])}.`
+            });
+        });
+    }
 
     function drawVariable(data, view) {
         const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : variableEl.value, variable = VARS[key];
@@ -199,26 +249,44 @@
         variableEl.parentElement.style.display = viewEl.value === "correlation" ? "none" : "";
     }
 
+    let months = [];
     let request = 0;
     async function show() {
         const mine = ++request, month = monthEl.value;
-        cache[month] ??= fetch(`${FOLDER}/${month}.json`, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error("Mois indisponible."); return r.json(); });
+        const wanted = month === "total" ? months : month.length === 4 ? months.filter(name => name.startsWith(month)) : [month];
+        const several = month.length !== 7;
+        if (several) detailEl.textContent = "Chargement…";
         let data;
-        try { data = await cache[month]; } catch (error) { delete cache[month]; if (mine === request) detailEl.textContent = error.message; return; }
+        try {
+            data = await Promise.all(wanted.map(name => cache[name] ??= fetch(`${FOLDER}/${name}.json`, { cache: "no-cache" })
+                .then(r => { if (!r.ok) throw new Error("Mois indisponible."); return r.json(); })));
+        } catch (error) {
+            wanted.forEach(name => delete cache[name]);
+            if (mine === request) detailEl.textContent = error.message;
+            return;
+        }
         if (mine !== request) return;
         chartsEl.replaceChildren(); detailEl.textContent = "";
+        noteEl.textContent = several && viewEl.value !== "correlation" ? "En bas le mois d'émission (numéro), sur le côté l'échéance. Chaque case résume toutes les prévisions du mois. Touche une case pour voir le détail."
+            : viewEl.value === "correlation" ? "Corrélation entre prévu et observé, par variable et par échéance. Touche une case pour voir le détail."
+                : "En bas la date d'émission, sur le côté l'échéance. Touche une case pour voir le détail.";
         chartsEl.className = viewEl.value === "correlation" ? "pair" : "";
-        if (viewEl.value === "correlation") drawCorrelation(data); else drawVariable(data, viewEl.value);
-        // montre la fin du mois, où sont les prévisions les plus récentes
-        chartsEl.querySelectorAll(".scroll").forEach(node => { node.scrollLeft = month === monthEl.options[0].value ? node.scrollWidth : 0; });
+        if (viewEl.value === "correlation") drawCorrelation(data);
+        else if (several) drawMonths(data, viewEl.value);
+        else drawVariable(data, viewEl.value);
+        // montre la fin du dernier mois, où sont les prévisions les plus récentes
+        chartsEl.querySelectorAll(".scroll").forEach(node => { node.scrollLeft = month === months[months.length - 1] ? node.scrollWidth : 0; });
     }
 
     async function start() {
         const response = await fetch(`${FOLDER}/index.json`, { cache: "no-cache" });
         if (!response.ok) throw new Error("Les matrices seront disponibles après la prochaine prévision.");
-        const months = (await response.json()).sort().reverse();
+        months = (await response.json()).sort();
         viewEl.append(...Object.entries(VIEWS).map(([value, label]) => new Option(label, value)));
-        monthEl.append(...months.map(month => new Option(`${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`, month)));
+        const years = [...new Set(months.map(month => month.slice(0, 4)))].reverse();
+        monthEl.append(new Option("Total", "total"), ...years.map(year => new Option(`Année ${year}`, year)),
+            ...[...months].reverse().map(month => new Option(monthName(month), month)));
+        monthEl.value = months[months.length - 1];
         runEl.append(new Option("Tous", ""), ...["00", "03", "06", "09", "12", "15", "18", "21"].map(run => new Option(`${run} h`, run)));
         fillVariables();
         byId("matrix-menus").hidden = false;
