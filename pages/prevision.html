@@ -29,8 +29,9 @@
     .legend-item::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
     .legend button { background: none; border: 1px solid #3b4652; border-radius: 6px; color: inherit; font: inherit; padding: 6px 10px; cursor: pointer; }
     .legend button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
-    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-top: 12px; }
-    .chart { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 12px; }
+    #hourly-stats, #forecast-balance, #result { overflow-x: auto; }
+    .chart { min-width: 0; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
     .chart h3 { margin: 4px 0; font-size: 15px; }
     .chart svg { width: 100%; height: auto; }
     .table-wrap { max-height: 420px; overflow: auto; margin-top: 12px; }
@@ -80,7 +81,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=20"></script>
+  <script src="./prevision-horaire.js?v=21"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>

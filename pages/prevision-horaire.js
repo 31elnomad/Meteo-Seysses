@@ -176,6 +176,20 @@ function speedLegend() {
     return legend;
 }
 
+// Graduations rondes (pas de 1, 2 ou 5 × 10^n) qui encadrent les valeurs
+function niceScale(min, max, variable) {
+    if (variable.angle) return { lo: 0, hi: 360, ticks: [0, 90, 180, 270, 360].map(value => ({ value, text: String(value) })) };
+    const raw = Math.max(max - min, variable.bars ? 0.4 : 1) / 4;
+    const power = 10 ** Math.floor(Math.log10(raw) + 1e-9);
+    const step = [1, 2, 5, 10].find(factor => factor * power >= raw * 0.999) * power;
+    const lo = Math.floor(min / step + 1e-6) * step;
+    let hi = Math.ceil(max / step - 1e-6) * step;
+    if (hi <= lo) hi = lo + step;
+    const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    const ticks = Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => ({ value: lo + i * step, text: (lo + i * step).toFixed(digits).replace(".", ",") }));
+    return { lo, hi, ticks };
+}
+
 function chart(variable, rows) {
     const width = 420;
     const height = 190;
@@ -186,23 +200,16 @@ function chart(variable, rows) {
     const models = (rows.models || []).filter(model => !hiddenModels.has(model.key));
     const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null])
         .concat(variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
-    let min = Math.min(...values);
-    let max = Math.max(...values);
-    if (variable.bars) min = 0;
-    if (variable.angle) { min = 0; max = 360; }
-    if (max - min < 1e-6) max = min + 1;
-    const pad = variable.bars || variable.angle ? 0 : (max - min) * 0.1;
-    const lo = min - pad;
-    const hi = max + pad;
+    const { lo, hi, ticks } = niceScale(variable.bars ? 0 : Math.min(...values), Math.max(...values), variable);
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": variable.label });
-    [lo, (lo + hi) / 2, hi].forEach(v => {
+    ticks.forEach(({ value: v, text }) => {
         svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }));
-        svg.append(svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 10, fill: "#b7c0ca" }, v.toFixed(variable.digits)));
+        svg.append(svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 10, fill: "#b7c0ca" }, text));
     });
     rows.forEach((row, i) => {
-        if (i % 4 === 0 || i === rows.length - 1) {
+        if (i % 3 === 0) {
             svg.append(svgEl("text", { x: px(i), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`));
         }
     });
@@ -476,16 +483,13 @@ function dayChart(variable, runs, observed, day, obs5 = []) {
         card.append(el("p", "Pas de données.", "note"));
         return card;
     }
-    let lo = variable.bars || variable.angle ? 0 : Math.min(...all);
-    let hi = variable.angle ? 360 : Math.max(...all);
-    if (hi - lo < 1e-6) hi = lo + 1;
-    if (!variable.bars && !variable.angle) { const pad = (hi - lo) * 0.1; lo -= pad; hi += pad; }
+    const { lo, hi, ticks } = niceScale(variable.bars ? 0 : Math.min(...all), Math.max(...all), variable);
     const px = hour => margin.left + (hour + 0.5) / 24 * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": variable.label });
-    [lo, (lo + hi) / 2, hi].forEach(v => {
+    ticks.forEach(({ value: v, text }) => {
         svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }));
-        svg.append(svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 10, fill: "#b7c0ca" }, v.toFixed(variable.digits)));
+        svg.append(svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 10, fill: "#b7c0ca" }, text));
     });
     for (let hour = 0; hour < 24; hour += 3) {
         svg.append(svgEl("text", { x: px(hour), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `${hour} h`));
