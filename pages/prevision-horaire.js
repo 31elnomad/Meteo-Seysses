@@ -304,10 +304,13 @@ function directionChart(rows) {
     const band = rows.ensemble && !hiddenModels.has(ENSEMBLE.key) ? rows.ensemble.bands.WindAngle || [] : [];
     const members = { label: "PE-AR.", color: ENSEMBLE.color, angles: band.filter(({ x }) => Number.isInteger(x + 0.5) && x + 0.5 < rows.length)
         .flatMap(({ x, heure, members: list }) => list.map(angle => ({ at: x + 0.5, angle, title: heure, opacity: 0.35 }))), rays: true };
-    const card = arrowChart("Direction du vent", [{ label: "Observé", color: "#ffffff", angles: observed, observed: true }, ...forecasts, ...(members.angles.length ? [members] : [])], rows.length,
+    const own = rows.scenarios && !hiddenModels.has("marge") ? rows.scenarios.WindAngle : null;
+    const mine = { label: "V1.1 × 25", color: FORECAST_COLOR, rays: true, angles: own ? own.flatMap((list, at) => at % 3 ? [] : list.map(angle => ({ at, angle, title: rows[at].heure, opacity: 0.35 }))) : [] };
+    const fans = [mine, members].filter(({ angles: list }) => list.length);
+    const card = arrowChart("Direction du vent", [{ label: "Observé", color: "#ffffff", angles: observed, observed: true }, ...forecasts, ...fans], rows.length,
         rows.map((row, i) => [i, `${row.heure.slice(11, 13)} h`]).filter(([i]) => i % 3 === 0));
     const gaps = forecasts.map(source => [source.label, meanGap(source.angles, observed)]).filter(([, gap]) => gap !== null);
-    if (members.angles.length) card.append(el("p", `PE-AROME : les ${band[0].members.length} scénarios toutes les 3 h, un trait par scénario, du centre vers où va le vent. Éventail large : direction incertaine.`, "note"));
+    if (fans.length) card.append(el("p", `Éventails : les 25 scénarios ${fans.length > 1 ? "de la V1.1 et de PE-AROME" : mine.angles.length ? "de la V1.1" : "de PE-AROME"} toutes les 3 h, un trait par scénario, du centre vers où va le vent. Éventail large : direction incertaine.`, "note"));
     if (gaps.length) card.append(el("p", `Écart moyen avec les observations (${observed.length} h) : ${gaps.map(([label, gap]) => `${label} ${Math.round(gap)}°`).join(" · ")}`, "note"));
     return card;
 }
@@ -670,7 +673,7 @@ function scenarioChart(variable, rows, source, all) {
 
 // Sources de scénarios disponibles et non masquées
 function scenarioSources(variable, rows) {
-    const own = rows.scenarios && !hiddenModels.has("marge") ? rows.scenarios[variable.key] : null;
+    const own = rows.scenarios && !variable.bars && !hiddenModels.has("marge") ? rows.scenarios[variable.key] : null;
     const band = rows.ensemble && !variable.bars && !hiddenModels.has(ENSEMBLE.key) ? rows.ensemble.bands[variable.key] || [] : [];
     return [...(own ? [{ name: "la V1.1", title: "Prévi V1.1", others: [], note: "Traits fins : les scénarios, tirés de ses erreurs passées.", color: FORECAST_COLOR, light: "#ffc38a", points: own.map((members, x) => ({ x, members })), main: rows.map((row, i) => [i, row[variable.key]]) }] : []),
         ...(band.length ? [{ name: "PE-AROME", title: "Médiane PE-AROME", others: rows.models.filter(model => !hiddenModels.has(model.key)), note: `Traits fins : les scénarios, un point toutes les 3 h.${variable.key === "WindStrength" ? " Les modèles prévoient le vent à 10 m, en terrain dégagé : il est plus fort que celui de la station." : ""}`, color: ENSEMBLE.color, light: "#e6d0ff", points: band, main: band.map(point => [point.x, point.median]) }] : [])];
@@ -694,19 +697,26 @@ function addRainTotals(rows) {
 
 // Pluie de PE-AROME par tranches de 3 h : boîtes à moustaches et part des scénarios où il pleut
 const WET = 0.2; // mm en 3 h
-function rainEnsembleChart(rows) {
-    const band = rows.ensemble && !hiddenModels.has(ENSEMBLE.key) ? (rows.ensemble.bands.Rain || []).filter(({ x }) => x >= 2.5) : []; // tranche entière
-    if (!band.length) return null;
+function rainScenarioCharts(rows) {
+    const own = rows.scenarios && !hiddenModels.has("marge") ? rows.scenarios.Rain : null;
+    // V1.1 : une valeur par heure, regroupée par 3 h ; x : fin de la tranche, comme pour PE-AROME
+    const mine = own ? [0, 3, 6, 9, 12, 15, 18, 21].map(i => ({ x: i + 2.5, members: own[i].map((_, k) => own[i][k] + own[i + 1][k] + own[i + 2][k]) })) : [];
+    const theirs = rows.ensemble && !hiddenModels.has(ENSEMBLE.key) ? (rows.ensemble.bands.Rain || []).filter(({ x }) => x >= 2.5) : []; // tranche entière
+    const top = Math.max(0, ...[...mine, ...theirs].flatMap(p => p.members)); // même échelle, pour comparer
+    return [mine.length ? rainEnsembleChart(rows, mine, { name: "V1.1", color: FORECAST_COLOR, top, note: " Scénarios : la pluie réellement tombée lors de 25 journées passées où la V1.1 prévoyait une pluie semblable." }) : null,
+        theirs.length ? rainEnsembleChart(rows, theirs, { name: "PE-AROME", color: ENSEMBLE.color, top, note: "" }) : null].filter(Boolean);
+}
+function rainEnsembleChart(rows, band, { name: source, color: tint, top, note }) {
     const count = band[0].members.length, french = value => value.toFixed(1).replace(".", ",");
     const quantile = (list, q) => { const sorted = [...list].sort((a, b) => a - b), at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
     // cumul d'une série horaire sur les 3 h qui précèdent l'échéance
     const sum = (x, value) => { const parts = [3, 2, 1].map(back => value(x + 0.5 - back)); return parts.every(Number.isFinite) ? parts.reduce((a, b) => a + b, 0) : null; };
-    const lines = [{ label: "V1.1", color: FORECAST_COLOR, value: i => rows[i]?.Rain }, ...rows.models.filter(model => !hiddenModels.has(model.key)).map(model => ({ label: model.label, color: model.color, value: i => model.rows[i]?.Rain })),
+    const lines = [{ label: source === "V1.1" ? "Prévi V1.1" : "V1.1", color: source === "V1.1" ? "#ffe0b8" : FORECAST_COLOR, value: i => rows[i]?.Rain }, ...rows.models.filter(model => !hiddenModels.has(model.key)).map(model => ({ label: model.label, color: model.color, value: i => model.rows[i]?.Rain })),
         { label: "Observations", color: "#fff", value: i => rows[i]?.obs?.Rain }].map(line => ({ ...line, points: band.map(({ x }) => ({ x, value: sum(x, line.value) })).filter(p => p.value !== null) })).filter(line => line.points.length);
     const width = 420, height = 270, margin = { top: 34, right: 8, bottom: 28, left: 36 };
-    const { hi, ticks } = niceScale(0, Math.max(...band.flatMap(p => p.members), ...lines.flatMap(line => line.points.map(p => p.value))), { bars: true });
+    const { hi, ticks } = niceScale(0, Math.max(top, ...band.flatMap(p => p.members), ...lines.flatMap(line => line.points.map(p => p.value))), { bars: true });
     const step = (width - margin.left - margin.right) / rows.length, px = x => margin.left + (x + 0.5) * step, py = v => margin.top + (1 - v / hi) * (height - margin.top - margin.bottom);
-    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Pluie par tranches de 3 h : scénarios de PE-AROME" });
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Pluie par tranches de 3 h : scénarios" });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     [band[0].x - 3, ...band.map(p => p.x)].forEach(x => svg.append(svgEl("line", { x1: px(x), x2: px(x), y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }),
@@ -714,13 +724,13 @@ function rainEnsembleChart(rows) {
     band.forEach(({ x, members }) => {
         const [low, q1, median, q3, high] = [0, 0.25, 0.5, 0.75, 1].map(q => quantile(members, q)), at = px(x - 1.5), half = step * 1.1;
         const chance = Math.round(members.filter(value => value >= WET).length / count * 100);
-        const group = svgEl("g", { stroke: ENSEMBLE.color, "stroke-width": 1 }), stroke = (x1, y1, x2, y2, w = 1) => group.append(svgEl("line", { x1, y1, x2, y2, "stroke-width": w }));
+        const group = svgEl("g", { stroke: tint, "stroke-width": 1 }), stroke = (x1, y1, x2, y2, w = 1) => group.append(svgEl("line", { x1, y1, x2, y2, "stroke-width": w }));
         group.append(svgEl("title", {}, `3 h : pluie dans ${chance} % des scénarios, médiane ${french(median)} mm, moitié des scénarios de ${french(q1)} à ${french(q3)}, tous de ${french(low)} à ${french(high)}`));
         stroke(at, py(q3), at, py(high)); stroke(at - half * 0.5, py(high), at + half * 0.5, py(high));
         stroke(at, py(q1), at, py(low));
-        group.append(svgEl("rect", { x: at - half, width: 2 * half, y: py(q3), height: Math.max(1, py(q1) - py(q3)), fill: ENSEMBLE.color, "fill-opacity": 0.4 }));
+        group.append(svgEl("rect", { x: at - half, width: 2 * half, y: py(q3), height: Math.max(1, py(q1) - py(q3)), fill: tint, "fill-opacity": 0.4 }));
         stroke(at - half, py(median), at + half, py(median), 2.4);
-        svg.append(group, svgEl("text", { x: at, y: 24, "text-anchor": "middle", "font-size": 13, "font-weight": 600, fill: ENSEMBLE.color }, `${chance} %`));
+        svg.append(group, svgEl("text", { x: at, y: 24, "text-anchor": "middle", "font-size": 13, "font-weight": 600, fill: tint }, `${chance} %`));
     });
     lines.forEach(({ label, color, points }, k) => points.forEach(({ x, value }) => {
         const dot = svgEl("circle", { cx: px(x - 1.5) + (k - (lines.length - 1) / 2) * step * 0.6, cy: py(value), r: 3.4, fill: color, stroke: "#252b33", "stroke-width": 1 });
@@ -728,14 +738,14 @@ function rainEnsembleChart(rows) {
         svg.append(dot);
     }));
     const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend");
-    [["PE-AROME", ENSEMBLE.color], ...lines.map(line => [line.label, line.color])].forEach(([name, color]) => {
+    [[`Scénarios ${source}`, tint], ...lines.map(line => [line.label, line.color])].forEach(([name, color]) => {
         const item = el("span", name, "legend-item");
         item.style.setProperty("--c", color);
         legend.append(item);
     });
     const totals = Array.from({ length: count }, (_, k) => band.reduce((total, p) => total + p.members[k], 0));
-    card.append(el("h3", "Pluie par tranches de 3 h : 25 scénarios (mm)".replace("25", count)), svg, legend,
-        el("p", `En haut : part des scénarios avec au moins ${french(WET)} mm. Total sur ${band.length * 3} h : médiane ${french(quantile(totals, 0.5))} mm, 8 scénarios sur 10 entre ${french(quantile(totals, 0.1))} et ${french(quantile(totals, 0.9))} mm.`, "note"));
+    card.append(el("h3", `Pluie par tranches de 3 h : ${count} scénarios de ${source === "V1.1" ? "la V1.1" : source} (mm)`), svg, legend,
+        el("p", `En haut : part des scénarios avec au moins ${french(WET)} mm. Total sur ${band.length * 3} h : médiane ${french(quantile(totals, 0.5))} mm, 8 scénarios sur 10 entre ${french(quantile(totals, 0.1))} et ${french(quantile(totals, 0.9))} mm.${note}`, "note"));
     return card;
 }
 
@@ -797,7 +807,7 @@ function showSeries(rows, redraw) {
     };
     seriesEl.replaceChildren(
         ...(chosen().cloud ? [] : [item("Prévi V1.1", FORECAST_COLOR), item("Observations", "#fff")]),
-        ...(rows.margins && rows.margins[chosen().key] ? [toggle("marge", scenarioKnown(rows) ? "Scénarios V1.1" : "Marge d'erreur (8 cas sur 10)", FORECAST_COLOR)] : []),
+        ...((rows.margins && rows.margins[chosen().key]) || scenarioKnown(rows) ? [toggle("marge", scenarioKnown(rows) ? "Scénarios V1.1" : "Marge d'erreur (8 cas sur 10)", FORECAST_COLOR)] : []),
         ...(rows.ensemble && rows.ensemble.bands[chosen().key] ? [toggle(ENSEMBLE.key, `PE-AROME ${rows.ensemble.run}`, ENSEMBLE.color)] : []),
         ...rows.models.map(model => toggle(model.key, `${model.label} ${runText(model.rows[0].passage)}`, model.color)));
     if (!rows.models.length) seriesEl.append(el("span", "AROME et ARPEGE ne sont pas disponibles pour cette prévision.", "note"));
@@ -937,7 +947,7 @@ function drawVariable() {
         const strip = rows.runs && runStrip(variable, rows.runs);
         chartsEl.replaceChildren(...[nowcast, variable.bars && rows.nowcast && nowcastTotals(rows.nowcast), strip].filter(Boolean), ...(variable.cloud ? cloudCharts(variable, rows) : !hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
             : variable.angle ? [directionChart(rows)]
-                : [chart(variable, rows), ...(variable.bars ? [rainEnsembleChart(rows), rainTotalChart(rows)].filter(Boolean) : []), ...sources.map((source, _, all) => scenarioChart(variable, rows, source, all)),
+                : [chart(variable, rows), ...(variable.bars ? [...rainScenarioCharts(rows), rainTotalChart(rows)] : []), ...sources.map((source, _, all) => scenarioChart(variable, rows, source, all)),
                     ...(sources.length ? [boxChart(variable, rows, sources)] : [])]));
     };
     showSeries(rows, draw);

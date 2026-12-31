@@ -272,22 +272,88 @@ MARGIN_LIMITS = {"Temperature": (None, None), "Humidity": (0, 100), "Pressure": 
 
 
 SCENARIOS = 25  # autant que dans PE-AROME
-SCENARIO_COLUMNS = ("Temperature",)
+SCENARIO_COLUMNS = ("Temperature", "Humidity", "Pressure", "WindStrength", "GustStrength", WIND_ANGLE)
+SCENARIO_KEPT = 7  # jours d'archives complétés quand une variable est ajoutée
 
 
-def scenarios(prediction, sample):
+def pick_cases(sample):
+    """25 prévisions passées, réparties de la plus froide à la plus chaude en moyenne. Elles servent de modèle à tous
+    les scénarios : le scénario n suit la même prévision passée pour toutes les variables, qui restent cohérentes."""
+    valid = np.flatnonzero(~np.isnan(sample).any(axis=1))
+    if len(valid) < MARGIN_MIN:
+        return None
+    order = valid[np.argsort(sample[valid].mean(axis=1), kind="stable")]
+    return order[((np.arange(SCENARIOS) + 0.5) * len(order) / SCENARIOS).astype(int)]
+
+
+def scenarios(prediction, sample, cases):
     """25 scénarios autour d'une prévision, à partir des erreurs passées `sample` (prévisions × échéances).
     À chaque échéance, leurs écarts sont 25 quantiles réguliers de ces erreurs : ils ont donc la bonne dispersion.
-    Ils sont ensuite rangés dans l'ordre de 25 vraies prévisions passées (« Schaake shuffle ») : chaque scénario
-    évolue ainsi dans le temps comme une erreur réelle. Résultat : [échéance][scénario]."""
-    sample = sample[~np.isnan(sample).any(axis=1)]
-    if len(sample) < MARGIN_MIN:
+    Ils sont ensuite rangés dans l'ordre des 25 vraies prévisions passées `cases` (« Schaake shuffle ») : chaque
+    scénario évolue ainsi dans le temps comme une erreur réelle. Résultat : tableau échéances × scénarios."""
+    if (~np.isnan(sample)).sum(axis=0).min() < MARGIN_MIN // 2:
         return None
-    # 25 prévisions réparties de la plus froide à la plus chaude en moyenne
-    chosen = sample[np.argsort(sample.mean(axis=1), kind="stable")[((np.arange(SCENARIOS) + 0.5) * len(sample) / SCENARIOS).astype(int)]]
-    gaps = np.percentile(sample, (np.arange(SCENARIOS) + 0.5) * 100 / SCENARIOS, axis=0)
+    gaps = np.nanpercentile(sample, (np.arange(SCENARIOS) + 0.5) * 100 / SCENARIOS, axis=0)
+    chosen = np.where(np.isnan(sample[cases]), np.nanmedian(sample, axis=0), sample[cases])
     ranks = np.argsort(np.argsort(chosen, axis=0, kind="stable"), axis=0)
-    return (prediction + np.take_along_axis(gaps, ranks, axis=0)).round(1).T.tolist()
+    return (prediction + np.take_along_axis(gaps, ranks, axis=0)).T
+
+
+def rain_scenarios(prediction, predicted, observed, emissions, order):
+    """Pluie : la régression prévoit une pluie faible et continue, dont les erreurs ne font pas de bons scénarios.
+    On prend donc la pluie réellement tombée lors des 25 journées passées où elle prévoyait le total le plus proche
+    (une seule prévision par journée). `order` : pluie des 25 cas modèles, pour garder la cohérence avec les autres variables."""
+    total = np.log1p(predicted[:, :HORIZON].sum(axis=1))
+    distance = np.abs(total - np.log1p(prediction[:HORIZON].sum()))
+    distance[np.isnan(observed).any(axis=1)] = np.inf
+    days, chosen = set(), []
+    for index in np.argsort(distance, kind="stable"):
+        if not np.isfinite(distance[index]):
+            break
+        day = emissions[index].normalize()
+        if day in days:
+            continue
+        days.add(day)
+        chosen.append(index)
+        if len(chosen) == SCENARIOS:
+            break
+    if len(chosen) < SCENARIOS:
+        return None
+    members = observed[chosen]
+    members = members[np.argsort(members[:, :HORIZON].sum(axis=1), kind="stable")]
+    return members[np.argsort(np.argsort(order, kind="stable"), kind="stable")].T
+
+
+def all_scenarios(group, errors, used, rain, emissions, near, past_ok):
+    """Scénarios de toutes les variables d'une prévision : { variable : [échéance][scénario] }."""
+    cases = pick_cases(errors["Temperature"][used])
+    if cases is None:
+        return {}
+    found = {}
+    for column in SCENARIO_COLUMNS:
+        members = scenarios(group[column].to_numpy(dtype=float)[:, None].T, errors[column][used], cases)
+        if members is not None:
+            found[column] = members
+    order = np.nan_to_num(rain["observed"][used][cases][:, :HORIZON]).sum(axis=1)
+    members = rain_scenarios(group["Rain"].to_numpy(dtype=float), rain["predicted"][past_ok & near], rain["observed"][past_ok & near],
+                             emissions[past_ok & near], order)
+    if members is not None:
+        found["Rain"] = members
+    for column, (low, high) in MARGIN_LIMITS.items():
+        if column in found and (low is not None or high is not None):
+            found[column] = np.clip(found[column], low, high)
+    if "GustStrength" in found and "WindStrength" in found:
+        found["GustStrength"] = np.maximum(found["GustStrength"], found["WindStrength"])
+    if WIND_ANGLE in found:
+        found[WIND_ANGLE] = found[WIND_ANGLE] % 360
+    return found
+
+
+def compact(column, members):
+    """Arrondi : entiers quand une décimale n'apporte rien, pour des fichiers plus légers."""
+    if column in (WIND_ANGLE, "Humidity", "GustStrength"):
+        return (np.rint(members).astype(int) % (360 if column == WIND_ANGLE else 10 ** 6)).tolist()
+    return members.round(1).tolist()
 
 
 def write_margins(allf, finished, hourly):
@@ -301,22 +367,29 @@ def write_margins(allf, finished, hourly):
     for column in MARGIN_LIMITS:
         pred, obs, _ = series(finished, hourly, column)
         errors[column] = (obs - pred).reshape(-1, POINTS)
+    pred, obs, _ = series(finished, hourly, WIND_ANGLE)
+    errors[WIND_ANGLE] = wrap(obs - pred).reshape(-1, POINTS)
+    pred, obs, _ = series(finished, hourly, "Rain")
+    rain = {"predicted": pred.reshape(-1, POINTS), "observed": obs.reshape(-1, POINTS)}
     latest = allf["emission"].max()
     for emission, group in allf[allf["emission"] >= latest - pd.Timedelta(days=MARGIN_KEPT)].groupby("emission"):
         path = (OUT / "marges" / forecast_path(emission).relative_to(OUT)).with_suffix(".json")
-        if len(group) != POINTS or (path.exists() and emission != latest and "scenarios" in json.loads(path.read_text())):
+        if len(group) != POINTS:
             continue
+        if path.exists() and emission != latest:
+            known = json.loads(path.read_text()).get("scenarios")
+            if known is not None and ("Rain" in known or emission < latest - pd.Timedelta(days=SCENARIO_KEPT)):
+                continue
         # seules comptent les prévisions déjà terminées au moment de l'émission
         gap = np.abs((past.hour.to_numpy() - emission.hour + 12) % 24 - 12)
-        used = (past <= emission - pd.Timedelta(hours=POINTS)) & (past >= emission - pd.Timedelta(days=MARGIN_DAYS)) & (gap <= 3)
+        past_ok = past <= emission - pd.Timedelta(hours=POINTS)
+        used = past_ok & (past >= emission - pd.Timedelta(days=MARGIN_DAYS)) & (gap <= 3)
         if used.sum() < MARGIN_MIN:
             continue
         group = group.sort_values("echeance")
         content = {"previsions": int(used.sum()), "variables": {}, "scenarios": {}}
-        for column in SCENARIO_COLUMNS:
-            members = scenarios(group[column].to_numpy(dtype=float), errors[column][used])
-            if members:
-                content["scenarios"][column] = members
+        content["scenarios"] = {column: compact(column, members)
+                                for column, members in all_scenarios(group, errors, used, rain, past, gap <= 3, past_ok).items()}
         for column, (low, high) in MARGIN_LIMITS.items():
             sample = errors[column][used]
             if (~np.isnan(sample)).sum(axis=0).min() < MARGIN_MIN:

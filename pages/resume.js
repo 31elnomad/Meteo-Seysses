@@ -55,8 +55,8 @@ async function loadOwn() {
         const path = (await (await get("previsions/index.json")).json()).pop();
         const rows = parseCsv(await (await get(`previsions/${path}`)).text()).map((row, i) => ({ ...row, i, t: local(row.heure) })).filter(row => row.t >= start && row.t < end);
         const margins = await get(`previsions/marges/${path.replace(".csv", ".json")}`).then(r => r.json()).catch(() => ({}));
-        const members = margins.scenarios && margins.scenarios.Temperature;
-        return rows.length ? { issue: local(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`), rows, members: members ? rows.map(row => members[row.i]).filter(Boolean) : null } : null;
+        const pick = name => margins.scenarios && margins.scenarios[name] ? rows.map(row => margins.scenarios[name][row.i]).filter(Boolean) : null;
+        return rows.length ? { issue: local(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`), rows, members: pick("Temperature"), rain: pick("Rain") } : null;
     } catch { return null; }
 }
 
@@ -233,8 +233,9 @@ function risks(ensemble, own) {
     // minimum et maximum de chaque scénario : liste d'heures × scénarios
     const extremes = table => table && table.length ? table[0].map((_, k) => { const values = table.map(row => row[k]); return [Math.min(...values), Math.max(...values)]; }) : null;
     const pe = extremes(ensemble && ensemble.temperature.map(p => p.members)), mine = extremes(own && own.members);
+    const myTotals = own && own.rain && own.rain.length ? own.rain[0].map((_, k) => own.rain.reduce((sum, hour) => sum + hour[k], 0)) : null;
     const share = (list, test) => list ? Math.round(list.filter(test).length / list.length * 100) : null;
-    const rain = [["Pluie (≥ 0,2 mm)", 0.2, true], ...[1, 5, 10, 20, 50].map(mm => [`Plus de ${mm} mm`, mm])].map(([label, mm, from]) => [label, [[share(totals, v => from ? v >= mm : v > mm), PE]]]);
+    const rain = [["Pluie (≥ 0,2 mm)", 0.2, true], ...[1, 5, 10, 20, 50].map(mm => [`Plus de ${mm} mm`, mm])].map(([label, mm, from]) => [label, [[share(totals, v => from ? v >= mm : v > mm), PE], [share(myTotals, v => from ? v >= mm : v > mm), V11]]]);
     const heat = (label, test) => [label, [[share(pe, test), PE], [share(mine, test), V11]]];
     const groups = [["Pluie", "total sur la période", rain],
         ["Froid", "température", [heat("Gel (min < 0 °C)", ([a]) => a < 0), heat("Min < −5 °C", ([a]) => a < -5), heat("Min < −10 °C", ([a]) => a < -10), heat("Sans dégel (max < 0 °C)", ([, b]) => b < 0)]],
@@ -264,7 +265,7 @@ function risks(ensemble, own) {
     button.onclick = () => { allRisks = !allRisks; risks(ensemble, own); };
     if (ensemble && ensemble.rain.length) {
         const { rain: slots } = ensemble;
-        document.getElementById("risk-note").textContent = `Part des 25 scénarios qui dépassent le seuil : un seul scénario compte pour 4 %, et 0 % ne veut pas dire impossible. Pluie : de ${hourText(slots[0].t - 3 * HOUR)} à ${hourText(slots[slots.length - 1].t)}. Température de PE-AROME : une valeur toutes les 3 h, donc un pic court peut être manqué.`;
+        document.getElementById("risk-note").textContent = `Part des 25 scénarios qui dépassent le seuil : un seul scénario compte pour 4 %, et 0 % ne veut pas dire impossible. Pluie : de ${hourText(slots[0].t - 3 * HOUR)} à ${hourText(slots[slots.length - 1].t)} pour PE-AROME, jusqu'à la fin de la prévision pour la V1.1. Température de PE-AROME : une valeur toutes les 3 h, donc un pic court peut être manqué.`;
     }
 }
 
