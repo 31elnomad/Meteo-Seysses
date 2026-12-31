@@ -59,10 +59,10 @@ def fetch(run, member, lead, column, key):
         return 0, None
 
 
-def download(run, key, end):
+def download(run, key, end, members=MEMBERS):
     """{variable: [échéance][scénario]} avec les scénarios reçus en entier, ou None s'il y en a moins de MIN_MEMBERS.
     On avance scénario par scénario : si le temps manque, ceux déjà complets sont gardés."""
-    todo = [(member, lead, column) for member in range(MEMBERS) for column in VARIABLES for lead in LEADS]
+    todo = [(member, lead, column) for member in range(members) for column in VARIABLES for lead in LEADS]
     found, tries, seen, shown = {}, Counter(), Counter(), time.monotonic()
     with ThreadPoolExecutor(WORKERS) as pool:
         while todo and time.monotonic() < end:
@@ -91,9 +91,9 @@ def download(run, key, end):
                 time.sleep(61 - time.time() % 60)
             elif 0 in codes:
                 time.sleep(0.3)
-    whole = [member for member in range(MEMBERS) if all((member, lead, column) in found for lead in LEADS for column in VARIABLES)]
+    whole = [member for member in range(members) if all((member, lead, column) in found for lead in LEADS for column in VARIABLES)]
     print(f"{run:%d/%m %H} UTC : {len(whole)} scénarios complets, réponses {dict(seen)}", flush=True)
-    if len(whole) < MIN_MEMBERS:
+    if len(whole) < min(MIN_MEMBERS, members):
         return None
     return {column: [[found[(member, lead, column)] for member in whole] for lead in LEADS] for column in VARIABLES}
 
@@ -106,6 +106,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--minutes", type=float, default=30)
     parser.add_argument("--runs", type=int, default=2, help="nombre de réseaux récents à compléter")
+    parser.add_argument("--members", type=int, default=MEMBERS, help="nombre de scénarios (moins pour un essai)")
     args = parser.parse_args()
     key = os.environ.get("METEOFRANCE_API_KEY", "").strip()
     if not key:
@@ -118,7 +119,7 @@ def main():
         if path.exists():
             continue
         start = time.monotonic()
-        values = download(run, key, end)
+        values = download(run, key, end, args.members)
         if values is None:
             continue
         content = {"depart": paris(run), "heures": [paris(run + pd.Timedelta(hours=lead)) for lead in LEADS], **values}
