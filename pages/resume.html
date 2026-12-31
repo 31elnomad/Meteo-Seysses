@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Résumé des prévisions | Météo Seysses</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
+    nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
+    nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .tabs a { padding: 8px 18px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    .tabs a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
+    main { max-width: 1000px; margin: 16px auto 40px; padding: 0 16px; text-align: center; }
+    h1 { font-size: 24px; margin: 8px 0; }
+    h2 { margin: 26px 0 10px; font-size: 19px; }
+    .note { font-size: 13px; color: #b7c0ca; }
+    .hours { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+    .hour { flex: 0 0 66px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; background: #2b333d; border: 1px solid #3b4652; border-radius: 8px; font-size: 13px; }
+    .hour.night { background: #1f252c; }
+    .hour > svg { width: 46px; height: 46px; }
+    .hour .day { font-size: 11px; color: #8ecbff; white-space: nowrap; }
+    .hour .state { min-height: 28px; font-size: 11px; line-height: 14px; color: #cbd5df; }
+    .hour strong { font-size: 18px; }
+    .hour .wet { color: #4da3ff; font-weight: 600; }
+    .hour .dry { color: #7f8b99; }
+    .hour .wind { display: flex; align-items: center; gap: 3px; color: #cbd5df; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .card { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 10px 8px; }
+    .card .label { display: block; font-size: 13px; color: #b7c0ca; }
+    .card strong { font-size: 23px; color: #8ecbff; }
+    .chart { min-width: 0; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
+    #meteogram svg { width: 100%; max-width: 640px; height: auto; }
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 6px; font-size: 13px; color: #cbd5df; }
+    .legend span::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+    .risks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+    .risk { padding: 8px 12px 12px; }
+    .risk h3 { margin: 4px 0 8px; font-size: 15px; }
+    .line { display: grid; grid-template-columns: 148px 1fr; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid #323b46; font-size: 14px; text-align: left; }
+    .bar { display: flex; align-items: center; gap: 8px; }
+    .track { flex: 1; height: 8px; border-radius: 4px; background: #3a434d; overflow: hidden; }
+    .track span { display: block; height: 100%; }
+    .bar b { width: 46px; text-align: right; font-size: 13px; }
+    .bar b.zero { color: #7f8b99; font-weight: 400; }
+    .more { color: #8ecbff; }
+    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 10px; } }
+  </style>
+</head>
+<body>
+  <nav aria-label="Navigation principale">
+    <a href="../index.html">Accueil</a>
+    <a href="./graphiques.html">Observations</a>
+    <a href="./resume.html" aria-current="page">Prévision</a>
+    <a href="./scores-v1-1.html">Scores</a>
+    <a href="./methode.html">Méthode</a>
+  </nav>
+  <main>
+  <p class="tabs"><a href="./resume.html" aria-current="page">Résumé</a><a href="./prevision.html">Détail</a></p>
+    <h1>Les prochaines 24 h</h1>
+    <p id="period" class="note"></p>
+    <div id="hours" class="hours" tabindex="0" aria-label="Temps heure par heure"></div>
+    <p class="note">Fais glisser pour voir la suite. En bas de chaque case : pluie dans l'heure, direction et rafales (km/h).</p>
+    <div id="cards" class="cards"></div>
+    <h2>Évolution</h2>
+    <div class="chart">
+      <div id="meteogram" class="chart-body"></div>
+      <div class="legend"><span style="--c:#4da3ff">AROME</span><span style="--c:#ff8c1a">V1.1</span><span style="--c:#c792ff">PE-AROME (8 scénarios sur 10)</span></div>
+    </div>
+    <h2>Risques sur les 24 h</h2>
+    <div class="legend" style="margin:0 0 10px"><span style="--c:#c792ff">PE-AROME</span><span style="--c:#ff8c1a">V1.1 (température)</span></div>
+    <div id="risks" class="risks"></div>
+    <p id="risk-note" class="note"></p>
+    <p id="status" class="note">Chargement…</p>
+    <p class="note">Rafales : AROME les prévoit en terrain dégagé, la V1.1 pour la station, plus abritée. Ce résumé est automatique ; pour un danger, voir la <a class="more" href="https://vigilance.meteofrance.fr/fr/haute-garonne">vigilance Météo-France</a>.</p>
+    <p><a class="more" href="./prevision.html">Voir le détail par variable et par modèle</a></p>
+  </main>
+  <script src="./resume.js?v=1"></script>
+</body>
+</html>

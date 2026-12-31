@@ -10,6 +10,9 @@
     nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
     nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
     nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .tabs a { padding: 8px 18px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    .tabs a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
     main { max-width: 1000px; margin: 24px auto 40px; padding: 0 20px; text-align: center; }
     h2 { margin-top: 32px; font-size: 20px; }
     .note { font-size: 14px; }
@@ -73,11 +76,12 @@
   <nav aria-label="Navigation principale">
     <a href="../index.html">Accueil</a>
     <a href="./graphiques.html">Observations</a>
-    <a href="./prevision.html" aria-current="page">Prévision</a>
+    <a href="./resume.html" aria-current="page">Prévision</a>
     <a href="./scores-v1-1.html">Scores</a>
     <a href="./methode.html">Méthode</a>
   </nav>
   <main>
+  <p class="tabs"><a href="./resume.html">Résumé</a><a href="./prevision.html" aria-current="page">Détail</a></p>
     <h1>Prévision météo</h1>
     <section id="hourly">
       <div id="forecast-active" class="buttons row" role="group" aria-label="Prévisions en cours"></div>
