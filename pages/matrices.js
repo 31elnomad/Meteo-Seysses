@@ -28,7 +28,7 @@
     const HIT = "#1a8a5a", MISS = "#d6336c", FALSE_ALARM = "#f2a600";
 
     const byId = id => document.getElementById(id);
-    const viewEl = byId("matrix-view"), variableEl = byId("matrix-variable"), monthEl = byId("matrix-month"), runEl = byId("matrix-run"), otherEl = byId("matrix-other");
+    const viewEl = byId("matrix-view"), variableEl = byId("matrix-variable"), monthEl = byId("matrix-month"), runEl = byId("matrix-run"), otherEl = byId("matrix-other"), groupEl = byId("matrix-group");
     const chartsEl = byId("matrix-charts"), legendEl = byId("matrix-legend"), detailEl = byId("matrix-detail"), noteEl = byId("matrix-note");
     const cache = {};
     const french = (value, digits = 1) => value.toFixed(digits).replace(".", ",");
@@ -143,17 +143,20 @@
     };
     const SOURCES = [["model", "Modèle"], ["persistence", "Persistance"]]; // la seconde source suit le menu « Comparé à »
 
-    // Année ou total : une colonne par mois, chaque case résume toutes ses prévisions
+    // Une colonne par mois (année ou total) ou par réseau ; chaque case résume toutes ses prévisions
     const PURPLE = [107, 63, 160], GREEN = [26, 138, 90];
     const fade = ([r, g, b], share) => `rgb(${[r, g, b].map(c => Math.round(255 + (c - 255) * share)).join(",")})`;
     const monthName = month => `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
-    function drawMonths(data, view) {
+    function drawGroups(data, view) {
         const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : variableEl.value, variable = VARS[key];
-        const months = data.map(item => item.emissions[0].slice(0, 7));
-        const rows = data.map(item => monthRows(item, key, runEl.value));
+        const byRun = groupEl.value === "reseau";
+        const all = byRun ? rowsOf(data, key, "") : null;
+        const groups = byRun ? [...new Set(all.map(row => row.emission.slice(11, 13)))].sort() : data.map(item => item.emissions[0].slice(0, 7));
+        const rows = byRun ? groups.map(run => all.filter(row => row.emission.slice(11, 13) === run)) : data.map(item => monthRows(item, key, runEl.value));
+        const groupName = group => byRun ? `réseau de ${group} h` : monthName(group);
         const scale = variable.scale / 2;
         if (view === "erreur") {
-            legend([[`linear-gradient(90deg, #00f, #fff, #f00)`, `erreur moyenne du mois (biais), de −${french(scale, scale % 1 ? 1 : 0)} à +${french(scale, scale % 1 ? 1 : 0)} ${variable.unit}`], [MISSING, "Pas observé"]]);
+            legend([[`linear-gradient(90deg, #00f, #fff, #f00)`, `erreur moyenne (biais), de −${french(scale, scale % 1 ? 1 : 0)} à +${french(scale, scale % 1 ? 1 : 0)} ${variable.unit}`], [MISSING, "Pas observé"]]);
         } else if (view === "juste") {
             legend([[`linear-gradient(90deg, rgb(${PURPLE}), #fff)`, `heures justes (± ${String(variable.tolerance).replace(".", ",")} ${variable.unit}), de 0 à 100 %`], [MISSING, "Pas observé"]]);
         } else {
@@ -175,18 +178,18 @@
             : `${Math.round(100 * result.value)} % ${view === "juste" ? "d'heures justes" : "de CSI"}`;
         SOURCES.forEach(([source, name]) => {
             const cells = rows.map(list => Array.from({ length: LEADS }, (_, lead) => summary(list.map(row => [row[source][lead], row.observed[lead]]).filter(([a, b]) => known(a) && known(b)))));
-            const all = summary(pairs(rows.flat(), source));
-            const score = !all ? "aucun cas" : view === "erreur" ? `RMSE ${french(all.rmse, digits)} ${variable.unit}` : view === "juste" ? text(all) : `CSI ${Math.round(100 * all.value)} %`;
-            const step = Math.ceil(months.length / 12);
-            draw(`${name} : ${score}`, months.length, (col, lead) => {
+            const whole = summary(pairs(rows.flat(), source));
+            const score = !whole ? "aucun cas" : view === "erreur" ? `RMSE ${french(whole.rmse, digits)} ${variable.unit}` : view === "juste" ? text(whole) : `CSI ${Math.round(100 * whole.value)} %`;
+            const step = Math.ceil(groups.length / 12);
+            draw(`${name} : ${score}`, groups.length, (col, lead) => {
                 const result = cells[col][lead];
                 if (!result) return MISSING;
                 return view === "erreur" ? bwr(result.value / scale) : view === "juste" ? fade(PURPLE, 1 - result.value) : fade(GREEN, result.value);
             }, {
                 minWidth: 8,
-                labels: Object.fromEntries(months.map((month, i) => [i, month]).filter(([i]) => i % step === 0).map(([i, month]) => [i, `${month.slice(5)}`])),
-                lines: Object.fromEntries(months.map((month, i) => [i, month]).filter(([i, month]) => i && month.endsWith("-01")).map(([i]) => [i, true])),
-                detail: (col, lead) => `${name}, ${monthName(months[col])} à +${lead} h : ${text(cells[col][lead])}.`
+                labels: Object.fromEntries(groups.map((group, i) => [i, byRun ? `${group} h` : group.slice(5)]).filter(([i]) => i % step === 0)),
+                lines: Object.fromEntries(groups.map((group, i) => [i, group]).filter(([i, group]) => i && group.endsWith("-01")).map(([i]) => [i, true])),
+                detail: (col, lead) => `${name}, ${groupName(groups[col])} à +${lead} h : ${text(cells[col][lead])}.`
             });
         });
     }
@@ -252,6 +255,8 @@
         variableEl.parentElement.firstChild.textContent = seuil ? "Seuil " : "Variable ";
         variableEl.parentElement.hidden = viewEl.value === "correlation";
         variableEl.parentElement.style.display = viewEl.value === "correlation" ? "none" : "";
+        groupEl.parentElement.style.display = viewEl.value === "correlation" ? "none" : "";
+        runEl.parentElement.style.display = groupEl.value === "reseau" && viewEl.value !== "correlation" ? "none" : "";
     }
 
     // Prévisions AROME ou ARPEGE d'un mois, avec la position de chaque émission
@@ -292,12 +297,14 @@
             return;
         }
         chartsEl.replaceChildren(); detailEl.textContent = "";
-        noteEl.textContent = several && viewEl.value !== "correlation" ? "En bas le mois d'émission (numéro), sur le côté l'échéance. Chaque case résume toutes les prévisions du mois. Touche une case pour voir le détail."
+        const byRun = groupEl.value === "reseau" && viewEl.value !== "correlation";
+        noteEl.textContent = byRun ? "En bas le réseau (heure de départ de la prévision), sur le côté l'échéance. Chaque case résume toutes les prévisions de la période. Touche une case pour voir le détail."
+            : several && viewEl.value !== "correlation" ? "En bas le mois d'émission (numéro), sur le côté l'échéance. Chaque case résume toutes les prévisions du mois. Touche une case pour voir le détail."
             : viewEl.value === "correlation" ? "Corrélation entre prévu et observé, par variable et par échéance. Touche une case pour voir le détail."
                 : "En bas la date d'émission, sur le côté l'échéance. Touche une case pour voir le détail.";
         chartsEl.className = viewEl.value === "correlation" ? "pair" : "";
         if (viewEl.value === "correlation") drawCorrelation(data);
-        else if (several) drawMonths(data, viewEl.value);
+        else if (several || byRun) drawGroups(data, viewEl.value);
         else drawVariable(data, viewEl.value);
         // montre la fin du dernier mois, où sont les prévisions les plus récentes
         chartsEl.querySelectorAll(".scroll").forEach(node => { node.scrollLeft = month === months[months.length - 1] ? node.scrollWidth : 0; });
@@ -315,7 +322,7 @@
         runEl.append(new Option("Tous", ""), ...["00", "03", "06", "09", "12", "15", "18", "21"].map(run => new Option(`${run} h`, run)));
         fillVariables();
         byId("matrix-menus").hidden = false;
-        viewEl.addEventListener("change", () => { fillVariables(); show(); });
+        [viewEl, groupEl].forEach(select => select.addEventListener("change", () => { fillVariables(); show(); }));
         [variableEl, monthEl, runEl, otherEl].forEach(select => select.addEventListener("change", show));
         let width = window.innerWidth;
         window.addEventListener("resize", () => { if (window.innerWidth !== width) { width = window.innerWidth; show(); } });
