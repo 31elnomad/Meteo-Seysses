@@ -265,16 +265,13 @@
       <tr><th>Script</th><td><code>scripts/arome_pi.py</code></td></tr>
       <tr><th>Fichiers</th><td><code>data/modeles/arome-pi/</code> : tous les réseaux sont conservés</td></tr>
     </table>
-    <h3>Lire le graphique « AROME-PI sur 24 h »</h3>
+    <h3>Lire les graphiques</h3>
+    <p>La fenêtre est de 24 h : pour une prévision en cours, les 18 dernières heures et les 6 prochaines ; pour une archive, ses 24 heures. Le trait bleu pointillé marque l'heure actuelle.</p>
     <ul>
-      <li><strong>Fenêtre</strong> : pour une prévision en cours, les 18 dernières heures et les 6 prochaines ; pour une archive, ses 24 heures. Le trait bleu pointillé marque l'heure actuelle.</li>
-      <li><strong>Humidité, vent, rafales</strong> : une courbe rose par réseau, de 6 h chacune. Le dernier est en gras, les plus anciens sont plus pâles. Si les courbes se superposent, la prévision est stable.</li>
-      <li><strong>Pluie</strong> : une ligne par réseau, nommée par son heure de départ (heure de Paris), et une case par quart d'heure, colorée selon la quantité. Fond gris : période couverte, sans pluie prévue. Une averse qui reste à la même place d'une ligne à l'autre est plus sûre.</li>
-      <li><strong>Direction</strong> : une ligne de flèches par réseau, une flèche par heure.</li>
-      <li><strong>AROME, ARPEGE et V1.1</strong> : pour comparer, avec pour chaque heure le dernier réseau disponible à ce moment-là. Leur pluie est horaire : elle est répartie sur quatre quarts d'heure. En courbes (humidité, vent…), la V1.1 est celle de la prévision affichée.</li>
-      <li><strong>Pluie cumulée</strong> : total depuis le début de la fenêtre, pour les observations et chaque modèle. Pour AROME-PI, on met bout à bout les réseaux les plus récents ; les heures sans réseau comptent comme sèches, et le graphique le signale. Les cumuls des modèles suivent donc plusieurs réseaux, pas une seule prévision.</li>
+      <li><strong>Tous les réseaux, modèle par modèle</strong> (toutes les variables) : quatre petits graphiques (V1.1, AROME, ARPEGE, AROME-PI) avec tous leurs réseaux et la même échelle. Chaque réseau a sa couleur, du violet (le plus ancien) au rouge (le plus récent) ; les couleurs ne se correspondent pas d'un modèle à l'autre. Si les courbes se superposent, la prévision est stable.</li>
+      <li><strong>AROME-PI sur 24 h : pluie</strong> : une ligne par réseau, nommée par son heure de départ (heure de Paris), et une case par quart d'heure, colorée selon la quantité. Fond gris : période couverte, sans pluie prévue. Une averse qui reste à la même place d'une ligne à l'autre est plus sûre. AROME, ARPEGE et la V1.1 y ont chacun une ligne, avec pour chaque heure le dernier réseau disponible à ce moment-là ; leur pluie est horaire, donc répartie sur quatre quarts d'heure.</li>
+      <li><strong>AROME-PI sur 24 h : pluie cumulée</strong> : total depuis le début de la fenêtre, pour les observations et chaque modèle. Pour AROME-PI, on met bout à bout les réseaux les plus récents ; les heures sans réseau comptent comme sèches, et le graphique le signale. Ces cumuls suivent donc plusieurs réseaux, pas une seule prévision.</li>
     </ul>
-    <p><strong>Tous les réseaux, modèle par modèle.</strong> Pour la température, le graphique ci-dessus n'est pas affiché : on voit directement cette grille. Quatre petits graphiques (V1.1, AROME, ARPEGE, AROME-PI) montrent la même fenêtre avec tous leurs réseaux et la même échelle. Chaque réseau a sa couleur, du violet (le plus ancien) au rouge (le plus récent) ; les couleurs ne se correspondent pas d'un modèle à l'autre.</p>
     <p><strong>Réseaux manquants.</strong> Ceux de 0, 6, 12 et 18 h UTC sont rattrapés s'ils manquent depuis moins de 36 h. Les autres ne sont en général plus disponibles : leur ligne est absente.</p>
     <p><strong>Attention à la comparaison.</strong> Un réseau d'AROME-PI est souvent plus récent que la V1.1 affichée à côté : il est donc avantagé. AROME-PI n'a pas encore de scores.</p>
 
