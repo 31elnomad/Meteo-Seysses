@@ -271,6 +271,25 @@ MARGIN_LIMITS = {"Temperature": (None, None), "Humidity": (0, 100), "Pressure": 
                  "WindStrength": (0, None), "GustStrength": (0, None)}
 
 
+SCENARIOS = 25  # autant que dans PE-AROME
+SCENARIO_COLUMNS = ("Temperature",)
+
+
+def scenarios(prediction, sample):
+    """25 scénarios autour d'une prévision, à partir des erreurs passées `sample` (prévisions × échéances).
+    À chaque échéance, leurs écarts sont 25 quantiles réguliers de ces erreurs : ils ont donc la bonne dispersion.
+    Ils sont ensuite rangés dans l'ordre de 25 vraies prévisions passées (« Schaake shuffle ») : chaque scénario
+    évolue ainsi dans le temps comme une erreur réelle. Résultat : [échéance][scénario]."""
+    sample = sample[~np.isnan(sample).any(axis=1)]
+    if len(sample) < MARGIN_MIN:
+        return None
+    # 25 prévisions réparties de la plus froide à la plus chaude en moyenne
+    chosen = sample[np.argsort(sample.mean(axis=1), kind="stable")[((np.arange(SCENARIOS) + 0.5) * len(sample) / SCENARIOS).astype(int)]]
+    gaps = np.percentile(sample, (np.arange(SCENARIOS) + 0.5) * 100 / SCENARIOS, axis=0)
+    ranks = np.argsort(np.argsort(chosen, axis=0, kind="stable"), axis=0)
+    return (prediction + np.take_along_axis(gaps, ranks, axis=0)).round(1).T.tolist()
+
+
 def write_margins(allf, finished, hourly):
     """Marge d'erreur de chaque prévision (data/previsions/marges/AAAA/MM/…json) : intervalle qui aurait contenu
     l'observation 8 fois sur 10 parmi les prévisions récentes de même échéance, émises à la même heure à 3 h près."""
@@ -285,7 +304,7 @@ def write_margins(allf, finished, hourly):
     latest = allf["emission"].max()
     for emission, group in allf[allf["emission"] >= latest - pd.Timedelta(days=MARGIN_KEPT)].groupby("emission"):
         path = (OUT / "marges" / forecast_path(emission).relative_to(OUT)).with_suffix(".json")
-        if len(group) != POINTS or (path.exists() and emission != latest):
+        if len(group) != POINTS or (path.exists() and emission != latest and "scenarios" in json.loads(path.read_text())):
             continue
         # seules comptent les prévisions déjà terminées au moment de l'émission
         gap = np.abs((past.hour.to_numpy() - emission.hour + 12) % 24 - 12)
@@ -293,7 +312,11 @@ def write_margins(allf, finished, hourly):
         if used.sum() < MARGIN_MIN:
             continue
         group = group.sort_values("echeance")
-        content = {"previsions": int(used.sum()), "variables": {}}
+        content = {"previsions": int(used.sum()), "variables": {}, "scenarios": {}}
+        for column in SCENARIO_COLUMNS:
+            members = scenarios(group[column].to_numpy(dtype=float), errors[column][used])
+            if members:
+                content["scenarios"][column] = members
         for column, (low, high) in MARGIN_LIMITS.items():
             sample = errors[column][used]
             if (~np.isnan(sample)).sum(axis=0).min() < MARGIN_MIN:

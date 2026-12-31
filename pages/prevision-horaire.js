@@ -168,7 +168,7 @@ function chart(variable, rows) {
     const band = rows.ensemble && !hiddenModels.has(ENSEMBLE.key) ? rows.ensemble.bands[variable.key] || [] : [];
     const margin80 = rows.margins && !hiddenModels.has("marge") ? rows.margins[variable.key] : null;
     const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null])
-        .concat(margin80 ? [...margin80.bas, ...margin80.haut] : [], band.flatMap(point => point.fan[0]), variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
+        .concat(margin80 ? [...margin80.bas, ...margin80.haut, ...(!band.length && rows.scenarios && rows.scenarios[variable.key] || []).flat()] : [], band.flatMap(point => point.fan[0]), variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
     const { lo, hi, ticks } = niceScale(variable.bars || variable.zero ? 0 : Math.min(...values), Math.max(...values), variable);
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
@@ -186,12 +186,13 @@ function chart(variable, rows) {
         const edge = list => list.map((value, i) => `${px(i)},${py(value)}`);
         // avec l'ensemble, la marge n'a que ses contours : les deux couleurs ne se mélangent pas
         if (band.length) [margin80.haut, margin80.bas].forEach(list => svg.append(svgEl("polyline", { points: edge(list).join(" "), fill: "none", stroke: FORECAST_COLOR, "stroke-width": 1.4, "stroke-dasharray": "5 4" })));
+        else if (rows.scenarios && rows.scenarios[variable.key]) drawFan(svg, rows.scenarios[variable.key].map((members, x) => ({ x, ...spread(members) })), px, py, FORECAST_COLOR);
         else svg.append(svgEl("polygon", { points: [...edge(margin80.haut), ...edge(margin80.bas).reverse()].join(" "), fill: FORECAST_COLOR, opacity: 0.2 }));
     }
     if (band.length) {
         const edge = value => band.map(point => `${px(point.x)},${py(value(point))}`);
         // les bandes se superposent : plus on approche de la médiane, plus la couleur est dense
-        FAN.forEach(([, , opacity], k) => svg.append(svgEl("polygon", { points: [...edge(point => point.fan[k][1]), ...edge(point => point.fan[k][0]).reverse()].join(" "), fill: ENSEMBLE.color, opacity })));
+        drawFan(svg, band, px, py, ENSEMBLE.color);
         svg.append(svgEl("polyline", { points: edge(point => point.median).join(" "), fill: "none", stroke: ENSEMBLE.color, "stroke-width": 2 }));
         band.forEach(point => {
             const dot = svgEl("circle", { cx: px(point.x), cy: py(point.median), r: 2.5, fill: ENSEMBLE.color });
@@ -349,6 +350,19 @@ function showSummary(rows) {
 const ENSEMBLE = { key: "pe-arome", label: "PE-AROME", color: "#c792ff", delay: 5, oldest: 14 };
 // Bandes emboîtées, de tous les scénarios au cœur de l'ensemble : [quantile bas, quantile haut, opacité]
 const FAN = [[0, 1, 0.14], [0.1, 0.9, 0.18], [0.2, 0.8, 0.22], [0.3, 0.7, 0.26], [0.4, 0.6, 0.32]];
+// Médiane et bornes des bandes ; le scénario k (sur n) occupe le quantile (k + 0,5) / n
+function spread(members) {
+    const sorted = [...members].sort((a, b) => a - b);
+    const quantile = q => {
+        const at = Math.min(Math.max(q * sorted.length - 0.5, 0), sorted.length - 1), low = Math.floor(at);
+        return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]);
+    };
+    return { median: quantile(0.5), fan: FAN.map(([low, high]) => [quantile(low), quantile(high)]) };
+}
+const drawFan = (svg, points, px, py, color) => FAN.forEach(([, , opacity], k) => {
+    const edge = side => points.map(point => `${px(point.x)},${py(point.fan[k][side])}`);
+    svg.append(svgEl("polygon", { points: [...edge(1), ...edge(0).reverse()].join(" "), fill: color, opacity }));
+});
 let ensembleIndex;
 async function loadEnsemble(rows) {
     try {
@@ -359,14 +373,12 @@ async function loadEnsemble(rows) {
         const response = await fetch(`${MODELS_ROOT}/pe-arome/${run[1]}`, { cache: "no-cache" });
         if (!response.ok) return null;
         const data = await response.json();
-        const quantile = (sorted, q) => { const at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
         const t0 = new Date(rows[0].heure.replace(" ", "T")).getTime();
         const bands = {};
         VARIABLES.filter(variable => data[variable.key]).forEach(({ key }) => {
             bands[key] = data.heures.map((heure, i) => {
-                const sorted = [...data[key][i]].sort((a, b) => a - b);
                 // valeur à l'instant H : début de la case de l'heure H
-                return { x: (new Date(heure.replace(" ", "T")).getTime() - t0) / 3600000 - 0.5, heure, median: quantile(sorted, 0.5), fan: FAN.map(([low, high]) => [quantile(sorted, low), quantile(sorted, high)]) };
+                return { x: (new Date(heure.replace(" ", "T")).getTime() - t0) / 3600000 - 0.5, heure, ...spread(data[key][i]) };
             }).filter(point => point.x >= -0.5 && point.x <= rows.length - 0.5);
         });
         return { depart: data.depart, bands };
@@ -376,10 +388,11 @@ async function loadEnsemble(rows) {
 // Dispersion toutes les 3 h : la marge de la V1.1 et les scénarios de l'ensemble côte à côte, avec l'observation
 function dispersionChart(variable, rows) {
     const margin80 = rows.margins && !hiddenModels.has("marge") ? rows.margins[variable.key] : null;
+    const own = rows.scenarios ? rows.scenarios[variable.key] : null;
     const points = rows.ensemble.bands[variable.key].map(point => ({ ...point, i: Math.round(point.x + 0.5) })).filter(point => rows[point.i]);
     const width = 420, height = 210, margin = { top: 14, right: 10, bottom: 28, left: 46 };
     const seen = point => rows[point.i].obs && Number.isFinite(rows[point.i].obs[variable.key]) ? rows[point.i].obs[variable.key] : null;
-    const values = points.flatMap(point => [...point.fan[0], rows[point.i][variable.key], seen(point), ...(margin80 ? [margin80.bas[point.i], margin80.haut[point.i]] : [])]).filter(Number.isFinite);
+    const values = points.flatMap(point => [...point.fan[0], rows[point.i][variable.key], seen(point), ...(margin80 ? [margin80.bas[point.i], margin80.haut[point.i], ...(own ? own[point.i] : [])] : [])]).filter(Number.isFinite);
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
     const slot = (width - margin.left - margin.right) / points.length, shift = Math.min(slot * 0.2, 12), box = Math.min(slot * 0.26, 14);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
@@ -396,6 +409,7 @@ function dispersionChart(variable, rows) {
             svg.append(group);
         };
         const forecast = rows[point.i][variable.key], [low, high] = margin80 ? [margin80.bas[point.i], margin80.haut[point.i]] : [null, null];
+        if (margin80 && own) svg.append(svgEl("line", { x1: x - shift, x2: x - shift, y1: py(Math.max(...own[point.i])), y2: py(Math.min(...own[point.i])), stroke: FORECAST_COLOR, "stroke-width": 1.4 }));
         draw(x - shift, FORECAST_COLOR, low, high, forecast, `${point.heure} : V1.1 ${text(forecast)} ${variable.unit}${margin80 ? ` (${text(low)} à ${text(high)})` : ""}`);
         svg.append(svgEl("line", { x1: x + shift, x2: x + shift, y1: py(point.fan[0][1]), y2: py(point.fan[0][0]), stroke: ENSEMBLE.color, "stroke-width": 1.4 }));
         draw(x + shift, ENSEMBLE.color, ...point.fan[1], point.median, `${point.heure} : PE-AROME ${text(point.median)} ${variable.unit} (${point.fan[1].map(text).join(" à ")})`);
@@ -406,6 +420,34 @@ function dispersionChart(variable, rows) {
     const card = el("article", undefined, "chart");
     card.append(el("h3", `${variable.label} : dispersion (${variable.unit})`), svg,
         el("p", "Orange : V1.1, violet : PE-AROME. Barre épaisse : 8 cas sur 10. Trait horizontal : prévision ou médiane. Trait fin : scénarios extrêmes. Point blanc : observation.", "note"));
+    return card;
+}
+
+// Les 25 scénarios de la V1.1 (scripts/forecast.py, scenarios) : dégradé, trajectoires et probabilités
+const RISKS = { Temperature: [["gel (0 °C ou moins)", members => Math.min(...members) <= 0], ["plus de 30 °C", members => Math.max(...members) >= 30], ["plus de 35 °C", members => Math.max(...members) >= 35]] };
+function scenarioChart(variable, rows) {
+    const hours = rows.scenarios[variable.key], count = hours[0].length;
+    const width = 420, height = 210, margin = { top: 14, right: 12, bottom: 28, left: 46 };
+    const seen = rows.map((row, i) => [i, row.obs ? row.obs[variable.key] : null]).filter(([, value]) => Number.isFinite(value));
+    const values = [...hours.flat(), ...seen.map(([, value]) => value)];
+    const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
+    const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
+    const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : 25 scénarios de la V1.1` });
+    ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
+        svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
+    rows.forEach((row, i) => { if (i % 3 === 0) svg.append(svgEl("text", { x: px(i), y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`)); });
+    drawFan(svg, hours.map((members, x) => ({ x, ...spread(members) })), px, py, FORECAST_COLOR);
+    const line = (points, attrs) => svg.append(svgEl("polyline", { points: points.map(([i, value]) => `${px(i)},${py(value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }));
+    for (let k = 0; k < count; k += 1) line(hours.map((members, i) => [i, members[k]]), { stroke: "#ffc38a", "stroke-width": 0.7, opacity: 0.55 });
+    line(rows.map((row, i) => [i, row[variable.key]]), { stroke: FORECAST_COLOR, "stroke-width": 2.5 });
+    if (seen.length) line(seen, { stroke: "#fff", "stroke-width": 2.5 });
+    const card = el("article", undefined, "chart");
+    card.append(el("h3", `${variable.label} : 25 scénarios de la V1.1 (${variable.unit})`), svg);
+    // une probabilité n'est affichée que si au moins un scénario atteint le seuil
+    const paths = Array.from({ length: count }, (_, k) => hours.map(members => members[k]));
+    const risks = (RISKS[variable.key] || []).map(([label, test]) => [label, paths.filter(test).length / count]).filter(([, share]) => share > 0);
+    card.append(el("p", `${risks.length ? `Probabilité sur 24 h : ${risks.map(([label, share]) => `${label} ${Math.round(share * 100)} %`).join(" · ")}. ` : ""}Traits fins : les scénarios, tirés des erreurs passées de la V1.1. Trait épais : la prévision.`, "note"));
     return card;
 }
 
@@ -440,7 +482,8 @@ async function loadMargins(path, rows) {
     try {
         const response = await fetch(`${FORECAST_ROOT}/marges/${path.replace(/\.csv$/, ".json")}`, { cache: "no-cache" });
         if (!response.ok) return null;
-        const { variables } = await response.json();
+        const { variables, scenarios = {} } = await response.json();
+        rows.scenarios = Object.fromEntries(Object.entries(scenarios).filter(([, hours]) => hours.length === rows.length));
         return Object.values(variables).every(({ bas, haut }) => bas.length === rows.length && haut.length === rows.length) ? variables : null;
     } catch { return null; }
 }
@@ -503,7 +546,8 @@ async function showForecast(path) {
     const shown = VARIABLES.filter(variable => hasVariable(rows, variable));
     const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
     const redraw = () => chartsEl.replaceChildren(...shown.flatMap(variable => variable.angle ? [directionChart(rows)] : [chart(variable, rows),
-        ...(rows.ensemble && !hiddenModels.has(ENSEMBLE.key) && (rows.ensemble.bands[variable.key] || []).length ? [dispersionChart(variable, rows)] : [])]), rainTotalChart(rows));
+        ...(rows.ensemble && !hiddenModels.has(ENSEMBLE.key) && (rows.ensemble.bands[variable.key] || []).length ? [dispersionChart(variable, rows)] : []),
+        ...(rows.scenarios && rows.scenarios[variable.key] && !hiddenModels.has("marge") ? [scenarioChart(variable, rows)] : [])]), rainTotalChart(rows));
     showSeries(rows, redraw);
     redraw();
     tableEl.replaceChildren(dataTable(
