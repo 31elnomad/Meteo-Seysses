@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Capteurs | Météo Seysses</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
+    nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
+    nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .tabs a { padding: 8px 18px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    .tabs a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
+    main { max-width: 760px; margin: 16px auto 40px; padding: 0 16px; }
+    h1 { margin: 8px 0; font-size: 24px; text-align: center; }
+    h2 { margin: 28px 0 8px; font-size: 19px; text-align: center; }
+    h3 { margin: 4px 0; font-size: 15px; }
+    a { color: #8ecbff; }
+    .note { margin: 6px 0; font-size: 13px; line-height: 1.5; color: #b7c0ca; text-align: center; }
+    .box { padding: 10px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; }
+    .box + .box { margin-top: 10px; }
+    .sensor { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 4px; border-top: 1px solid #3b4652; font-size: 14px; }
+    .sensor:first-child { border-top: 0; }
+    .sensor strong { font-size: 15px; }
+    .sensor .state { text-align: right; }
+    .sensor .figures { grid-column: 1 / -1; font-size: 13px; color: #b7c0ca; }
+    .bad { color: #ffb066; }
+    .good { color: #7fd18b; }
+    svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+    svg a { cursor: pointer; }
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin: 8px 0 0; font-size: 13px; color: #cbd5df; }
+    .legend span::before { content: ""; display: inline-block; width: 16px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 4px var(--s, solid) var(--c); }
+    .reader { min-height: 20px; margin: 4px 0; font-size: 13px; color: #b7c0ca; text-align: center; }
+    label { display: block; margin: 0 0 10px; text-align: center; }
+    select { padding: 8px 10px; background: #1b1f24; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; font: inherit; }
+    details { margin-top: 10px; font-size: 14px; }
+    details li { margin: 6px 0; }
+    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 10px; } }
+  </style>
+</head>
+<body>
+  <nav aria-label="Navigation principale">
+    <a href="../index.html">Accueil</a>
+    <a href="./graphiques.html" aria-current="page">Observations</a>
+    <a href="./resume.html">Prévision</a>
+    <a href="./scores-v1-1.html">Scores</a>
+    <a href="./methode.html">Méthode</a>
+  </nav>
+  <main>
+    <p class="tabs"><a href="./graphiques.html">Relevés</a><a href="./capteurs.html" aria-current="page">Capteurs</a></p>
+    <h1>Contrôle des capteurs</h1>
+    <p class="note">Chaque nuit, la station est comparée à AROME. Si leur écart change d'un coup, ou si elles ne varient plus ensemble, le capteur est à vérifier. <a href="./methode.html#controle-capteurs">Comment c'est calculé</a></p>
+    <p id="status" class="note" role="status">Chargement…</p>
+    <div id="content" hidden>
+      <h2>État actuel</h2>
+      <div id="sensors" class="box"></div>
+      <p class="note">Écart : changement sur les 14 derniers jours par rapport à d'habitude, contre AROME. Accord : corrélation sur 30 jours, 1 = parfait, 0 = aucun lien.</p>
+      <h2>Alertes depuis avril 2024</h2>
+      <div class="box">
+        <div id="timeline"></div>
+        <div class="legend"><span style="--c:#ff8c1a">Alerte active</span><span style="--c:#ffd9a8;--s:dotted">Jour estimé de la rupture</span></div>
+        <p class="note">Touche une alerte pour voir les relevés de ce mois.</p>
+        <details><summary>Liste des alertes</summary><ul id="episodes"></ul></details>
+      </div>
+      <h2>Station contre modèles, mois par mois</h2>
+      <label for="sensor">Paramètre <select id="sensor"></select></label>
+      <div id="charts"></div>
+    </div>
+  </main>
+  <script src="./heure.js?v=1"></script>
+  <script src="./controle.js?v=2"></script>
+  <script src="./alerte.js?v=3"></script>
+</body>
+</html>
