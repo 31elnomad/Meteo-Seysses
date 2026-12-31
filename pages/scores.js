@@ -99,11 +99,12 @@ function niceTicks(max) {
     return Array.from({ length: Math.ceil(max / step - 1e-6) + 1 }, (_, i) => ({ value: i * step, text: num(i * step, digits) }));
 }
 
-function leadChart(name, unit, leads) {
+const DEFAULT_CURVES = [["mae_persistance", "Persistance", "#b7c0ca", ""], ["mae", "Modèle", "#ff8c1a", ""]];
+function leadChart(name, unit, leads, curves = DEFAULT_CURVES) {
     const width = 420;
     const height = 220;
     const margin = { top: 14, right: 22, bottom: 30, left: 42 };
-    const values = leads.flatMap(l => [l.mae, l.mae_persistance]).filter(Number.isFinite);
+    const values = leads.flatMap(l => curves.map(([key]) => l[key])).filter(Number.isFinite);
     const card = el("article", undefined, "chart");
     card.append(el("h3", `Erreur moyenne selon l'échéance (${unit})`));
     if (!values.length) return card;
@@ -117,12 +118,12 @@ function leadChart(name, unit, leads) {
         svg.append(svgEl("text", { x: margin.left - 6, y: py(value) + 4, "text-anchor": "end", "font-size": 13, fill: "#b7c0ca" }, text));
     });
     [0, 6, 12, 18, 24].forEach(lead => svg.append(svgEl("text", { x: px(lead), y: height - 8, "text-anchor": "middle", "font-size": 13, fill: "#b7c0ca" }, `+${lead} h`)));
-    for (const [key, color] of [["mae_persistance", "#b7c0ca"], ["mae", "#ff8c1a"]]) {
+    for (const [key, , color, dash] of curves) {
         const points = leads.filter(l => Number.isFinite(l[key])).map(l => `${px(l.echeance)},${py(l[key])}`);
-        svg.append(svgEl("polyline", { points: points.join(" "), fill: "none", stroke: color, "stroke-width": 2.5 }));
+        svg.append(svgEl("polyline", { points: points.join(" "), fill: "none", stroke: color, "stroke-width": 2.5, "stroke-dasharray": dash }));
     }
     const legend = el("div", undefined, "legend");
-    [["Modèle", "#ff8c1a"], ["Persistance", "#b7c0ca"]].forEach(([text, color]) => {
+    curves.forEach(([, text, color]) => {
         const item = el("span", text);
         item.style.setProperty("--c", color);
         legend.append(item);
@@ -170,6 +171,65 @@ function eventRows(items) {
         return [row(item.groupe, "Modèle", m, p), row("", "Persis.", p, m)];
     });
 }
+// Comparaison avec AROME et ARPEGE, sur les mêmes prévisions et les mêmes heures
+const SOURCES = [["modele", "Modèle", "Modèle", "#ff8c1a", ""], ["arome", "AROME", "AROME", "#4da3ff", "7 3"],
+    ["arpege", "ARPEGE", "ARPEGE", "#40e0b0", "2 3"], ["persistance", "Persistance", "Persis.", "#b7c0ca", ""]];
+const SOURCE_HEADERS = ["", ...SOURCES.map(([, , short]) => short)];
+// Une ligne de valeurs, la meilleure en vert
+function sourceRow(label, values, format, lowerIsBetter = true) {
+    const known = values.filter(Number.isFinite);
+    const best = known.length ? (lowerIsBetter ? Math.min(...known) : Math.max(...known)) : null;
+    return [label, ...values.map(value => ({ text: Number.isFinite(value) ? format(value) : "—", better: known.length > 1 && Number.isFinite(value) && format(value) === format(best) }))];
+}
+const rmseRow = (label, entry, digits) => sourceRow(label, SOURCES.map(([key]) => entry[key].rmse), value => num(value, digits));
+const shortDaily = key => DAILY[key][0].replace("Température minimale 24 h", "Tmin").replace("Température maximale 24 h", "Tmax").replace(" cumulée", "").replace(" maximale", " max");
+const compareNote = data => {
+    const day = text => text.split("-").reverse().join("/");
+    return `${data.forecasts.toLocaleString("fr-FR")} prévision${data.forecasts > 1 ? "s" : ""} terminée${data.forecasts > 1 ? "s" : ""} en commun, émise${data.forecasts > 1 ? "s" : ""} du ${day(data.debut)} au ${day(data.fin)}.`;
+};
+
+function showComparison(box, scores) {
+    const data = scores.comparaison;
+    box.replaceChildren(el("h2", "Avec AROME et ARPEGE"));
+    if (!data) {
+        box.append(el("p", "Pas encore de prévisions AROME et ARPEGE terminées pour cette période.", "note"));
+        return;
+    }
+    box.append(el("p", `Erreur (RMSE) de chaque source, la plus faible en vert. ${compareNote(data)}`, "note"));
+    const rows = Object.entries(NAMES).flatMap(([column, [label, unit]]) => {
+        const all = (data.horaire[column] || []).find(g => g.groupe === "0–24 h");
+        return all ? [rmseRow(`${label.replace(" (maximum horaire)", "").replace("Direction du vent", "Direction")} (${unit})`, all, column === "WindAngle" ? 0 : 1 + (column === "Rain"))] : [];
+    });
+    const compact = table(SOURCE_HEADERS, rows);
+    compact.classList.add("wrap-first");
+    box.append(el("h3", "Heure par heure, de 0 à 24 h"), compact);
+    const daily = Object.entries(data.journalier);
+    if (daily.length) {
+        const extremes = table(SOURCE_HEADERS, daily.map(([key, entry]) => rmseRow(`${shortDaily(key)} (${DAILY[key][1]})`, entry, 1)));
+        extremes.classList.add("wrap-first");
+        box.append(el("h3", "Extrêmes et cumul sur 24 h"), extremes);
+    }
+    box.append(el("p", "AROME et ARPEGE donnent le vent à 10 m en terrain dégagé : leur erreur sur le vent et les rafales vient en grande partie de là.", "note"));
+}
+
+// Détail d'une variable : par échéance, courbes et détection
+function variableComparison(column, data) {
+    const [label, unit] = NAMES[column];
+    const groups = data.horaire[column] || [];
+    if (!groups.length) return [];
+    const digits = digitsOf(column);
+    const leads = Array.from({ length: 25 }, (_, lead) => ({ echeance: lead, ...Object.fromEntries(SOURCES.map(([key]) => [key, data.echeances[column][key][lead]])) }));
+    const nodes = [el("h3", "Avec AROME et ARPEGE"), el("p", `RMSE en ${unit}. ${compareNote(data)}`, "note"),
+        table(SOURCE_HEADERS, groups.map(g => rmseRow(g.groupe, g, digits))), leadChart(label, unit, leads, SOURCES.map(([key, name, , color, dash]) => [key, name, color, dash]))];
+    const kind = column === "Rain" ? "pluie" : column === "GustStrength" ? "rafales" : null;
+    if (kind && data.evenements[kind]) {
+        const csi = c => detection(c).csi;
+        nodes.push(el("h3", "CSI, de 0 à 24 h"), table(SOURCE_HEADERS, Object.entries(data.evenements[kind]).map(([threshold, entry]) =>
+            sourceRow(`≥ ${threshold.replace(/\.0$/, "").replace(".", ",")} ${column === "Rain" ? "mm" : "km/h"}`, SOURCES.map(([key]) => csi(entry[key])), pct, false))));
+    }
+    return nodes;
+}
+
 const eventNote = "Détectés : part des heures concernées qui étaient prévues. Fausses alertes : part des heures prévues où rien ne s'est produit. CSI : score global (100 % = parfait).";
 
 function showVariable(box, column, scores, stats) {
@@ -196,6 +256,7 @@ function showVariable(box, column, scores, stats) {
         box.append(el("h3", `${name} ≥ ${threshold.replace(/\.0$/, "").replace(".", ",")} ${suffix}`), table(EVENT_HEADERS, eventRows(items)));
     }
     if (Object.keys(events).length) box.append(el("p", eventNote, "note"));
+    if (scores.comparaison) box.append(...variableComparison(column, scores.comparaison));
     box.append(details("Tous les scores (nombre de cas, MAE, corrélation…)",
         el("p", "Format : modèle / persistance.", "note"), table(ERROR_HEADERS, groups.map(g => errorRow(g.groupe, g))),
         ...Object.entries(events).flatMap(([threshold, items]) => [el("h3", `${name} ≥ ${threshold.replace(/\.0$/, "").replace(".", ",")} ${suffix}`), table(DETECTION_HEADERS, detectionRows(items))])));
@@ -258,12 +319,14 @@ function showDaily(box, scores) {
 
 // Scores d'une période, avec les erreurs par échéance ; sans fichier de périodes, on garde le total
 async function loadPeriods(scores, stats) {
-    const cache = { total: Promise.resolve({ ...scores, variables: stats ? stats.variables : {} }) };
+    const total = { ...scores, variables: stats ? stats.variables : {} };
+    const cache = {};
     let names = ["total"];
     try {
         const response = await fetch(`${ROOT}/periodes/index.json`, { cache: "no-cache" });
         if (response.ok) names = await response.json();
-    } catch { /* fichier absent : total seul */ }
+        else cache.total = Promise.resolve(total);
+    } catch { cache.total = Promise.resolve(total); /* fichier absent : total seul */ }
     const years = names.filter(name => /^\d{4}$/.test(name)).sort().reverse();
     const months = names.filter(name => /^\d{4}-\d{2}$/.test(name)).sort().reverse();
     return {
@@ -308,7 +371,8 @@ async function init() {
     }
     const periodNote = el("p", undefined, "note");
     const summaryBox = el("div");
-    summaryEl.append(el("h2", "En bref"), picker("Période ", period), periodNote, summaryBox);
+    const compareBox = el("div");
+    summaryEl.append(el("h2", "En bref"), picker("Période ", period), periodNote, summaryBox, compareBox);
 
     const variable = el("select");
     Object.entries(NAMES).forEach(([column, [name]]) => variable.append(new Option(name, column)));
@@ -328,6 +392,7 @@ async function init() {
         variableTitle.textContent = `Détail par variable${suffix}`;
         dailyTitle.textContent = `Extrêmes et cumul sur 24 h${suffix}`;
         showSummary(summaryBox, data);
+        showComparison(compareBox, data);
         showVariable(variableBox, variable.value, data, data);
         showDaily(dailyBox, data);
     };

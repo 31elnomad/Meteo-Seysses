@@ -251,6 +251,7 @@ def update_index_and_stats(hourly):
     allf["heure"] = pd.to_datetime(allf["heure"])
     archived = len(files)
     write_matrices(allf, hourly)
+    write_model_matrices(sorted(allf["emission"].unique()))
     allf = complete_forecasts(allf, hourly)
     stats = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
              "forecasts": int(allf["emission"].nunique()), "archived": archived, "variables": lead_errors(allf, hourly)}
@@ -282,16 +283,105 @@ def lead_errors(allf, hourly):
     return variables
 
 
+NWP = ("arome", "arpege")  # modèles de Météo-France téléchargés par scripts/modeles.py
+
+
+def load_nwp(emissions):
+    """Prévisions AROME et ARPEGE des émissions demandées : {modèle: tableau (emission, echeance, variables)}."""
+    result = {}
+    for name in NWP:
+        paths = [DATA / "modeles" / name / forecast_path(pd.Timestamp(e)).relative_to(OUT) for e in emissions]
+        frames = [pd.read_csv(path) for path in paths if path.exists()]
+        frames = [frame for frame in frames if len(frame) == POINTS]
+        if frames:
+            table = pd.concat(frames, ignore_index=True)
+            table["emission"] = pd.to_datetime(table["emission"])
+            result[name] = table
+    return result
+
+
+def compare_models(allf, nwp, hourly):
+    """Notre modèle, AROME, ARPEGE et la persistance sur exactement les mêmes prévisions terminées et les mêmes heures."""
+    if len(nwp) < len(NWP):
+        return None
+    common = set(allf["emission"]).intersection(*(set(table["emission"]) for table in nwp.values()))
+    if not common:
+        return None
+    base = allf[allf["emission"].isin(common)].sort_values(["emission", "echeance"]).reset_index(drop=True)
+    others = {name: base[["emission", "echeance"]].merge(table, on=["emission", "echeance"], how="left") for name, table in nwp.items()}
+    leads = base["echeance"].to_numpy()
+    result = {"forecasts": len(common), "debut": min(common).strftime("%Y-%m-%d"), "fin": max(common).strftime("%Y-%m-%d"),
+              "horaire": {}, "echeances": {}, "evenements": {}, "journalier": {}}
+    events = {"Rain": ("pluie", RAIN_THRESHOLDS), "GustStrength": ("rafales", GUST_THRESHOLDS)}
+    values = {}
+    for column in SCORED:
+        pred, obs, pers = series(base, hourly, column)
+        sources = {"modele": pred, **{name: table[column].to_numpy(dtype=float) for name, table in others.items()}, "persistance": pers}
+        values[column] = (sources, obs)
+        circular = column == WIND_ANGLE
+        ok = ~np.isnan(obs) & np.all([~np.isnan(v) for v in sources.values()], axis=0)
+        groups = []
+        for label, low, high in LEAD_GROUPS:
+            sel = ok & (leads >= low) & (leads <= high)
+            if sel.sum() < 3:
+                continue
+            scores = {name: error_scores(v[sel], obs[sel], circular) for name, v in sources.items()}
+            groups.append({"groupe": label, "n": int(sel.sum()),
+                           **{name: {k: item[k] for k in ("rmse", "biais")} for name, item in scores.items()}})
+            if column in events and (low, high) == (0, HORIZON):
+                kind, thresholds = events[column]
+                result["evenements"][kind] = {str(t): {name: contingency(v[sel] >= t, obs[sel] >= t) for name, v in sources.items()}
+                                              for t in thresholds}
+        result["horaire"][column] = groups
+        diff = wrap if circular else np.asarray
+        result["echeances"][column] = {name: [round(float(np.abs(diff(v[ok & (leads == lead)] - obs[ok & (leads == lead)])).mean()), 4)
+                                              if (ok & (leads == lead)).any() else None for lead in range(POINTS)]
+                                       for name, v in sources.items()}
+    # Extrêmes et cumul sur 24 h ; pour la persistance, les 24 h précédant l'émission
+    starts = base["emission"].to_numpy()[::POINTS]
+    before = [pd.date_range(start - np.timedelta64(24, "h"), periods=24, freq="h") for start in starts]
+    for name, (column, key, fn) in {"tmin": ("Temperature", "T", np.min), "tmax": ("Temperature", "T", np.max),
+                                    "pluie": ("Rain", "R", rain_total), "rafale_max": ("GustStrength", "G", np.max)}.items():
+        sources, obs = values[column]
+        rows = {source: np.array([fn(row) for row in v.reshape(-1, POINTS)]) for source, v in sources.items() if source != "persistance"}
+        rows["persistance"] = np.array([fn(hourly[key].reindex(hours).to_numpy()) for hours in before])
+        truth = np.array([fn(row) for row in obs.reshape(-1, POINTS)])
+        ok = ~np.isnan(truth) & np.all([~np.isnan(v) for v in rows.values()], axis=0)
+        if ok.sum() >= 3:
+            result["journalier"][name] = {source: {k: error_scores(v[ok], truth[ok])[k] for k in ("rmse", "biais")} for source, v in rows.items()}
+    return result
+
+
+def write_model_matrices(emissions):
+    """Prévisions AROME et ARPEGE pour les matrices : data/previsions/matrices/<modèle>/AAAA-MM.json."""
+    for name, table in load_nwp(emissions).items():
+        folder = OUT / "matrices" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        months = []
+        for month, group in table.groupby(table["emission"].dt.strftime("%Y-%m")):
+            runs = list(group.groupby("emission"))
+            text = json.dumps({"emissions": [e.strftime("%Y-%m-%d %H") for e, _ in runs],
+                               "prevu": {c: [[int(v) if c == WIND_ANGLE else round(float(v), 1) for v in g[c]] for _, g in runs] for c in SCORED}},
+                              separators=(",", ":"))
+            path = folder / f"{month}.json"
+            if not path.exists() or path.read_text() != text:
+                path.write_text(text)
+            months.append(month)
+        (folder / "index.json").write_text(json.dumps(months))
+
+
 def write_periods(allf, hourly):
     """Scores par période d'émission : data/previsions/periodes/total.json, AAAA.json et AAAA-MM.json (prévisions terminées)."""
     folder = OUT / "periodes"
     folder.mkdir(parents=True, exist_ok=True)
     years, months = allf["emission"].dt.strftime("%Y"), allf["emission"].dt.strftime("%Y-%m")
     periods = [("total", allf)] + [(name, group) for keys in (years, months) for name, group in allf.groupby(keys)]
+    nwp = load_nwp(sorted(allf["emission"].unique()))
     for name, group in periods:
         group = group.reset_index(drop=True)
         content = compute_scores(group, hourly, details=False)
         content["variables"] = lead_errors(group, hourly)
+        content["comparaison"] = compare_models(group, nwp, hourly)
         text = json.dumps(content, separators=(",", ":"))
         path = folder / f"{name}.json"
         if not path.exists() or path.read_text() != text:  # un fichier n'est réécrit que si son contenu change
