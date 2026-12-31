@@ -313,6 +313,7 @@
     </script>
 
     <h2 id="archives">8. Archives et prévisions terminées</h2>
+    <p><strong>Journée par journée.</strong> En bas de la page Prévision, cette section montre pour une date tous les réseaux enregistrés de chaque modèle. « Comparer » trace un réseau par modèle : pour V1.1, AROME, ARPEGE et PE-AROME (médiane), ce qui était disponible à la première émission du jour, en général 0 h ; pour AROME-PI, le réseau le plus récent à chaque instant. Les courbes d'AROME et d'ARPEGE commencent à la première émission de la V1.1 qui les utilise. L'erreur moyenne porte sur les heures communes à la V1.1, AROME et ARPEGE.</p>
     <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule toutes les 3 heures ; les déclenchements manqués sont rattrapés. Les scores ne portent que sur les prévisions <strong>terminées</strong>, c'est-à-dire dont les 24 heures sont passées et observées : toutes les échéances sont ainsi évaluées sur le même échantillon. Une prévision en cours n'entre dans les scores qu'une fois sa dernière échéance observée ; la page Scores détaille aussi chaque prévision terminée. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
   </main>
 </body>

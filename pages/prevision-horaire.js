@@ -44,6 +44,8 @@ const dayPicker = document.getElementById("day-picker");
 const dayBox = document.getElementById("day-box");
 const dayChartsEl = document.getElementById("day-charts");
 const dayLegendEl = document.getElementById("day-legend");
+const dayModelsEl = document.getElementById("day-models");
+const dayNoteEl = document.getElementById("day-note");
 const hourlyStatus = document.getElementById("hourly-status");
 
 function el(tag, text, className) {
@@ -755,101 +757,198 @@ async function showForecast(path) {
     drawVariable();
 }
 
-// Une journée : toutes les émissions qui la couvrent, superposées aux observations
-const RUN_COLORS = Array.from({ length: 16 }, (_, i) => `hsl(${Math.round(i * 22)}, 80%, 60%)`);
+// Une journée : tous les réseaux de chaque modèle qui la couvrent, face aux observations
+const HOUR = 3600000;
+const DAY_MODELS = [
+    { key: "tous", label: "Comparer", color: "#8ecbff" },
+    { key: "v11", label: "V1.1", color: FORECAST_COLOR },
+    ...NWP.map(({ key, label, color }) => ({ key, label, color })),
+    { key: "pe", label: "PE-AROME", color: ENSEMBLE.color },
+    { key: "pi", label: "AROME-PI", color: PI.color }
+];
+const localTime = text => new Date(text.replace(" ", "T")).getTime();
+const circularMean = angles => {
+    const u = angles.reduce((sum, a) => sum + Math.sin(a * Math.PI / 180), 0), v = angles.reduce((sum, a) => sum + Math.cos(a * Math.PI / 180), 0);
+    return (Math.atan2(u, v) * 180 / Math.PI + 360) % 360;
+};
 
-function dayChart(variable, runs, observed, day, obs5 = []) {
+// { clé du modèle: [réseaux] } ; un point = { t, from, to, valeurs } avec [from, to] la période de la pluie
+async function loadDayRuns(day, index) {
+    const start = new Date(`${day}T00:00:00`).getTime(), end = start + 24 * HOUR;
+    const text = async path => { const response = await fetch(path, { cache: "no-cache" }); return response.ok ? response.text() : null; };
+    const safe = promise => promise.catch(() => null);
+    const touches = run => run.points.some(p => p.t >= start && p.t <= end);
+    const zulu = t => `${new Date(t).toISOString().slice(11, 13)}Z`;
+    const before = t => t < start - 24 * HOUR ? "J-2 " : t < start ? "J-1 " : "";
+    const hourly = row => { const from = localTime(row.heure); return { ...row, t: from + HOUR / 2, from, to: from + HOUR }; };
+    const issues = index.map(path => ({ path, t: localTime(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`) })).filter(({ t }) => t > start - 24 * HOUR && t < end).sort((a, b) => a.t - b.t);
+    const first = (issues.find(({ t }) => t >= start) || {}).t; // émission de 0 h, ou la première de la journée
+    const found = { v11: [], arome: [], arpege: [], pe: [], pi: [] };
+    const compared = {};
+    await Promise.all([
+        (async () => {
+            const files = await Promise.all(issues.map(({ path }) => safe(text(`${FORECAST_ROOT}/${path}`))));
+            issues.forEach(({ t }, i) => {
+                if (!files[i]) return;
+                const run = { t, label: `${before(t)}${new Date(t).getHours()} h`, points: parseCsv(files[i]).map(hourly) };
+                found.v11.push(run);
+                if (t === first) compared.v11 = run;
+            });
+        })(),
+        ...NWP.map(async ({ key }) => {
+            const files = await Promise.all(issues.map(({ path }) => safe(text(`${MODELS_ROOT}/${key}/${path}`))));
+            const runs = new Map(); // un même réseau peut servir à deux émissions
+            issues.forEach(({ t }, i) => {
+                if (!files[i]) return;
+                const rows = parseCsv(files[i]), leave = Date.parse(`${rows[0].passage.slice(0, 10)}T${rows[0].passage.slice(11, 13)}:00:00Z`);
+                const run = runs.get(leave) || { t: leave, label: `${before(leave)}${zulu(leave)}`, points: [] }, last = run.points.length ? run.points[run.points.length - 1].t : 0;
+                run.points.push(...rows.map(hourly).filter(p => p.t > last));
+                runs.set(leave, run);
+                if (t === first) compared[key] = { ...run, points: rows.map(hourly) };
+            });
+            found[key] = [...runs.values()].sort((a, b) => a.t - b.t);
+        }),
+        safe((async () => {
+            const list = JSON.parse(await text(`${MODELS_ROOT}/pe-arome/index.json`) || "[]").map(([leave, path]) => ({ t: localTime(leave), path })).filter(({ t }) => t < end && t + 36 * HOUR > start);
+            const files = await Promise.all(list.map(({ path }) => safe(text(`${MODELS_ROOT}/pe-arome/${path}`))));
+            list.forEach(({ t }, i) => {
+                if (!files[i]) return;
+                const data = JSON.parse(files[i]);
+                const run = { t, label: `${before(t)}${zulu(t)}`, points: data.heures.map((heure, k) => {
+                    const at = localTime(heure), point = { t: at, from: at - 3 * HOUR, to: at };
+                    VARIABLES.filter(({ key }) => data[key]).forEach(({ key, angle }) => { point[key] = angle ? circularMean(data[key][k]) : spread(data[key][k]).median; });
+                    return point;
+                }) };
+                found.pe.push(run);
+                if (first && t <= first - ENSEMBLE.delay * HOUR && t >= first - ENSEMBLE.oldest * HOUR) compared.pe = run;
+            });
+        })()),
+        safe((async () => {
+            const folders = [...new Set([start - 6 * HOUR, end].map(t => new Date(t).toISOString().slice(0, 7).replace("-", "/")))];
+            const names = (await Promise.all(folders.map(async folder => JSON.parse(await safe(text(`${MODELS_ROOT}/arome-pi/${folder}/index.json`)) || "[]").map(name => ({ path: `${folder}/${name}.csv`, t: Date.parse(`${name.slice(0, 10)}T${name.slice(11, 13)}:00:00Z`) }))))).flat()
+                .filter(({ t }) => t > start - 6 * HOUR && t < end).sort((a, b) => a.t - b.t);
+            const files = await Promise.all(names.map(({ path }) => safe(text(`${MODELS_ROOT}/arome-pi/${path}`))));
+            names.forEach(({ t }, i) => {
+                if (files[i]) found.pi.push({ t, label: `${before(t)}${zulu(t)}`, points: parseCsv(files[i]).map((row, k) => ({ ...row, t: t + k * PI.step, from: t + (k - 1) * PI.step, to: t + k * PI.step })).slice(1) });
+            });
+            // bout à bout : à chaque instant, le réseau le plus récent
+            const joined = new Map();
+            found.pi.forEach(run => run.points.forEach(p => joined.set(p.t, p)));
+            if (joined.size) compared.pi = { points: [...joined.values()].sort((a, b) => a.t - b.t) };
+        })())
+    ]);
+    Object.keys(found).forEach(key => { found[key] = found[key].filter(touches); });
+    found.tous = DAY_MODELS.filter(({ key }) => compared[key] && touches(compared[key])).map(({ key, label, color }) => ({ key, label, color, points: compared[key].points }));
+    return { runs: found, start, end, first };
+}
+
+// Un graphique : les réseaux d'un modèle, ou un réseau de chaque modèle. « focus » : réseau mis en avant.
+function dayChart(variable, sources, { start, end, observed, obs5, title, focus }) {
+    const card = el("article", undefined, "chart"), inside = p => p.t >= start && p.t <= end;
+    const hours = Object.entries(observed).map(([hour, o]) => ({ hour: Number(hour), from: start + hour * HOUR, to: start + (Number(hour) + 1) * HOUR, value: o[variable.key] })).filter(p => Number.isFinite(p.value));
+    const known = sources.map(source => ({ ...source, points: source.points.filter(p => inside(p) && Number.isFinite(p[variable.key])) })).filter(source => source.points.length);
+    if (!known.length) { card.append(el("h3", title), el("p", "Pas de données pour cette variable.", "note")); return card; }
     if (variable.angle) {
-        const angles = list => list.filter(p => Number.isFinite(p.angle)).map(p => ({ at: p.hour, angle: p.angle, title: `${p.hour} h` }));
-        return arrowChart("Direction du vent", [
-            { label: "Observé", color: "#ffffff", angles: angles(Object.entries(observed).map(([hour, o]) => ({ hour: Number(hour), angle: o.WindAngle }))), observed: true },
-            ...runs.map((run, i) => ({ label: run.label, color: RUN_COLORS[i % RUN_COLORS.length], angles: angles(run.points.map(p => ({ hour: p.hour, angle: p.WindAngle }))) }))
-        ], 24, [0, 3, 6, 9, 12, 15, 18, 21].map(hour => [hour, `${hour} h`]));
+        const slot = p => (p.t - start) / HOUR - 0.5;
+        const every = source => source.points.filter((p, i, all) => i === 0 || p.t - all[0].t >= 0 && (p.t - all[0].t) % HOUR === 0); // AROME-PI : une flèche par heure
+        return arrowChart(title, [{ label: "Observé", color: "#ffffff", observed: true, angles: hours.map(p => ({ at: p.hour, angle: p.value, title: `${p.hour} h` })) },
+            ...known.map(source => ({ label: source.label.replace("AROME-PI", "PI").replace("PE-AROME", "PE-AR."), color: source.color, angles: every(source).map(p => ({ at: slot(p), angle: p.WindAngle, title: `${new Date(p.t).getHours()} h`, opacity: focus && focus !== source.label ? 0.25 : 1 })) }))],
+        24, [0, 3, 6, 9, 12, 15, 18, 21].map(hour => [hour, `${hour} h`]));
     }
-    const width = 420;
-    const height = 220;
-    const margin = { top: 14, right: 12, bottom: 28, left: 46 };
-    const dayStart = new Date(`${day}T00:00:00`).getTime();
-    const five = fivePoints(variable, obs5, t => (t - dayStart) / 3600000 - 0.5);
-    const all = [...runs.flatMap(run => run.points.map(p => p[variable.key])), ...Object.values(observed).map(o => o[variable.key]), ...(variable.angle ? [] : five.map(p => p.value))].filter(Number.isFinite);
-    const card = el("article", undefined, "chart");
-    card.append(el("h3", `${variable.label} (${variable.unit})`));
-    if (!all.length) {
-        card.append(el("p", "Pas de données.", "note"));
+    const width = 420, bars = variable.bars, line = 14, margin = { top: 14, right: 12, bottom: 28, left: bars ? 66 : 40 };
+    const height = bars ? margin.top + (known.length + 1) * line + 4 + margin.bottom : 290;
+    const px = t => margin.left + (t - start) / (end - start) * (width - margin.left - margin.right);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title });
+    const grid = () => { for (let hour = 0; hour <= 24; hour += 3) {
+        const x = px(start + hour * HOUR);
+        svg.append(svgEl("line", { x1: x, x2: x, y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }), svgEl("text", { x, y: height - 8, "text-anchor": hour === 24 ? "end" : "middle", "font-size": 11, fill: "#b7c0ca" }, `${hour} h`));
+    } };
+    if (bars) {
+        const scale = [[0.05, "#4a4f8f", "0,1"], [0.3, "#4da3ff", "0,3"], [1, "#40e0b0", "1"], [2, "#ffd54f", "2"], [5, "#ff5252", "5 mm/h et plus"]];
+        const shade = value => scale.filter(([low]) => value >= low).pop()?.[1];
+        const row = (y, label, color, cells, faded) => {
+            const group = svgEl("g", { opacity: faded ? 0.3 : 1 });
+            group.append(svgEl("text", { x: 4, y: y + line - 3, "font-size": 10.5, fill: color }, label));
+            cells.forEach(({ from, to, value }) => {
+                const left = px(Math.max(from, start)), wide = px(Math.min(to, end)) - left, rate = value / ((to - from) / HOUR);
+                if (wide <= 0) return;
+                const cell = svgEl("rect", { x: left, width: wide, y: y + 1, height: line - 2, fill: shade(rate) || "#3a434d" });
+                cell.append(svgEl("title", {}, `${label}, avant ${new Date(to).getHours()} h ${String(new Date(to).getMinutes()).padStart(2, "0")} : ${value.toFixed(1).replace(".", ",")} mm`));
+                group.append(cell);
+            });
+            svg.append(group);
+        };
+        row(margin.top, "Observé", "#fff", hours);
+        known.forEach((source, i) => row(margin.top + 4 + (i + 1) * line, source.label, source.color, source.points.map(p => ({ from: p.from, to: p.to, value: p.Rain })), focus && focus !== source.label));
+        grid();
+        const legend = el("div", undefined, "legend");
+        scale.forEach(([, color, label]) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
+        card.append(el("h3", `${title} (mm/h)`), svg, legend);
         return card;
     }
-    const { lo, hi, ticks } = niceScale(variable.bars ? 0 : Math.min(...all), Math.max(...all), variable);
-    const px = hour => margin.left + (hour + 0.5) / 24 * (width - margin.left - margin.right);
-    const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
-    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": variable.label });
-    ticks.forEach(({ value: v, text }) => {
-        svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }));
-        svg.append(svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 10, fill: "#b7c0ca" }, text));
-    });
-    for (let hour = 0; hour < 24; hour += 3) {
-        svg.append(svgEl("text", { x: px(hour), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `${hour} h`));
-    }
-    runs.forEach((run, index) => {
-        const color = RUN_COLORS[index % RUN_COLORS.length];
-        const points = run.points.filter(p => Number.isFinite(p[variable.key]));
-        if (variable.bars) {
-            points.forEach(p => {
-                const barWidth = (width - margin.left - margin.right) / 24 / (runs.length + 1);
-                const x = px(p.hour) - (runs.length * barWidth) / 2 + index * barWidth;
-                const bar = svgEl("rect", { x, y: py(p[variable.key]), width: barWidth * 0.9, height: Math.max(0, py(0) - py(p[variable.key])), fill: color });
-                bar.append(svgEl("title", {}, `${run.label} — ${p.hour} h : ${p[variable.key]} mm`));
-                svg.append(bar);
-            });
-        } else {
-            svg.append(svgEl("polyline", { points: points.map(p => `${px(p.hour)},${py(p[variable.key])}`).join(" "), fill: "none", stroke: color, "stroke-width": 1.6 }));
-        }
-    });
-    const observedHours = Object.entries(observed).filter(([, o]) => Number.isFinite(o[variable.key])).map(([hour, o]) => ({ hour: Number(hour), value: o[variable.key] }));
-    if (variable.bars) {
-        observedHours.forEach(({ hour, value }) => svg.append(svgEl("circle", { cx: px(hour), cy: py(value), r: 2.5, fill: "#fff" })));
-    } else if (observedHours.length) {
-        svg.append(svgEl("polyline", { points: observedHours.map(o => `${px(o.hour)},${py(o.value)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 2.5 }));
-    }
-    addFiveMinutes(svg, variable, five, px, py);
-    card.append(svg);
+    const seen = obs5.filter(o => inside(o) && Number.isFinite(o[variable.key]));
+    const values = [...known.flatMap(source => source.points.map(p => p[variable.key])), ...seen.map(o => o[variable.key])];
+    const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable), py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
+    ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
+        svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
+    grid();
+    const draw = (points, attrs, label) => {
+        const node = svgEl("polyline", { points: points.map(p => `${px(p.t)},${py(p[variable.key])}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs });
+        if (label) node.append(svgEl("title", {}, label));
+        svg.append(node);
+    };
+    known.filter(source => source.label !== focus).forEach(source => draw(source.points, { stroke: source.color, "stroke-width": 1.7, opacity: focus ? 0.2 : source.opacity ?? 1 }, source.label));
+    if (seen.length) { draw(seen, { stroke: "#252b33", "stroke-width": 4 }); draw(seen, { stroke: "#fff", "stroke-width": 1.8 }, "Observations"); }
+    known.filter(source => source.label === focus).forEach(source => { draw(source.points, { stroke: "#252b33", "stroke-width": 5.5 }); draw(source.points, { stroke: source.color, "stroke-width": 3 }, source.label); });
+    card.append(el("h3", `${title} (${variable.unit})`), svg);
     return card;
 }
 
 let drawDay = () => {};
+let dayModel = "tous", dayRequest = 0;
 async function showDay(day, index) {
+    const request = ++dayRequest;
     dayChartsEl.replaceChildren(el("p", "Chargement…", "note"));
-    const start = new Date(`${day}T00:00:00`);
-    const dayStart = start.getTime();
-    const runs = [];
-    for (const path of index) {
-        const [, , file] = path.split("/");
-        const [date, hourText] = file.replace(".csv", "").split("_");
-        const emission = new Date(`${date}T${hourText}:00:00`).getTime();
-        // une émission couvre de émission à émission + 24 h inclus
-        if (emission >= dayStart + 86400000 || emission + 86400000 < dayStart) continue;
-        const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
-        if (!response.ok) continue;
-        const points = parseCsv(await response.text())
-            .filter(row => row.heure.slice(0, 10) === day)
-            .map(row => ({ ...row, hour: Number(row.heure.slice(11, 13)) }));
-        const dayOffset = Math.round((new Date(`${date}T00:00:00`).getTime() - dayStart) / 86400000);
-        runs.push({ emission, label: `${dayOffset < 0 ? "veille " : ""}${hourText} h`, points });
-    }
-    runs.sort((a, b) => a.emission - b.emission);
-    const observations = await loadObservations(day);
+    const [{ runs, start, end, first }, observations] = await Promise.all([loadDayRuns(day, index), loadObservations(day)]);
+    if (request !== dayRequest) return; // une autre journée a été choisie entre-temps
     const observed = Object.fromEntries(Object.entries(observations).map(([hour, o]) => [Number(hour.slice(11, 13)), o]));
-    drawDay = () => dayChartsEl.replaceChildren(dayChart(chosen(), runs, observed, day, fiveCache[day] || []));
+    let focus = null;
+    const button = (label, pressed, color, action) => {
+        const node = el("button"), item = el("span", label, "legend-item");
+        node.type = "button";
+        node.setAttribute("aria-pressed", String(pressed));
+        item.style.setProperty("--c", color);
+        node.append(item);
+        node.addEventListener("click", () => { action(); drawDay(); });
+        return node;
+    };
+    drawDay = () => {
+        const variable = chosen(), model = DAY_MODELS.find(({ key }) => key === dayModel), all = dayModel === "tous";
+        const has = run => run.points.some(p => p.t >= start && p.t <= end && Number.isFinite(p[variable.key]));
+        const list = runs[dayModel].filter(has);
+        // un modèle : une seule couleur, de plus en plus vive jusqu'au réseau le plus récent
+        const sources = all ? list : list.map((run, i) => ({ ...run, color: model.color, opacity: list.length > 1 ? 0.3 + 0.7 * i / (list.length - 1) : 1 }));
+        if (focus && !sources.some(({ label }) => label === focus)) focus = null;
+        dayModelsEl.replaceChildren(...DAY_MODELS.map(({ key, label, color }) => button(key === "tous" ? label : `${label} (${runs[key].filter(has).length})`, key === dayModel, color, () => { dayModel = key; focus = null; })));
+        const name = variable.label.replace(" (maximum horaire)", "").replace(" horaire", "");
+        dayChartsEl.replaceChildren(dayChart(variable, sources, { start, end, observed, obs5: fiveCache[day] || [], focus, title: all ? `${name} : un réseau par modèle` : `${name} : ${sources.length} réseaux ${model.label}` }));
+        dayLegendEl.replaceChildren(...sources.map(({ label, color }) => button(label, focus ? focus === label : true, color, () => { focus = focus === label ? null : label; })));
+        const notes = [];
+        if (all) {
+            if (first) notes.push(`V1.1, AROME, ARPEGE et PE-AROME (médiane) : ce qui était disponible à l'émission de ${new Date(first).getHours()} h.`);
+            if (sources.some(({ key }) => key === "pi")) notes.push("AROME-PI : à chaque instant, le réseau le plus récent ; il est donc avantagé.");
+            // erreur sur les heures communes, pour les prévisions horaires seulement
+            const hourly = sources.filter(({ key }) => ["v11", "arome", "arpege"].includes(key));
+            if (!variable.angle && !variable.bars && hourly.length > 1) {
+                const maps = hourly.map(source => new Map(source.points.map(p => [p.from, p[variable.key]])));
+                const common = Object.entries(observed).map(([hour, o]) => [start + hour * HOUR, o[variable.key]]).filter(([t, value]) => Number.isFinite(value) && maps.every(map => Number.isFinite(map.get(t))));
+                if (common.length) notes.push(`Erreur moyenne sur ${common.length} h : ${hourly.map(({ label }, i) => `${label} ${(common.reduce((sum, [t, value]) => sum + Math.abs(maps[i].get(t) - value), 0) / common.length).toFixed(1).replace(".", ",")}`).join(" · ")} ${variable.unit}.`);
+            }
+        } else if (sources.length > 1 && !variable.bars && !variable.angle) notes.push("Plus la courbe est vive, plus le réseau est récent.");
+        if (sources.length > 1) notes.push("Touche un nom pour le mettre en avant.");
+        dayNoteEl.textContent = notes.join(" ");
+    };
     drawDay();
-    dayLegendEl.replaceChildren(...runs.map((run, i) => {
-        const item = el("span", `Émission ${run.label}`, "legend-item");
-        item.style.setProperty("--c", RUN_COLORS[i % RUN_COLORS.length]);
-        return item;
-    }));
-    const obsItem = el("span", "Observations", "legend-item");
-    obsItem.style.setProperty("--c", "#fff");
-    const fiveItem = el("span", "Relevés toutes les 5 min", "legend-item");
-    fiveItem.style.setProperty("--c", "#bbb");
-    dayLegendEl.append(obsItem, fiveItem);
 }
 
 // Prévisions terminées (24 h observées), listées dans scores.json
