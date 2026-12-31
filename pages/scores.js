@@ -196,13 +196,20 @@ function showDiagnostic(box, scores) {
         }))));
 }
 
+function chartLegend(items) {
+    const legend = el("div", undefined, "legend");
+    items.forEach(([text, color]) => { const item = el("span", text); item.style.setProperty("--c", color); legend.append(item); });
+    return legend;
+}
+
 // Biais moyen à chaque heure de la journée : rouge = trop, bleu = pas assez
-function hourChart(column, values) {
+function hourChart(column, values, data) {
+    const others = data && data.heures ? SOURCES.slice(1).map(([key, name, , color, dash]) => [name, color, dash, data.heures[column][key]]) : [];
     const [label, unit] = NAMES[column];
     const width = 420, height = 220, margin = { top: 14, right: 12, bottom: 30, left: 46 };
     const card = el("article", undefined, "chart");
     card.append(el("h3", `Biais selon l'heure de la journée (${unit})`));
-    const known = values.filter(Number.isFinite);
+    const known = [values, ...others.map(([, , , list]) => list)].flat().filter(Number.isFinite);
     if (!known.length) return card;
     const steps = niceTicks(Math.max(...known.map(Math.abs), 1e-3));
     const hi = steps[steps.length - 1].value;
@@ -218,11 +225,17 @@ function hourChart(column, values) {
         const x = margin.left + (hour + 0.12) * plotWidth / 24;
         if (hour % 3 === 0) svg.append(svgEl("text", { x: margin.left + (hour + 0.5) * plotWidth / 24, y: height - 8, "text-anchor": "middle", "font-size": 13, fill: "#b7c0ca" }, `${hour} h`));
         if (!Number.isFinite(value)) return;
-        const bar = svgEl("rect", { x, width: 0.76 * plotWidth / 24, y: Math.min(py(0), py(value)), height: Math.abs(py(value) - py(0)), fill: value > 0 ? "#ff6b6b" : "#5b9dff" });
+        const bar = svgEl("rect", { x, width: 0.76 * plotWidth / 24, y: Math.min(py(0), py(value)), height: Math.abs(py(value) - py(0)), fill: value > 0 ? "#ff6b6b" : "#5b9dff", opacity: others.length ? 0.75 : 1 });
         bar.append(svgEl("title", {}, `${hour} h : ${signed(value, 2)} ${unit}`));
         svg.append(bar);
     });
-    card.append(svg, el("p", "Rouge : le modèle prévoit trop. Bleu : pas assez.", "note"));
+    others.forEach(([, color, dash, list]) => {
+        const line = list.map((value, hour) => Number.isFinite(value) ? `${margin.left + (hour + 0.5) * plotWidth / 24},${py(value)}` : null).filter(Boolean);
+        svg.append(svgEl("polyline", { points: line.join(" "), fill: "none", stroke: color, "stroke-width": 2.5, "stroke-dasharray": dash }));
+    });
+    card.append(svg);
+    if (others.length) card.append(chartLegend(others.map(([name, color]) => [name, color])));
+    card.append(el("p", `Barres : prévi V1.1, en rouge si elle prévoit trop, en bleu si elle ne prévoit pas assez.${others.length ? " Lignes : AROME et ARPEGE." : ""}`, "note"));
     return card;
 }
 
@@ -319,6 +332,13 @@ function variableComparison(column, data) {
     return nodes;
 }
 
+// AROME et ARPEGE n'existent pas pour toutes les prévisions : on le dit sous le titre des graphiques
+function sampleNote(scores) {
+    const { forecasts, debut, fin } = scores.comparaison;
+    const day = text => text.split("-").reverse().join("/");
+    return forecasts < scores.forecasts ? `Sur les graphiques, AROME et ARPEGE portent sur ${forecasts.toLocaleString("fr-FR")} prévisions (du ${day(debut)} au ${day(fin)}), la V1.1 et la persistance sur ${scores.forecasts.toLocaleString("fr-FR")}.` : "Sur les graphiques, toutes les sources portent sur les mêmes prévisions.";
+}
+
 const eventNote = "Détectés : part des heures concernées qui étaient prévues. Fausses alertes : part des heures prévues où rien ne s'est produit. CSI : score global (100 % = parfait).";
 
 function showVariable(box, column, scores, stats) {
@@ -332,9 +352,15 @@ function showVariable(box, column, scores, stats) {
     }
     box.append(el("p", `RMSE en ${unit}, selon l'échéance. Biais du modèle : + s'il prévoit trop, − s'il prévoit trop peu.`, "note"));
     box.append(table(COMPACT_HEADERS, groups.map(g => compactRow(g.groupe, g, digits))));
-    if (stats && stats.variables[column]) box.append(leadChart(label, unit, stats.variables[column].echeances));
+    const compared = scores.comparaison && scores.comparaison.echeances[column];
+    if (compared) box.append(el("p", sampleNote(scores), "note"));
+    if (stats && stats.variables[column]) {
+        const leads = stats.variables[column].echeances.map(lead => compared ? { ...lead, arome: compared.arome[lead.echeance], arpege: compared.arpege[lead.echeance] } : lead);
+        box.append(leadChart(label, unit, leads, [["mae_persistance", "Persistance", "#b7c0ca", ""], ["mae", "Prévi V1.1", "#ff8c1a", ""],
+            ...(compared ? SOURCES.slice(1).map(([key, name, , color, dash]) => [key, name, color, dash]) : [])]));
+    }
     const hours = scores.diagnostic && scores.diagnostic.heures[column];
-    if (hours && column !== "WindAngle") box.append(hourChart(column, hours.biais));
+    if (hours && column !== "WindAngle") box.append(hourChart(column, hours.biais, scores.comparaison));
     const runs = scores.diagnostic && scores.diagnostic.reseaux && scores.diagnostic.reseaux[column];
     if (runs && runs.length) box.append(...runScores(column, runs));
     if (column === "WindAngle") {
@@ -469,7 +495,9 @@ function periodChart(column, names, synthesis, selected, choose) {
     const card = el("article", undefined, "chart");
     card.append(el("h3", `Erreur (RMSE) sur 24 h, en ${unit}`));
     const points = names.map(name => synthesis[name].horaire[column] || [NaN, NaN]);
-    const known = points.flat().filter(Number.isFinite);
+    const others = names.map(name => (synthesis[name].modeles || {})[column] || [NaN, NaN]);
+    const hasOthers = others.flat().some(Number.isFinite);
+    const known = [...points.flat(), ...others.flat()].filter(Number.isFinite);
     if (!known.length) return card;
     const ticks = niceTicks(Math.max(...known));
     const hi = ticks[ticks.length - 1].value;
@@ -489,9 +517,9 @@ function periodChart(column, names, synthesis, selected, choose) {
         const text = periodKind(name) === "mois" ? ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][Number(name.slice(5)) - 1] : shortPeriod(name);
         svg.append(svgEl("text", { x: px(i), y: height - 10, "text-anchor": "middle", "font-size": 13, fill: name === selected ? "#8ecbff" : "#b7c0ca" }, text));
     });
-    [[1, "#b7c0ca"], [0, "#ff8c1a"]].forEach(([k, color]) => {
+    [[points, 1, "#b7c0ca", ""], [points, 0, "#ff8c1a", ""], [others, 0, "#4da3ff", "7 3"], [others, 1, "#40e0b0", "2 3"]].forEach(([points, k, color, dash]) => {
         const line = points.map((p, i) => Number.isFinite(p[k]) ? `${px(i)},${py(p[k])}` : null).filter(Boolean);
-        svg.append(svgEl("polyline", { points: line.join(" "), fill: "none", stroke: color, "stroke-width": 2.5 }));
+        svg.append(svgEl("polyline", { points: line.join(" "), fill: "none", stroke: color, "stroke-width": 2.5, "stroke-dasharray": dash }));
         points.forEach((p, i) => { if (Number.isFinite(p[k])) svg.append(svgEl("circle", { cx: px(i), cy: py(p[k]), r: 3.5, fill: color })); });
     });
     names.forEach((name, i) => {
@@ -500,9 +528,7 @@ function periodChart(column, names, synthesis, selected, choose) {
         hit.addEventListener("click", () => choose(name));
         svg.append(hit);
     });
-    const legend = el("div", undefined, "legend");
-    [["Modèle", "#ff8c1a"], ["Persistance", "#b7c0ca"]].forEach(([text, color]) => { const item = el("span", text); item.style.setProperty("--c", color); legend.append(item); });
-    card.append(svg, legend);
+    card.append(svg, chartLegend([["Prévi V1.1", "#ff8c1a"], ["Persistance", "#b7c0ca"], ...(hasOthers ? [["AROME", "#4da3ff"], ["ARPEGE", "#40e0b0"]] : [])]));
     return card;
 }
 

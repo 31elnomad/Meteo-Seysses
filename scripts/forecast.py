@@ -396,7 +396,8 @@ def compare_models(allf, nwp, hourly):
     others = {name: base[["emission", "echeance"]].merge(table, on=["emission", "echeance"], how="left") for name, table in nwp.items()}
     leads = base["echeance"].to_numpy()
     result = {"forecasts": len(common), "debut": min(common).strftime("%Y-%m-%d"), "fin": max(common).strftime("%Y-%m-%d"),
-              "horaire": {}, "echeances": {}, "evenements": {}, "journalier": {}}
+              "horaire": {}, "echeances": {}, "heures": {}, "evenements": {}, "journalier": {}}
+    hours = base["heure"].dt.hour.to_numpy()
     events = {"Rain": ("pluie", RAIN_THRESHOLDS), "GustStrength": ("rafales", GUST_THRESHOLDS)}
     values = {}
     for column in SCORED:
@@ -419,6 +420,8 @@ def compare_models(allf, nwp, hourly):
                                               for t in thresholds}
         result["horaire"][column] = groups
         diff = wrap if circular else np.asarray
+        result["heures"][column] = {name: [round(float(diff(v[at] - obs[at]).mean()), 3) if at.any() else None
+                                           for at in (ok & (hours == hour) for hour in range(24))] for name, v in sources.items()}
         result["echeances"][column] = {name: [round(float(np.abs(diff(v[ok & (leads == lead)] - obs[ok & (leads == lead)])).mean()), 4)
                                               if (ok & (leads == lead)).any() else None for lead in range(POINTS)]
                                        for name, v in sources.items()}
@@ -469,6 +472,10 @@ def period_summary(content):
         for group in groups:
             if group["groupe"] == "0–24 h":
                 summary["horaire"][column] = [group["modele"]["rmse"], group["persistance"]["rmse"]]
+    if content.get("comparaison"):  # AROME et ARPEGE, sur les prévisions où ils sont disponibles
+        summary["communes"] = content["comparaison"]["forecasts"]
+        summary["modeles"] = {column: [group[name]["rmse"] for name in NWP] for column, groups in content["comparaison"]["horaire"].items()
+                              for group in groups if group["groupe"] == "0–24 h"}
     return summary
 
 
