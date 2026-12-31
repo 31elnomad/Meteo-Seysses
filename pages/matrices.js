@@ -148,7 +148,7 @@
     const fade = ([r, g, b], share) => `rgb(${[r, g, b].map(c => Math.round(255 + (c - 255) * share)).join(",")})`;
     const monthName = month => `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
     function drawGroups(data, view) {
-        const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : variableEl.value, variable = VARS[key];
+        const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : column(), variable = VARS[key];
         const byRun = groupEl.value === "reseau";
         const all = byRun ? rowsOf(data, key, "") : null;
         const groups = byRun ? [...new Set(all.map(row => row.emission.slice(11, 13)))].sort() : data.map(item => item.emissions[0].slice(0, 7));
@@ -195,7 +195,7 @@
     }
 
     function drawVariable(data, view) {
-        const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : variableEl.value, variable = VARS[key];
+        const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : column(), variable = VARS[key];
         const rows = rowsOf(data, key, runEl.value);
         if (view === "erreur") {
             legend([[`linear-gradient(90deg, #00f, #fff, #f00)`, `prévu − observé, de −${variable.scale} à +${variable.scale} ${variable.unit} (blanc = juste)`], [MISSING, "Pas observé"]]);
@@ -248,13 +248,13 @@
         });
     }
 
+    // La variable est celle choisie dans la page ; seul le seuil se choisit ici
+    const column = () => window.scoreColumn || "Temperature";
     function fillVariables() {
-        const seuil = viewEl.value === "seuil", options = seuil ? EVENTS : VARS, previous = variableEl.value;
-        variableEl.replaceChildren(...Object.entries(options).map(([value, item]) => new Option(item.label, value)));
-        if (options[previous]) variableEl.value = previous;
-        variableEl.parentElement.firstChild.textContent = seuil ? "Seuil " : "Variable ";
-        variableEl.parentElement.hidden = viewEl.value === "correlation";
-        variableEl.parentElement.style.display = viewEl.value === "correlation" ? "none" : "";
+        const events = Object.entries(EVENTS).filter(([, item]) => item.key === column()), previous = variableEl.value;
+        variableEl.replaceChildren(...events.map(([value, item]) => new Option(item.label, value)));
+        if (events.some(([value]) => value === previous)) variableEl.value = previous;
+        variableEl.parentElement.style.display = viewEl.value === "seuil" && events.length ? "" : "none";
         groupEl.parentElement.style.display = viewEl.value === "correlation" ? "none" : "";
         runEl.parentElement.style.display = groupEl.value === "reseau" && viewEl.value !== "correlation" ? "none" : "";
     }
@@ -283,6 +283,12 @@
     let request = 0;
     async function show() {
         const mine = ++request, month = period;
+        if (viewEl.value === "seuil" && !variableEl.value) {
+            chartsEl.replaceChildren(); legendEl.replaceChildren();
+            noteEl.textContent = "";
+            detailEl.textContent = "Pas de seuil pour cette variable : choisis la température, les rafales ou la pluie.";
+            return;
+        }
         const wanted = monthsOf(month);
         const several = !/^\d{4}-\d{2}$/.test(month);
         if (several) detailEl.textContent = "Chargement…";
@@ -330,7 +336,8 @@
         fillVariables();
         byId("matrix-menus").hidden = false;
         [viewEl, groupEl].forEach(select => select.addEventListener("change", () => { fillVariables(); show(); }));
-        document.addEventListener("scoreperiod", event => { period = event.detail; show(); });
+        document.addEventListener("scoreperiod", event => { period = event.detail; fillVariables(); show(); });
+        document.addEventListener("scorecolumn", () => { if (window.scorePeriod === period && viewEl.value !== "correlation") { fillVariables(); show(); } });
         [variableEl, runEl, otherEl].forEach(select => select.addEventListener("change", show));
         let width = window.innerWidth;
         window.addEventListener("resize", () => { if (window.innerWidth !== width) { width = window.innerWidth; show(); } });

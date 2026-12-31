@@ -147,8 +147,12 @@ function summaryCard(label, unit, entry, digits) {
     return card;
 }
 
+// Section repliable ; elle reste ouverte quand on change de période ou de variable
+const opened = new Set();
 function details(title, ...nodes) {
     const box = el("details");
+    box.open = opened.has(title);
+    box.addEventListener("toggle", () => { if (box.isConnected) opened[box.open ? "add" : "delete"](title); });
     box.append(el("summary", title), ...nodes);
     return box;
 }
@@ -180,7 +184,7 @@ function showDiagnostic(box, scores) {
     box.replaceChildren();
     if (!data || !Object.keys(data.references).length) return;
     const wrapFirst = node => { node.classList.add("wrap-first"); return node; };
-    box.append(el("h2", "Face à des références plus exigeantes"),
+    box.append(details("Face à la veille et à la normale",
         el("p", "Erreur (RMSE) comparée à deux références simples. Veille : la valeur observée à la même heure la veille. Normale : la valeur habituelle à cette date et à cette heure. Gain : par rapport à la meilleure référence, persistance comprise.", "note"),
         wrapFirst(table(["", "Modèle", "Veille", "Normale", "Gain"], Object.entries(data.references).map(([column, r]) => {
             const best = Math.min(...[r.persistance, r.veille, r.normale].filter(Number.isFinite));
@@ -193,7 +197,7 @@ function showDiagnostic(box, scores) {
         wrapFirst(table(["", "Erreur", "Sans biais", "Part"], Object.entries(data.biais_regulier).map(([column, b]) => {
             const digits = tableDigits(column) + (column === "WindAngle" ? 0 : 1);
             return [`${shortName(column)} (${NAMES[column][1]})`, num(b.rmse, digits), num(b.sans_biais, digits), { text: pct(b.part), better: b.part >= 0.1 }];
-        }))));
+        })))));
 }
 
 function chartLegend(items) {
@@ -284,15 +288,15 @@ function againstObs(data, key) {
 
 function showComparison(box, scores) {
     const data = scores.comparaison;
-    box.replaceChildren(el("h2", "AROME et ARPEGE contre les observations"));
-    if (!data) {
-        box.append(el("p", "Pas encore de prévisions AROME et ARPEGE terminées pour cette période.", "note"));
-        return;
-    }
+    box.replaceChildren();
+    if (!data) return;
+    const fold = details("AROME et ARPEGE contre les observations");
+    box.append(fold);
+    box = fold;
     box.append(el("p", `Prévu moins observé à la station, heure par heure, de 0 à 24 h. Biais : + si le modèle prévoit trop, − s'il prévoit trop peu. ${compareNote(data)}`, "note"),
         el("h3", "AROME"), ...againstObs(data, "arome"), el("h3", "ARPEGE"), ...againstObs(data, "arpege"),
         details("Prévi V1.1, sur les mêmes prévisions", ...againstObs(data, "modele")),
-        el("h2", "Les trois côte à côte"), el("p", "Erreur (RMSE) contre les observations, sur les mêmes prévisions et les mêmes heures. La plus faible est en vert.", "note"));
+        el("h3", "Les trois côte à côte"), el("p", "Erreur (RMSE) contre les observations, sur les mêmes prévisions et les mêmes heures. La plus faible est en vert.", "note"));
     const rows = Object.entries(NAMES).flatMap(([column, [label, unit]]) => {
         const all = (data.horaire[column] || []).find(g => g.groupe === "0–24 h");
         return all ? [rmseRow(`${label.replace(" (maximum horaire)", "").replace("Direction du vent", "Direction")} (${unit})`, all, column === "WindAngle" ? 0 : 1 + (column === "Rain"))] : [];
@@ -350,8 +354,6 @@ function showVariable(box, column, scores, stats) {
         box.append(el("p", "Pas encore assez de prévisions.", "note"));
         return;
     }
-    box.append(el("p", `RMSE en ${unit}, selon l'échéance. Biais du modèle : + s'il prévoit trop, − s'il prévoit trop peu.`, "note"));
-    box.append(table(COMPACT_HEADERS, groups.map(g => compactRow(g.groupe, g, digits))));
     const compared = scores.comparaison && scores.comparaison.echeances[column];
     if (compared) box.append(el("p", sampleNote(scores), "note"));
     if (stats && stats.variables[column]) {
@@ -361,8 +363,12 @@ function showVariable(box, column, scores, stats) {
     }
     const hours = scores.diagnostic && scores.diagnostic.heures[column];
     if (hours && column !== "WindAngle") box.append(hourChart(column, hours.biais, scores.comparaison));
+    const charts = box;
+    box = details("Tableau par échéance et détection", el("p", `RMSE en ${unit}, selon l'échéance. Biais du modèle : + s'il prévoit trop, − s'il prévoit trop peu.`, "note"),
+        table(COMPACT_HEADERS, groups.map(g => compactRow(g.groupe, g, digits))));
+    charts.append(box);
     const runs = scores.diagnostic && scores.diagnostic.reseaux && scores.diagnostic.reseaux[column];
-    if (runs && runs.length) box.append(...runScores(column, runs));
+    if (runs && runs.length) charts.append(details("Selon le réseau (heure de départ)", ...runScores(column, runs).slice(1)));
     if (column === "WindAngle") {
         box.append(el("h3", "Direction correcte (écart ≤ 45°)"));
         box.append(table(["", "Modèle", "Persis."], groups.map(g => [g.groupe,
@@ -375,8 +381,8 @@ function showVariable(box, column, scores, stats) {
         box.append(el("h3", `${name} ≥ ${threshold.replace(/\.0$/, "").replace(".", ",")} ${suffix}`), table(EVENT_HEADERS, eventRows(items)));
     }
     if (Object.keys(events).length) box.append(el("p", eventNote, "note"));
-    if (scores.comparaison) box.append(...variableComparison(column, scores.comparaison));
-    box.append(details("Tous les scores (nombre de cas, MAE, corrélation…)",
+    if (scores.comparaison) charts.append(details("AROME et ARPEGE, échéance par échéance", ...variableComparison(column, scores.comparaison).slice(1)));
+    charts.append(details("Tous les scores (nombre de cas, MAE, corrélation…)",
         el("p", "Format : modèle / persistance.", "note"), table(ERROR_HEADERS, groups.map(g => errorRow(g.groupe, g))),
         ...Object.entries(events).flatMap(([threshold, items]) => [el("h3", `${name} ≥ ${threshold.replace(/\.0$/, "").replace(".", ",")} ${suffix}`), table(DETECTION_HEADERS, detectionRows(items))])));
 }
@@ -424,6 +430,46 @@ const periodOrder = name => {
     return Number(year) * 100 + (rank < 0 ? Number(part) : rank);
 };
 
+// Qui se trompe le moins ? Une barre par source : son erreur (RMSE) rapportée à celle de la persistance
+function synthesisChart(scores) {
+    const data = scores.comparaison;
+    const sources = data ? SOURCES : SOURCES.slice(0, 1);
+    const from = data || scores;
+    const rows = Object.entries(NAMES).flatMap(([column, [, unit]]) => {
+        const entry = (from.horaire[column] || []).find(g => g.groupe === "0–24 h");
+        return entry ? [[shortName(column), unit, entry, tableDigits(column)]] : [];
+    });
+    const hourly = rows.length;
+    Object.entries(from.journalier).forEach(([key, entry]) => rows.push([shortDaily(key).replace(" 24 h", ""), DAILY[key][1], entry, 1]));
+    const card = el("article", undefined, "chart");
+    card.append(el("h3", "Qui se trompe le moins ?"));
+    if (!rows.length) return card;
+    const width = 420, left = 104, right = 40, top = 34, bar = sources.length > 1 ? 13 : 20, limit = 2;
+    const rowHeight = sources.length * bar + (sources.length > 1 ? 13 : 18), split = 26;
+    const y = i => top + i * rowHeight + (i >= hourly ? split : 0);
+    const height = y(rows.length - 1) + rowHeight + 4;
+    const px = ratio => left + Math.min(ratio, limit) / limit * (width - left - right);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Erreur de chaque source rapportée à celle de la persistance, par variable" });
+    svg.append(svgEl("text", { x: px(1), y: 14, "text-anchor": "middle", "font-size": 13, fill: "#b7c0ca" }, "persistance"),
+        svgEl("line", { x1: px(1), x2: px(1), y1: 20, y2: height - 4, stroke: "#b7c0ca", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+    if (rows.length > hourly) svg.append(svgEl("text", { x: 4, y: y(hourly) - 9, "font-size": 13, fill: "#8ecbff" }, "Sur 24 h"));
+    rows.forEach(([name, unit, entry, digits], i) => {
+        const base = entry.persistance.rmse, middle = y(i) + sources.length * bar / 2;
+        svg.append(svgEl("text", { x: 4, y: middle + 1, "font-size": 14, fill: "#e6e6e6" }, name), svgEl("text", { x: 4, y: middle + 14, "font-size": 12, fill: "#b7c0ca" }, unit));
+        sources.forEach(([key, label, , color], j) => {
+            const value = entry[key].rmse, ratio = base ? value / base : NaN;
+            if (!Number.isFinite(ratio)) return;
+            const at = y(i) + j * bar, over = ratio > limit;
+            const rect = svgEl("rect", { x: left, y: at, width: Math.max(px(ratio) - left, 1), height: bar - 2, rx: 1.5, fill: color });
+            rect.append(svgEl("title", {}, `${name}, ${label} : ${num(value, digits)} ${unit} (persistance : ${num(base, digits)})`));
+            svg.append(rect, svgEl("text", { x: px(ratio) + 4, y: at + bar / 2 + 3.5, "font-size": 12.5, fill: "#e6e6e6", stroke: "#252b33", "stroke-width": 3, "paint-order": "stroke" }, `${over ? "▸ " : ""}${num(value, digits)}`));
+        });
+    });
+    card.append(svg, chartLegend(sources.map(([, name, , color]) => [name, color])),
+        el("p", `Plus la barre est courte, plus l'erreur est faible. À gauche du trait, la source fait mieux que la persistance. Au bout : l'erreur (RMSE) de 0 à 24 h${data ? " (▸ : barre coupée, erreur plus du double)" : ""}. ${data ? compareNote(data) : "AROME et ARPEGE ne sont pas encore disponibles pour cette période."}`, "note"));
+    return card;
+}
+
 function showSummary(box, scores) {
     const hourly = el("div", undefined, "summaries");
     Object.entries(NAMES).forEach(([column, [label, unit]]) => {
@@ -433,16 +479,21 @@ function showSummary(box, scores) {
     const daily = Object.entries(scores.journalier);
     const extremes = el("div", undefined, "summaries");
     daily.forEach(([key, entry]) => extremes.append(summaryCard(DAILY[key][0], DAILY[key][1], entry, DAILY[key][1] === "km/h" ? 1 : 2)));
-    box.replaceChildren(
+    const cards = details("Gain de la V1.1 sur la persistance");
+    box.replaceChildren(synthesisChart(scores), cards);
+    cards.append(
         el("p", "Gain du modèle sur la persistance, puis erreur (RMSE) du modèle contre celle de la persistance. Vert : le modèle fait mieux ; rouge : il fait moins bien.", "note"),
         el("h3", "Heure par heure, de 0 à 24 h"), hourly);
-    if (daily.length) box.append(el("h3", "Sur l'ensemble des 24 h"), extremes, el("p", "Ici, la persistance reprend les 24 h précédant l'émission.", "note"));
+    if (daily.length) cards.append(el("h3", "Sur l'ensemble des 24 h"), extremes, el("p", "Ici, la persistance reprend les 24 h précédant l'émission.", "note"));
 }
 
 function showDaily(box, scores) {
     const daily = Object.entries(scores.journalier);
     box.replaceChildren();
     if (daily.length) {
+        const fold = details("Extrêmes et cumul sur 24 h");
+        box.append(fold);
+        box = fold;
         box.append(el("p", "RMSE sur une valeur par prévision terminée.", "note"));
         const compact = table(COMPACT_HEADERS, daily.map(([key, entry]) => compactRow(`${DAILY[key][0].replace("Température minimale 24 h", "Tmin").replace("Température maximale 24 h", "Tmax").replace(" cumulée", "").replace(" maximale", " max").replace(" 24 h", "")} (${DAILY[key][1]})`, entry, DAILY[key][1] === "km/h" ? 1 : 2)));
         compact.classList.add("wrap-first");
@@ -451,7 +502,7 @@ function showDaily(box, scores) {
         if (rain && rain.detection_1mm) {
             box.append(el("h3", "Pluie ≥ 1 mm sur 24 h"), table(EVENT_HEADERS, eventRows([{ groupe: "24 h", ...rain.detection_1mm }])));
         }
-        box.append(details("Tous les scores (nombre de cas, MAE, corrélation…)", el("p", "Format : modèle / persistance.", "note"),
+        box.append(details("Tous les scores sur 24 h (nombre de cas, MAE, corrélation…)", el("p", "Format : modèle / persistance.", "note"),
             table(ERROR_HEADERS, daily.map(([key, entry]) => errorRow(`${DAILY[key][0]} (${DAILY[key][1]})`, entry))),
             ...(rain && rain.detection_1mm ? [table(DETECTION_HEADERS, detectionRows([{ groupe: "24 h", ...rain.detection_1mm }]))] : [])));
     } else {
@@ -572,15 +623,18 @@ async function init() {
     stepper.append(previous, select, next);
     const compareTitle = el("h2"), compareNoteEl = el("p", "Gain du modèle sur la persistance, en %, de 0 à 24 h. Vert : le modèle fait mieux. Touche une période pour l'ouvrir.", "note"), overview = el("div");
     const summaryTitle = el("h2"), summaryBox = el("div"), modelsBox = el("div"), diagnosticBox = el("div");
-    summaryEl.append(title, stepper, periodNote, summaryTitle, summaryBox, compareTitle, compareNoteEl, overview, modelsBox, diagnosticBox);
+    summaryEl.append(title, stepper, periodNote, summaryTitle, summaryBox, compareTitle, compareNoteEl, overview);
 
     const variable = el("select");
     Object.entries(NAMES).forEach(([column, [name]]) => variable.append(new Option(name, column)));
-    const label = el("label", "Variable "), picker = el("div", undefined, "pickers");
+    const label = el("label", "Variable "), picker = el("div", undefined, "pickers sticky");
     label.append(variable);
     picker.append(label);
-    const variableTitle = el("h2"), evolution = el("div"), variableBox = el("div"), dailyTitle = el("h2"), dailyBox = el("div"), recentBox = el("div");
-    content.append(variableTitle, picker, evolution, variableBox, dailyTitle, dailyBox, recentBox);
+    const variableTitle = el("h2"), evolution = el("div"), variableBox = el("div"), dailyTitle = el("h2", "Tous les tableaux"), dailyBox = el("div"), recentBox = el("div");
+    // Le menu Variable reste en haut de l'écran et commande les graphiques et les matrices
+    const variableArea = el("section");
+    variableArea.append(variableTitle, picker, evolution, variableBox, document.getElementById("matrices"));
+    content.append(variableArea, dailyTitle, modelsBox, diagnosticBox, dailyBox, recentBox);
 
     // Adresse : #mois=2026-07, #saison=2026-ete, #annee=2026 ou #total ; sans période, la plus récente
     function fromAddress() {
@@ -601,6 +655,8 @@ async function init() {
         const { kind, name } = shown;
         evolution.replaceChildren(...(lists[kind].length > 1 ? [periodChart(variable.value, lists[kind], synthesis, name, choose)] : []));
         showVariable(variableBox, variable.value, current, current);
+        window.scoreColumn = variable.value;
+        document.dispatchEvent(new CustomEvent("scorecolumn"));
     };
     async function show() {
         const mine = ++request, { kind, name } = fromAddress();
@@ -625,7 +681,7 @@ async function init() {
             + (kind === "saison" ? ` ${seasonMonths(name, lists.mois)}` : "");
         summaryTitle.textContent = `En bref${suffix}`;
         variableTitle.textContent = `Détail par variable${suffix}`;
-        dailyTitle.textContent = `Extrêmes et cumul sur 24 h${suffix}`;
+        dailyTitle.textContent = `Tous les tableaux${suffix}`;
         showSummary(summaryBox, data);
         const several = list.length > 1;
         compareTitle.textContent = several ? TABS[kind].compare : "";
@@ -662,7 +718,10 @@ function showRecent(box, kind, name, detail) {
     box.replaceChildren();
     const rows = [...detail].reverse().filter(item => kind === "total" || (kind === "mois" && item.emission.startsWith(name)));
     if (!rows.length) return;
-    box.append(el("h2", "Dernières prévisions terminées"),
+    const fold = details("Dernières prévisions terminées");
+    box.append(fold);
+    box = fold;
+    box.append(
         el("p", "RMSE sur les 24 h (modèle / persistance), puis extrêmes et cumul (prévu / observé). En vert : le modèle fait mieux. Seuls les 30 derniers jours sont listés. Le tableau défile vers la droite.", "note"));
     const list = el("div");
     list.append(recentTable(rows.slice(0, RECENT)));

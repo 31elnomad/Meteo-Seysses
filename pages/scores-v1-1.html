@@ -29,8 +29,10 @@
     .summary .name { font-size: 14px; color: #cbd5df; }
     .summary strong { font-size: 22px; color: var(--c); }
     .summary .detail { font-size: 12.5px; color: #b7c0ca; }
-    details { margin: 14px 0; }
-    details > summary { cursor: pointer; color: #8ecbff; font-size: 14px; }
+    details { margin: 10px 0; }
+    details > summary { cursor: pointer; padding: 12px 14px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; color: #8ecbff; font-size: 15px; text-align: left; }
+    details[open] > summary { border-color: #8ecbff; margin-bottom: 10px; }
+    .pickers.sticky { position: sticky; top: 0; z-index: 2; padding: 8px 0; background: #1b1f24; }
     .more { margin-top: 8px; padding: 10px 16px; background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 15px; cursor: pointer; }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
     .chart { max-width: 640px; margin: 14px auto; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
@@ -84,11 +86,11 @@
     <p id="status" class="note">Chargement…</p>
     <section id="summary"></section>
     <section id="matrices">
-      <h2>Matrices par date et par échéance</h2>
+      <h3>Matrices par date et par échéance</h3>
       <p id="matrix-note" class="note">En bas la date d'émission, sur le côté l'échéance. Touche une case pour voir le détail.</p>
       <div id="matrix-menus" class="pickers" hidden>
         <label>Matrice <select id="matrix-view"></select></label>
-        <label>Variable <select id="matrix-variable"></select></label>
+        <label>Seuil <select id="matrix-variable"></select></label>
         <label>Colonnes <select id="matrix-group"><option value="date">Par date</option><option value="reseau">Par réseau</option></select></label>
         <label>Réseau <select id="matrix-run"></select></label>
         <label>Comparé à <select id="matrix-other"><option value="">Persistance</option><option value="arome">AROME</option><option value="arpege">ARPEGE</option></select></label>
@@ -99,7 +101,7 @@
     </section>
     <div id="content"></div>
   </main>
-  <script src="./scores.js?v=13"></script>
-  <script src="./matrices.js?v=6"></script>
+  <script src="./scores.js?v=14"></script>
+  <script src="./matrices.js?v=7"></script>
 </body>
 </html>
