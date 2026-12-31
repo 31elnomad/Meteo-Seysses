@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Records | Météo Seysses</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
+    nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
+    nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .tabs a { padding: 8px 18px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    .tabs a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
+    main { max-width: 1500px; margin: 16px auto 40px; padding: 0 16px; text-align: center; }
+    h1 { margin: 8px 0; font-size: 24px; }
+    .note { max-width: 760px; margin: 8px auto; font-size: 13px; line-height: 1.5; color: #b7c0ca; }
+    label { display: block; margin: 14px 0; }
+    select { padding: 8px 10px; background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; font: inherit; }
+    .wrap { overflow-x: auto; border: 1px solid #3b4652; border-radius: 8px; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+    th, td { padding: 7px 6px; border-top: 1px solid #323b46; white-space: nowrap; background: #1f252c; }
+    thead th { border-top: 0; background: #2b333d; }
+    th:first-child { position: sticky; left: 0; z-index: 1; min-width: 118px; max-width: 160px; white-space: normal; text-align: left; font-weight: 400; background: #252b33; border-right: 1px solid #3b4652; }
+    thead th:first-child { background: #2b333d; }
+    .group th { background: #2b333d; color: #8ecbff; font-weight: 700; }
+    .group td { background: #2b333d; }
+    td strong { display: block; font-size: 15px; }
+    td a, td span { font-size: 12px; color: #b7c0ca; }
+    td a { text-decoration: underline; text-decoration-color: #5a6672; }
+    .whole { background: #28323d; }
+    .best strong { color: #ffb45e; }
+    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 10px; } .tabs a { padding: 8px 13px; } }
+  </style>
+</head>
+<body>
+  <nav aria-label="Navigation principale">
+    <a href="../index.html">Accueil</a>
+    <a href="./graphiques.html" aria-current="page">Observations</a>
+    <a href="./resume.html">Prévision</a>
+    <a href="./scores-v1-1.html">Scores</a>
+    <a href="./methode.html">Méthode</a>
+  </nav>
+  <main>
+    <p class="tabs"><a href="./graphiques.html">Relevés</a><a href="./records.html" aria-current="page">Records</a><a href="./capteurs.html">Capteurs</a></p>
+    <h1>Records de la station</h1>
+    <p id="status" class="note" role="status">Chargement…</p>
+    <label for="year">Période <select id="year"></select></label>
+    <div class="wrap" tabindex="0" aria-label="Tableau des records"><table id="records"></table></div>
+    <p class="note">Fais glisser le tableau pour voir les mois. En orange : le mois du record de toute la période. Touche une date pour voir les relevés.</p>
+    <p class="note">Records de cette station seulement, pas des records climatologiques. Une journée compte pour les moyennes, « max la plus basse » et « min la plus haute » si au moins 250 relevés sur 288 existent. Un cumul de pluie compte s'il manque au plus un jour dans le mois, ou douze dans l'année : en 2026, il en manque quelques-uns en août. Le vent est à lire avec prudence : voir les <a href="./capteurs.html" style="color:#8ecbff">capteurs</a>.</p>
+  </main>
+  <script src="./heure.js?v=1"></script>
+  <script src="./records.js?v=1"></script>
+  <script src="./alerte.js?v=4"></script>
+</body>
+</html>
