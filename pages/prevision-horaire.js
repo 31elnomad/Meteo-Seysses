@@ -852,13 +852,81 @@ function cloudCharts(variable, rows) {
     const legend = el("div", undefined, "legend");
     models.forEach(({ label, color }) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
     lines.append(legend);
+    // l'altitude demande le passage complet : chargé une fois, à la première demande
+    if (!rows.profiles) {
+        rows.profiles = {};
+        Promise.all(models.map(async model => { rows.profiles[model.key] = await loadProfile(model, rows); })).then(() => { if (currentRows === rows && chosen().cloud) drawVariable(); });
+    }
     const levels = models.map(model => {
+        if (rows.profiles[model.key]) return profileChart(model, rows, rows.profiles[model.key]);
         const card = dayChart(variable, CLOUD_LEVELS.map(([key, label]) => ({ label, color: "#e6e6e6", points: points(model, key) })), { ...options, title: `${model.label} : nuages par étage` });
         card.querySelector("h3").style.color = model.color;
         return card;
     });
-    levels[levels.length - 1].append(el("p", "Nuages bas : ciel gris, brouillard. Nuages hauts : voile, souvent peu gênant pour le soleil.", "note"));
-    return [lines, ...levels];
+    if (models.some(model => rows.profiles[model.key])) levels[levels.length - 1].append(el("p", "Altitude au-dessus de la mer, à 10 niveaux seulement : un brouillard ou un plafond bas peut passer inaperçu. Ces valeurs semblent déduites de l'humidité à chaque niveau ; elles ne correspondent pas toujours au total.", "note"));
+    const low = lowCloudChart(rows);
+    return [...levels, lines, ...(low ? [low] : [])];
+}
+
+// Nuages selon l'altitude : passage complet archivé (scripts/archive_modeles.py), compressé
+const PRESSURES = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200];
+async function loadProfile(model, rows) {
+    try {
+        const run = model.rows[0].passage, response = await fetch(`${MODELS_ROOT}/passages/${model.key}/${run.slice(0, 4)}/${run.slice(5, 7)}/${run.slice(0, 10)}_${run.slice(11, 13)}Z.csv.gz`);
+        if (!response.ok) return null;
+        const table = parseCsv(await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).text());
+        const at = new Map(table.map(row => [Date.parse(`${row.time.replace(" ", "T")}:00Z`), row]));
+        const pairs = rows.slice(0, 24).map(row => { const t = localTime(row.heure); return [at.get(t), at.get(t + HOUR)]; });
+        const levels = PRESSURES.map(level => {
+            const mean = name => pairs.map(([a, b]) => a && b && Number.isFinite(a[name]) && Number.isFinite(b[name]) ? (a[name] + b[name]) / 2 : null);
+            const heights = mean(`geopotential_height_${level}hPa`).filter(Number.isFinite);
+            return { cover: mean(`cloud_cover_${level}hPa`), height: heights.reduce((sum, z) => sum + z, 0) / heights.length / 1000 };
+        }).filter(({ cover, height }) => Number.isFinite(height) && cover.some(Number.isFinite));
+        return levels.length > 3 ? levels : null;
+    } catch { return null; }
+}
+
+// Une case par heure et par niveau ; dessous, la couverture totale
+function profileChart(model, rows, levels) {
+    const width = 420, top = 8, deep = 190, left = 46, right = 12, strip = 16, height = top + deep + 8 + strip + 28, ceiling = 12;
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${model.label} : nuages selon l'altitude` });
+    const slot = (width - left - right) / 24, py = z => top + (1 - Math.min(ceiling, Math.max(0, z)) / ceiling) * deep;
+    const cell = (i, y, h, value, label) => {
+        if (!Number.isFinite(value)) return;
+        const node = svgEl("rect", { x: left + i * slot, y, width: slot + 0.3, height: h, fill: cloudColor(value) });
+        node.append(svgEl("title", {}, `${Number(rows[i].heure.slice(11, 13))} h, ${label} : ${Math.round(value)} %`));
+        svg.append(node);
+    };
+    levels.forEach(({ cover, height: z }, k) => {
+        const low = k ? (levels[k - 1].height + z) / 2 : 0, high = k < levels.length - 1 ? (levels[k + 1].height + z) / 2 : ceiling;
+        cover.forEach((value, i) => cell(i, py(high), py(low) - py(high) + 0.3, value, `vers ${z.toFixed(1).replace(".", ",")} km`));
+    });
+    const text = (x, y, value, anchor = "end") => svg.append(svgEl("text", { x, y, "text-anchor": anchor, "font-size": 11, fill: "#b7c0ca" }, value));
+    [0, 3, 6, 9, 12].forEach(z => text(left - 6, py(z) + 4, `${z} km`));
+    const y = top + deep + 8;
+    model.rows.slice(0, 24).forEach((row, i) => cell(i, y, strip, row.CloudCover, "total"));
+    text(left - 6, y + 12, "Total");
+    for (let i = 0; i <= 24; i += 3) text(left + i * slot, height - 8, `${Number(rows[i % rows.length].heure.slice(11, 13))} h`, i === 24 ? "end" : "middle");
+    const at = (Date.now() - localTime(rows[0].heure)) / HOUR;
+    if (at > 0 && at < 24) svg.append(svgEl("line", { x1: left + at * slot, x2: left + at * slot, y1: top, y2: y + strip, stroke: "#ff5252", "stroke-width": 1.5, "stroke-dasharray": "3 3" }));
+    const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend"), heading = el("h3", `${model.label} : nuages selon l'altitude (%)`);
+    heading.style.color = model.color;
+    CLOUD_SCALE.forEach(([, color, label]) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
+    card.append(heading, svg, legend);
+    return card;
+}
+
+// AROME-PI ne prévoit que les nuages bas : ses réseaux, avec AROME et ARPEGE pour comparer
+function lowCloudChart(rows) {
+    if (!rows.runs || !rows.nowcast) return null;
+    const { runs, start, end } = rows.runs, low = { key: "CloudLow", label: "Nuages bas", unit: "%", digits: 0, cloud: true };
+    const pi = runs.pi.filter(run => run.points.some(p => p.t > start && p.t <= end && Number.isFinite(p.CloudLow)));
+    if (!pi.length) return null;
+    const others = rows.nowcast.models.filter(model => model.key !== "v11" && !hiddenModels.has(model.key)).map(model => ({ ...model, points: model.points.map(p => ({ ...p, to: p.from + HOUR })) }));
+    const card = dayChart(low, [...others, ...pi.map(run => ({ ...run, color: PI.color }))], { start, end, observed: [], obs5: [], title: "AROME-PI : nuages bas" });
+    card.querySelector("h3").style.color = PI.color;
+    card.append(el("p", "Une ligne rose par réseau, toutes les 15 min. AROME-PI ne fournit que les nuages bas : ni le total, ni l'altitude. AROME et ARPEGE : leurs nuages bas, dernier réseau disponible à chaque heure.", "note"));
+    return card;
 }
 
 function drawVariable() {

@@ -24,7 +24,8 @@ HOURS = 6
 MODEL = "meteofrance_arome_france_hd_15min"  # maille de 1,3 km
 WIND = "meteofrance_seamless"  # le vent d'AROME-PI n'est fourni qu'à 2,5 km, par cet assemblage
 WIND_MODEL = "meteofrance_arome_france0025_15min"  # réseau correspondant, dans les métadonnées
-VARIABLES = {"Temperature": "temperature_2m", "Humidity": "relative_humidity_2m", "GustStrength": "wind_gusts_10m", "Rain": "precipitation"}
+VARIABLES = {"Temperature": "temperature_2m", "Humidity": "relative_humidity_2m", "GustStrength": "wind_gusts_10m", "Rain": "precipitation",
+             "CloudLow": "cloud_cover_low"}  # seul étage de nuages fourni par AROME-PI
 WIND_VARIABLES = {"WindStrength": "wind_speed_10m", "WindAngle": "wind_direction_10m"}
 
 
@@ -77,10 +78,11 @@ def path_of(run):
 
 def save(run, table):
     """Enregistre un réseau s'il est complet."""
-    if table is None or len(table.columns) < 6 or table.iloc[1:].isna().any().any():
+    needed = None if table is None else table.drop(columns="CloudLow", errors="ignore")  # la nébulosité peut manquer
+    if needed is None or len(needed.columns) < 6 or needed.iloc[1:].isna().any().any():
         print(f"{run:%d/%m %H} UTC : réseau absent ou incomplet")
         return
-    table = table.round({"Temperature": 1, "Humidity": 0, "GustStrength": 1, "Rain": 2, "WindStrength": 1, "WindAngle": 0})
+    table = table.round({"Temperature": 1, "Humidity": 0, "GustStrength": 1, "Rain": 2, "WindStrength": 1, "WindAngle": 0, "CloudLow": 0})
     table.insert(0, "heure", table.index.tz_localize("UTC").tz_convert("Europe/Paris").strftime("%Y-%m-%d %H:%M"))
     path_of(run).parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(path_of(run), index=False)
@@ -100,7 +102,7 @@ def main():
     # réseaux manqués depuis 36 h, parmi ceux qu'Open-Meteo conserve
     for back in range(1, 37):
         old = run - pd.Timedelta(hours=back)
-        if old.hour % 3 == 0 and not path_of(old).exists():
+        if old.hour % 3 == 0 and not (path_of(old).exists() and "CloudLow" in path_of(old).read_text()[:200]):
             try:
                 save(old, fetch_old(old))
             except OSError as error:  # le dernier réseau est déjà enregistré : on n'échoue pas pour un ancien
