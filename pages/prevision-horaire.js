@@ -842,7 +842,7 @@ function drawVariable() {
     if (!rows) return;
     const variable = chosen();
     const draw = () => {
-        const sources = scenarioSources(variable, rows), nowcast = rows.nowcast && variable.key !== "Temperature" && nowcastChart(variable, rows, rows.nowcast); // température : les réseaux sont dans la grille
+        const sources = scenarioSources(variable, rows), nowcast = rows.nowcast && variable.bars && nowcastChart(variable, rows, rows.nowcast); // autres variables : les réseaux sont dans la grille
         const strip = rows.runs && runStrip(variable, rows.runs);
         chartsEl.replaceChildren(...[nowcast, variable.bars && rows.nowcast && nowcastTotals(rows.nowcast), strip].filter(Boolean), ...(!hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
             : variable.angle ? [directionChart(rows)]
