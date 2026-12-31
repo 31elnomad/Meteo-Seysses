@@ -417,29 +417,48 @@ async function loadNowcast(rows) {
         const runs = all.filter(run => run.t + 6 * hour > start && run.t < end);
         const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
         const days = [...new Set([day(start), day(end)])];
-        await Promise.all(days.map(loadObservations));
-        return runs.length ? { runs, start, end, obs5: days.flatMap(name => fiveCache[name] || []) } : null;
+        const [models] = await Promise.all([loadLatestModels(start, end), ...days.map(loadObservations)]);
+        return runs.length ? { runs, models, start, end, obs5: days.flatMap(name => fiveCache[name] || []) } : null;
     } catch { return null; }
 }
 
+// AROME et ARPEGE sur la même fenêtre : pour chaque heure, le dernier réseau disponible à ce moment-là
+async function loadLatestModels(start, end) {
+    const two = value => String(value).padStart(2, "0"), issues = [];
+    for (let t = start - 3 * 3600000; t <= Math.min(end, Date.now()); t += 3600000) { // émissions toutes les 3 h, heure de Paris
+        const d = new Date(t);
+        if (d.getHours() % 3 === 0) issues.push({ t, path: `${d.getFullYear()}/${two(d.getMonth() + 1)}/${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}.csv` });
+    }
+    const found = await Promise.all(NWP.map(async model => {
+        const files = await Promise.all(issues.map(({ path }) => fetch(`${MODELS_ROOT}/${model.key}/${path}`, { cache: "no-cache" }).then(response => response.ok ? response.text() : null).catch(() => null)));
+        const hours = new Map(); // une émission plus récente remplace la précédente à partir de son heure
+        files.forEach(text => text && parseCsv(text).forEach(row => { const from = new Date(row.heure.replace(" ", "T")).getTime(); hours.set(from, { ...row, from, t: from + 1800000 }); }));
+        return { ...model, points: [...hours.values()].filter(p => p.t >= start && p.t <= end).sort((a, b) => a.t - b.t) };
+    }));
+    return found.filter(model => model.points.length);
+}
+
 // Tous les réseaux d'AROME-PI superposés : le plus récent en gras, les anciens plus pâles
-function nowcastChart(variable, rows, { runs, start, end, obs5 }) {
+function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 }) {
     if (!runs.some(run => run.points.some(point => Number.isFinite(point[variable.key])))) return null;
     const hour = 3600000, two = value => String(value).padStart(2, "0"), clock = t => `${new Date(t).getHours()} h ${two(new Date(t).getMinutes())}`, short = t => `${new Date(t).getHours()} h`;
     const name = variable.label.replace(" (maximum horaire)", "").replace(" horaire", "").toLowerCase(), title = `AROME-PI sur 24 h : ${name}`;
     const last = runs[runs.length - 1], inside = t => t >= start && t <= end;
+    const models = known.filter(model => !hiddenModels.has(model.key) && model.points.some(p => Number.isFinite(p[variable.key])));
+    const about = models.length ? ` ${models.map(model => model.label).join(" et ")} : à chaque heure, le dernier réseau disponible.` : "";
     const count = `${runs.length} réseau${runs.length > 1 ? "x" : ""}, un par heure quand tout est reçu ; le dernier est parti à ${short(last.t)}.`;
     if (variable.angle) {
         const at = t => (t - start) / hour;
         const observed = Array.from({ length: 25 }, (_, i) => obs5.filter(o => Math.abs(o.t - start - i * hour) <= 300000 && Number.isFinite(o.WindAngle) && o.WindStrength >= MIN_WIND_VECTOR)[0])
             .map((o, i) => o && { at: i, angle: o.WindAngle, title: clock(o.t) }).filter(Boolean);
         const card = arrowChart(title, [{ label: "Observé", color: "#ffffff", angles: observed, observed: true },
+            ...models.map(model => ({ label: model.label, color: model.color, angles: model.points.map(p => ({ at: at(p.t), angle: p.WindAngle, title: clock(p.t) })) })),
             ...runs.map(run => ({ label: `de ${short(run.t)}`, color: PI.color, angles: run.points.filter((p, i) => i % 4 === 0 && inside(p.t)).map(p => ({ at: at(p.t), angle: p.WindAngle, title: clock(p.t) })) }))],
         25, Array.from({ length: 9 }, (_, i) => [i * 3, short(start + i * 3 * hour)]));
-        card.append(el("p", `Une ligne par réseau. ${count}`, "note"));
+        card.append(el("p", `Une ligne par réseau d'AROME-PI. ${count}${about}`, "note"));
         return card;
     }
-    const width = 420, bars = variable.bars, line = 13, margin = { top: 14, right: 10, bottom: 28, left: bars ? 52 : 36 }, height = bars ? margin.top + (runs.length + 1) * line + 4 + margin.bottom : 280;
+    const width = 420, bars = variable.bars, line = 13, margin = { top: 14, right: 10, bottom: 28, left: bars ? 52 : 36 }, height = bars ? margin.top + (runs.length + models.length + 1) * line + 4 + margin.bottom : 280;
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title }), px = t => margin.left + (t - start) / (end - start) * (width - margin.left - margin.right);
     const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend");
     const add = (label, color) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); };
@@ -452,11 +471,11 @@ function nowcastChart(variable, rows, { runs, start, end, obs5 }) {
         // une ligne par réseau, une case par quart d'heure : une averse bien prévue reste à la même place d'une ligne à l'autre
         const scale = [[0.05, "#4a4f8f", "0,1"], [0.2, "#4da3ff", "0,2"], [0.5, "#40e0b0", "0,5"], [1, "#ffd54f", "1"], [2, "#ff5252", "2 mm et plus"]];
         const color = value => scale.filter(([low]) => value >= low).pop()?.[1];
-        const row = (y, label, cells, observed) => {
+        const row = (y, label, cells, observed, tint = PI.color, step = PI.step) => {
             svg.append(svgEl("rect", { x: observed ? margin.left : px(Math.max(start, cells.from)), width: observed ? width - margin.left - margin.right : px(Math.min(end, cells.to)) - px(Math.max(start, cells.from)), y: y + 1, height: line - 2, fill: "#3a434d" }),
-                svgEl("text", { x: 4, y: y + line - 3, "font-size": 10.5, fill: observed ? "#fff" : PI.color }, label));
+                svgEl("text", { x: 4, y: y + line - 3, "font-size": 10.5, fill: observed ? "#fff" : tint }, label));
             cells.list.filter(p => p.t > start && p.t <= end && color(p.value)).forEach(p => {
-                const cell = svgEl("rect", { x: px(p.t - PI.step), width: px(p.t) - px(p.t - PI.step), y: y + 1, height: line - 2, fill: color(p.value) });
+                const cell = svgEl("rect", { x: px(Math.max(start, p.t - step)), width: px(p.t) - px(Math.max(start, p.t - step)), y: y + 1, height: line - 2, fill: color(p.value) });
                 cell.append(svgEl("title", {}, `${clock(p.t)}, ${label} : ${p.value.toFixed(1).replace(".", ",")} mm en 15 min`));
                 svg.append(cell);
             });
@@ -464,24 +483,28 @@ function nowcastChart(variable, rows, { runs, start, end, obs5 }) {
         const seen = {};
         obs5.filter(o => inside(o.t) && Number.isFinite(o.Rain5)).forEach(o => { const t = start + Math.ceil((o.t - start) / PI.step) * PI.step; seen[t] = (seen[t] || 0) + o.Rain5; });
         row(margin.top, "Observé", { list: Object.entries(seen).map(([t, value]) => ({ t: Number(t), value })) }, true);
-        runs.forEach((run, i) => row(margin.top + 4 + (i + 1) * line, `de ${short(run.t)}`, { from: run.t, to: run.t + 6 * hour, list: run.points.map(p => ({ t: p.t, value: p.Rain })) }));
+        // AROME et ARPEGE : pluie horaire, ramenée à 15 min pour garder la même échelle de couleurs
+        models.forEach((model, i) => row(margin.top + 4 + (i + 1) * line, model.label, { from: start, to: end, list: model.points.map(p => ({ t: p.from + hour, value: p.Rain / 4 })) }, false, model.color, hour));
+        runs.forEach((run, i) => row(margin.top + 4 + (i + 1 + models.length) * line, `de ${short(run.t)}`, { from: run.t, to: run.t + 6 * hour, list: run.points.map(p => ({ t: p.t, value: p.Rain })) }));
         grid();
         scale.forEach(([, shade, label]) => add(label, shade));
         const total = last.points.slice(1).reduce((sum, p) => sum + (p.Rain || 0), 0);
-        card.append(el("h3", `${title} (mm en 15 min)`), svg, legend, el("p", `Une ligne par réseau : si une averse reste à la même place d'une ligne à l'autre, la prévision est stable. ${count} Il prévoit ${total.toFixed(1).replace(".", ",")} mm en 6 h.`, "note"));
+        card.append(el("h3", `${title} (mm en 15 min)`), svg, legend, el("p", `Rose : une ligne par réseau ; si une averse reste à la même place d'une ligne à l'autre, la prévision est stable. ${count} Il prévoit ${total.toFixed(1).replace(".", ",")} mm en 6 h.${about}${about ? " Leur pluie est horaire, répartie sur 4 quarts d'heure." : ""}`, "note"));
         return card;
     }
     // V1.1 : moyenne (ou maximum) de l'heure, placée au milieu de l'heure
     const ours = rows.map(row => ({ t: new Date(row.heure.replace(" ", "T")).getTime() + hour / 2, value: row[variable.key] })).filter(p => inside(p.t) && Number.isFinite(p.value));
     const seen = obs5.map(o => ({ t: o.t, value: o[variable.key] })).filter(p => inside(p.t) && Number.isFinite(p.value));
     const curves = runs.map(run => ({ t: run.t, list: run.points.map(p => ({ t: p.t, value: p[variable.key] })).filter(p => inside(p.t) && Number.isFinite(p.value)) })).filter(run => run.list.length);
-    const values = [...curves.flatMap(run => run.list), ...ours, ...seen].map(p => p.value);
+    const others = models.map(model => ({ ...model, list: model.points.map(p => ({ t: p.t, value: p[variable.key] })).filter(p => Number.isFinite(p.value)) }));
+    const values = [...curves.flatMap(run => run.list), ...others.flatMap(model => model.list), ...ours, ...seen].map(p => p.value);
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable), py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     grid();
     const draw = (list, attrs, label) => { const node = svgEl("polyline", { points: list.map(p => `${px(p.t)},${py(p.value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }); if (label) node.append(svgEl("title", {}, label)); svg.append(node); };
     curves.slice(0, -1).forEach((run, i) => draw(run.list, { stroke: PI.color, "stroke-width": 1.3, opacity: 0.45 + 0.35 * i / Math.max(1, curves.length - 1) }, `Réseau de ${short(run.t)}`));
+    others.forEach(model => draw(model.list, { stroke: model.color, "stroke-width": 1.8, "stroke-dasharray": model.dash }, model.label));
     if (ours.length) draw(ours, { stroke: FORECAST_COLOR, "stroke-width": 2 }, "V1.1");
     if (seen.length) { draw(seen, { stroke: "#252b33", "stroke-width": 4 }); draw(seen, { stroke: "#fff", "stroke-width": 1.8 }); }
     const latest = curves[curves.length - 1];
@@ -489,9 +512,10 @@ function nowcastChart(variable, rows, { runs, start, end, obs5 }) {
     draw(latest.list, { stroke: PI.color, "stroke-width": 2.8 }, `Réseau de ${short(latest.t)}`);
     add(`Dernier réseau (${short(latest.t)})`, PI.color);
     if (curves.length > 1) add("Réseaux précédents", "#b35583");
+    others.forEach(model => add(model.label, model.color));
     if (ours.length) add("V1.1", FORECAST_COLOR);
     if (seen.length) add("Observations", "#fff");
-    card.append(el("h3", `${title} (${variable.unit})`), svg, legend, el("p", `Chaque réseau prévoit 6 h. ${count}${variable.key === "GustStrength" ? " Rafales : maximum en 15 min pour AROME-PI, maximum de l'heure pour la V1.1." : ""}`, "note"));
+    card.append(el("h3", `${title} (${variable.unit})`), svg, legend, el("p", `Chaque réseau d'AROME-PI prévoit 6 h. ${count}${about}${variable.key === "GustStrength" ? " Rafales : maximum en 15 min pour AROME-PI, maximum de l'heure pour la V1.1." : ""}`, "note"));
     return card;
 }
 
