@@ -184,7 +184,9 @@ function chart(variable, rows) {
     });
     if (margin80) {
         const edge = list => list.map((value, i) => `${px(i)},${py(value)}`);
-        svg.append(svgEl("polygon", { points: [...edge(margin80.haut), ...edge(margin80.bas).reverse()].join(" "), fill: FORECAST_COLOR, opacity: 0.2 }));
+        // avec l'ensemble, la marge n'a que ses contours : les deux couleurs ne se mélangent pas
+        if (band.length) [margin80.haut, margin80.bas].forEach(list => svg.append(svgEl("polyline", { points: edge(list).join(" "), fill: "none", stroke: FORECAST_COLOR, "stroke-width": 1.4, "stroke-dasharray": "5 4" })));
+        else svg.append(svgEl("polygon", { points: [...edge(margin80.haut), ...edge(margin80.bas).reverse()].join(" "), fill: FORECAST_COLOR, opacity: 0.2 }));
     }
     if (band.length) {
         const edge = value => band.map(point => `${px(point.x)},${py(value(point))}`);
@@ -371,6 +373,42 @@ async function loadEnsemble(rows) {
     } catch { return null; }
 }
 
+// Dispersion toutes les 3 h : la marge de la V1.1 et les scénarios de l'ensemble côte à côte, avec l'observation
+function dispersionChart(variable, rows) {
+    const margin80 = rows.margins && !hiddenModels.has("marge") ? rows.margins[variable.key] : null;
+    const points = rows.ensemble.bands[variable.key].map(point => ({ ...point, i: Math.round(point.x + 0.5) })).filter(point => rows[point.i]);
+    const width = 420, height = 210, margin = { top: 14, right: 10, bottom: 28, left: 46 };
+    const seen = point => rows[point.i].obs && Number.isFinite(rows[point.i].obs[variable.key]) ? rows[point.i].obs[variable.key] : null;
+    const values = points.flatMap(point => [...point.fan[0], rows[point.i][variable.key], seen(point), ...(margin80 ? [margin80.bas[point.i], margin80.haut[point.i]] : [])]).filter(Number.isFinite);
+    const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
+    const slot = (width - margin.left - margin.right) / points.length, shift = Math.min(slot * 0.2, 12), box = Math.min(slot * 0.26, 14);
+    const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : dispersion de la V1.1 et de PE-AROME toutes les 3 h` });
+    ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
+        svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
+    const text = value => value.toFixed(variable.digits);
+    points.forEach((point, k) => {
+        const x = margin.left + (k + 0.5) * slot, draw = (at, color, low, high, middle, title) => {
+            const group = svgEl("g", {});
+            group.append(svgEl("title", {}, title));
+            if (low !== null) group.append(svgEl("rect", { x: at - box / 2, width: box, y: py(high), height: Math.max(1, py(low) - py(high)), fill: color, opacity: 0.5 }));
+            group.append(svgEl("line", { x1: at - box * 0.75, x2: at + box * 0.75, y1: py(middle), y2: py(middle), stroke: color, "stroke-width": 2.5 }));
+            svg.append(group);
+        };
+        const forecast = rows[point.i][variable.key], [low, high] = margin80 ? [margin80.bas[point.i], margin80.haut[point.i]] : [null, null];
+        draw(x - shift, FORECAST_COLOR, low, high, forecast, `${point.heure} : V1.1 ${text(forecast)} ${variable.unit}${margin80 ? ` (${text(low)} à ${text(high)})` : ""}`);
+        svg.append(svgEl("line", { x1: x + shift, x2: x + shift, y1: py(point.fan[0][1]), y2: py(point.fan[0][0]), stroke: ENSEMBLE.color, "stroke-width": 1.4 }));
+        draw(x + shift, ENSEMBLE.color, ...point.fan[1], point.median, `${point.heure} : PE-AROME ${text(point.median)} ${variable.unit} (${point.fan[1].map(text).join(" à ")})`);
+        const value = seen(point);
+        if (value !== null) svg.append(svgEl("circle", { cx: x, cy: py(value), r: 3.5, fill: "#fff", stroke: "#252b33", "stroke-width": 1 }));
+        svg.append(svgEl("text", { x, y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${Number(point.heure.slice(11, 13))} h`));
+    });
+    const card = el("article", undefined, "chart");
+    card.append(el("h3", `${variable.label} : dispersion (${variable.unit})`), svg,
+        el("p", "Orange : V1.1, violet : PE-AROME. Barre épaisse : 8 cas sur 10. Trait horizontal : prévision ou médiane. Trait fin : scénarios extrêmes. Point blanc : observation.", "note"));
+    return card;
+}
+
 // Cumul à la fin de chaque heure ; le point H+24 ouvre l'heure suivante et n'ajoute rien, comme dans le bilan.
 // Le cumul observé s'arrête à la première heure manquante.
 function addRainTotals(rows) {
@@ -444,7 +482,7 @@ function showSeries(rows, redraw) {
     seriesEl.replaceChildren(
         item("Notre prévision", FORECAST_COLOR), item("Observations", "#fff"),
         ...(rows.margins ? [toggle("marge", "Marge d'erreur (8 cas sur 10)", FORECAST_COLOR)] : []),
-        ...(rows.ensemble ? [toggle(ENSEMBLE.key, `PE-AROME, température : 25 scénarios, du plus rare (pâle) au plus central (foncé) (réseau parti le ${rows.ensemble.depart.slice(8, 10)}/${rows.ensemble.depart.slice(5, 7)} à ${Number(rows.ensemble.depart.slice(11, 13))} h)`, ENSEMBLE.color)] : []),
+        ...(rows.ensemble ? [toggle(ENSEMBLE.key, `PE-AROME, 25 scénarios (parti le ${rows.ensemble.depart.slice(8, 10)}/${rows.ensemble.depart.slice(5, 7)} à ${Number(rows.ensemble.depart.slice(11, 13))} h)`, ENSEMBLE.color)] : []),
         ...rows.models.map(model => toggle(model.key, `${model.label} (passage du ${runText(model.rows[0].passage)})`, model.color)));
     if (!rows.models.length) seriesEl.append(el("span", "AROME et ARPEGE ne sont pas disponibles pour cette prévision.", "note"));
 }
@@ -464,7 +502,8 @@ async function showForecast(path) {
     addRainTotals(rows);
     const shown = VARIABLES.filter(variable => hasVariable(rows, variable));
     const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
-    const redraw = () => chartsEl.replaceChildren(...shown.map(variable => variable.angle ? directionChart(rows) : chart(variable, rows)), rainTotalChart(rows));
+    const redraw = () => chartsEl.replaceChildren(...shown.flatMap(variable => variable.angle ? [directionChart(rows)] : [chart(variable, rows),
+        ...(rows.ensemble && !hiddenModels.has(ENSEMBLE.key) && (rows.ensemble.bands[variable.key] || []).length ? [dispersionChart(variable, rows)] : [])]), rainTotalChart(rows));
     showSeries(rows, redraw);
     redraw();
     tableEl.replaceChildren(dataTable(
