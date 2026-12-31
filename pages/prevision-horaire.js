@@ -8,6 +8,8 @@ const NWP = [
     { key: "arpege", label: "ARPEGE", color: "#40e0b0", dash: "2 3" }
 ];
 const FORECAST_COLOR = "#ff8c1a"; // notre prévision, identique sur tous les graphiques
+// Prévision immédiate de Météo-France (scripts/arome_pi.py) : 6 h, toutes les 15 min, un réseau par heure
+const PI = { label: "AROME-PI", color: "#ff6fae" };
 const VARIABLES = [
     { key: "Temperature", label: "Température", unit: "°C", digits: 1 },
     { key: "Humidity", label: "Humidité", unit: "%", digits: 0 },
@@ -388,6 +390,73 @@ async function loadEnsemble(rows) {
 // moustaches jusqu'aux scénarios extrêmes. La V1.1 a une boîte par heure (moyenne de H à H+1, au milieu de l'heure),
 // PE-AROME une toutes les 3 h (valeur à l'instant H, sur le trait de l'heure). Observations toutes les 5 min.
 // sources : voir scenarioChart
+// Dernier réseau d'AROME-PI, montré seulement s'il commence pendant la prévision affichée et n'est pas terminé
+async function loadNowcast(rows) {
+    try {
+        const latest = await fetch(`${MODELS_ROOT}/arome-pi/dernier.json`, { cache: "no-cache" }).then(response => response.json());
+        const response = await fetch(`${MODELS_ROOT}/arome-pi/${latest.fichier}`, { cache: "no-cache" });
+        if (!response.ok) return null;
+        const points = parseCsv(await response.text()).map(row => ({ ...row, t: new Date(row.heure.replace(" ", "T")).getTime() }));
+        const start = new Date(rows[0].heure.replace(" ", "T")).getTime();
+        if (points[0].t < start - 3600000 || points[0].t > start + 24 * 3600000 || points[points.length - 1].t < Date.now()) return null;
+        await Promise.all([...new Set(points.map(point => point.heure.slice(0, 10)))].map(loadObservations));
+        const obs5 = [...new Set(points.map(point => point.heure.slice(0, 10)))].flatMap(day => fiveCache[day] || []);
+        return { points, obs5, run: latest.reseau };
+    } catch { return null; }
+}
+
+// Les 6 prochaines heures : AROME-PI toutes les 15 min, notre prévision et les relevés
+function nowcastChart(variable, rows, { points, obs5, run }) {
+    const quarter = 900000, t0 = points[0].t, t1 = points[points.length - 1].t, hour = t => new Date(t).getHours();
+    const clock = t => new Date(t).toTimeString().slice(0, 5).replace(":", " h ");
+    const title = `6 prochaines heures : ${variable.label.replace(" (maximum horaire)", "").replace(" horaire", "").toLowerCase()}`;
+    if (!points.some(point => Number.isFinite(point[variable.key]))) return null;
+    // V1.1 : moyenne (ou maximum) de l'heure, placée au milieu de l'heure
+    const ours = rows.map(row => ({ t: new Date(row.heure.replace(" ", "T")).getTime() + 1800000, value: row[variable.key] })).filter(p => p.t >= t0 && p.t <= t1 && Number.isFinite(p.value));
+    const seen = obs5.map(o => ({ t: o.t, value: o[variable.key], speed: o.WindStrength })).filter(p => p.t >= t0 && p.t <= t1 && Number.isFinite(p.value));
+    if (variable.angle) {
+        const slot = t => (t - t0) / (2 * quarter), half = points.filter((_, i) => i % 2 === 0);
+        const observed = half.map(({ t }) => seen.filter(o => Math.abs(o.t - t) <= 300000 && o.speed >= MIN_WIND_VECTOR)[0]).map((o, at) => o && { at, angle: o.value, title: clock(o.t) }).filter(Boolean);
+        return arrowChart(title, [{ label: "Observé", color: "#ffffff", angles: observed, observed: true },
+            { label: "PI", color: PI.color, angles: half.map((p, at) => ({ at, angle: p.WindAngle, title: clock(p.t) })) },
+            { label: "V1.1", color: FORECAST_COLOR, angles: ours.map(p => ({ at: slot(p.t), angle: p.value, title: clock(p.t) })) }],
+        half.length, half.map((p, at) => [at, `${hour(p.t)} h`]).filter((_, at) => at % 2 === 0));
+    }
+    const width = 420, height = 230, margin = { top: 14, right: 10, bottom: 28, left: 36 };
+    const forecast = points.map(p => ({ t: p.t, value: p[variable.key] })).filter(p => Number.isFinite(p.value));
+    const values = [...forecast, ...(variable.bars ? [{ value: 0 }] : [...ours, ...seen])].map(p => p.value);
+    const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
+    const px = t => margin.left + (t - t0) / (t1 - t0) * (width - margin.left - margin.right), py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title });
+    ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
+        svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
+    points.filter((_, i) => i % 4 === 0).forEach(({ t }) => svg.append(svgEl("line", { x1: px(t), x2: px(t), y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }),
+        svgEl("text", { x: px(t), y: height - 8, "text-anchor": t === t1 ? "end" : "middle", "font-size": 11, fill: "#b7c0ca" }, `${hour(t)} h`)));
+    const tip = (node, p) => { node.append(svgEl("title", {}, `${clock(p.t)}, ${PI.label} : ${p.value.toFixed(variable.digits)} ${variable.unit}`)); return node; };
+    const line = (list, attrs) => svg.append(svgEl("polyline", { points: list.map(p => `${px(p.t)},${py(p.value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }));
+    if (variable.bars) {
+        const slot = px(t0 + quarter) - px(t0);
+        forecast.slice(1).filter(p => p.value > 0).forEach(p => svg.append(tip(svgEl("rect", { x: px(p.t) - slot * 0.92, width: slot * 0.84, y: py(p.value), height: py(0) - py(p.value), fill: PI.color }), p)));
+    } else {
+        line(forecast, { stroke: PI.color, "stroke-width": 2.2 });
+        if (ours.length) line(ours, { stroke: FORECAST_COLOR, "stroke-width": 2 });
+        if (seen.length) line(seen, { stroke: "#fff", "stroke-width": 1.6 });
+        forecast.forEach(p => svg.append(tip(svgEl("circle", { cx: px(p.t), cy: py(p.value), r: 2.4, fill: PI.color }), p)));
+    }
+    if (Date.now() > t0 && Date.now() < t1) svg.append(svgEl("line", { x1: px(Date.now()), x2: px(Date.now()), y1: margin.top, y2: height - margin.bottom, stroke: "#8ecbff", "stroke-dasharray": "3 3" }));
+    const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend");
+    [[`${PI.label} ${run}`, PI.color], ...(variable.bars ? [] : [["V1.1", FORECAST_COLOR], ...(seen.length ? [["Observations", "#fff"]] : [])])].forEach(([name, color]) => {
+        const item = el("span", name, "legend-item");
+        item.style.setProperty("--c", color);
+        legend.append(item);
+    });
+    const total = forecast.slice(1).reduce((sum, p) => sum + p.value, 0);
+    const detail = variable.bars ? `Pluie tombée en 15 min. Total sur 6 h : ${total.toFixed(1).replace(".", ",")} mm.`
+        : variable.key === "GustStrength" ? "AROME-PI : rafale maximale en 15 min ; V1.1 : maximum de l'heure." : "Un point toutes les 15 min.";
+    card.append(el("h3", `${title} (${variable.unit})`), svg, legend, el("p", `${detail} Trait pointillé : maintenant.`, "note"));
+    return card;
+}
+
 function boxChart(variable, rows, sources) {
     const quantile = (sorted, q) => { const at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
     const boxes = sources.flatMap(source => source.points.map(({ x, members }) => {
@@ -571,8 +640,8 @@ function drawVariable() {
     if (!rows) return;
     const variable = chosen();
     const draw = () => {
-        const sources = scenarioSources(variable, rows);
-        chartsEl.replaceChildren(...(!hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
+        const sources = scenarioSources(variable, rows), nowcast = rows.nowcast && nowcastChart(variable, rows, rows.nowcast);
+        chartsEl.replaceChildren(...(nowcast ? [nowcast] : []), ...(!hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
             : variable.angle ? [directionChart(rows)]
                 : [chart(variable, rows), ...(variable.bars ? [rainTotalChart(rows)] : []), ...sources.map((source, _, all) => scenarioChart(variable, rows, source, all)),
                     ...(sources.length ? [boxChart(variable, rows, sources)] : [])]));
@@ -592,11 +661,12 @@ async function showForecast(path) {
     if (!response.ok) throw new Error(`Prévision introuvable (${path}).`);
     const rows = parseCsv(await response.text());
     showSummary(rows);
-    const [models, margins, ensemble] = await Promise.all([loadModels(path, rows), loadMargins(path, rows), loadEnsemble(rows), attachObservations(rows)]);
+    const [models, margins, ensemble, nowcast] = await Promise.all([loadModels(path, rows), loadMargins(path, rows), loadEnsemble(rows), loadNowcast(rows), attachObservations(rows)]);
     if (request !== latestRequest) return; // une autre prévision a été choisie entre-temps
     rows.models = models;
     rows.margins = margins;
     rows.ensemble = ensemble;
+    rows.nowcast = nowcast;
     addRainTotals(rows);
     currentRows = rows;
     drawVariable();
