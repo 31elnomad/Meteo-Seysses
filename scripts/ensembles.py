@@ -1,4 +1,6 @@
-"""Ensemble PE-AROME (Météo-France) à Seysses : 25 scénarios de température, une échéance toutes les 3 h.
+"""Ensemble PE-AROME (Météo-France) à Seysses : 25 scénarios, une échéance toutes les 3 h.
+
+Variables : température, humidité, pression, vent (force et direction) et pluie (cumul des 3 h précédant l'échéance).
 
 Un fichier par réseau (3, 9, 15 et 21 h UTC) : data/modeles/pe-arome/AAAA/MM/AAAA-MM-JJ_HHZ.json, avec les heures
 en heure de Paris et, pour chaque échéance, la valeur de chaque scénario. index.json donne la liste des réseaux.
@@ -27,10 +29,21 @@ API = "https://public-api.meteofrance.fr/public/pearome/1.0/wcs/MF-NWP-HIGHRES-P
 LAT, LON = 43.50, 1.31  # Seysses (approximatif)
 MEMBERS = 25  # contrôle et 24 scénarios perturbés
 MIN_MEMBERS = 15  # en dessous, le réseau n'est pas enregistré
-LEADS = range(3, 37, 3)  # h
+LEADS = range(6, 37, 3)  # h : une prévision utilise un réseau parti au moins 5 h avant
 DELAY = 4  # h : délai au bout duquel un réseau est supposé publié
 WORKERS = 3
-VARIABLES = {"Temperature": ("TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND", "&subset=height(2)", lambda v: v - 273.15)}
+HEIGHT = "__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND"
+# champs demandés : (couverture, fin de son nom, hauteur, conversion)
+FIELDS = {
+    "Temperature": ("TEMPERATURE" + HEIGHT, "", 2, lambda v: v - 273.15),
+    "Rain": ("TOTAL_PRECIPITATION__GROUND_OR_WATER_SURFACE", "_PT3H", None, lambda v: max(0.0, v)),
+    "u": ("U_COMPONENT_OF_WIND" + HEIGHT, "", 10, lambda v: 3.6 * v),
+    "v": ("V_COMPONENT_OF_WIND" + HEIGHT, "", 10, lambda v: 3.6 * v),
+    "Humidity": ("RELATIVE_HUMIDITY" + HEIGHT, "", 2, lambda v: min(100.0, max(0.0, v))),
+    "Pressure": ("PRESSURE__MEAN_SEA_LEVEL", "", None, lambda v: v / 100),
+}
+# variables enregistrées et champs nécessaires, dans l'ordre de téléchargement
+VARIABLES = {"Temperature": ("Temperature",), "Rain": ("Rain",), "Wind": ("u", "v"), "Humidity": ("Humidity",), "Pressure": ("Pressure",)}
 
 
 def value(message):
@@ -44,9 +57,10 @@ def value(message):
 
 def fetch(run, member, lead, column, key):
     """(statut, valeur) d'un champ découpé autour de la station."""
-    cover, extra, convert = VARIABLES[column]
+    cover, suffix, height, convert = FIELDS[column]
+    extra = f"&subset=height({height})" if height else ""
     valid = run + pd.Timedelta(hours=lead)
-    url = (f"{API.format(member=member)}?service=WCS&version=2.0.1&coverageid={cover}___{run:%Y-%m-%dT%H.00.00Z}"
+    url = (f"{API.format(member=member)}?service=WCS&version=2.0.1&coverageid={cover}___{run:%Y-%m-%dT%H.00.00Z}{suffix}"
            f"&subset=time({valid:%Y-%m-%dT%H:00:00Z}){extra}&subset=long({LON - 0.05:.2f},{LON + 0.05:.2f})"
            f"&subset=lat({LAT - 0.05:.2f},{LAT + 0.05:.2f})&format=application%2Fwmo-grib")
     try:
@@ -59,10 +73,10 @@ def fetch(run, member, lead, column, key):
         return 0, None
 
 
-def download(run, key, end, members=MEMBERS):
-    """{variable: [échéance][scénario]} avec les scénarios reçus en entier, ou None s'il y en a moins de MIN_MEMBERS.
+def download(run, fields, key, end, members=MEMBERS):
+    """{champ: [échéance][scénario]} avec les scénarios reçus en entier, ou None s'il y en a moins de MIN_MEMBERS.
     On avance scénario par scénario : si le temps manque, ceux déjà complets sont gardés."""
-    todo = [(member, lead, column) for member in range(members) for column in VARIABLES for lead in LEADS]
+    todo = [(member, lead, column) for member in range(members) for column in fields for lead in LEADS]
     found, tries, seen, shown = {}, Counter(), Counter(), time.monotonic()
     with ThreadPoolExecutor(WORKERS) as pool:
         while todo and time.monotonic() < end:
@@ -91,11 +105,21 @@ def download(run, key, end, members=MEMBERS):
                 time.sleep(61 - time.time() % 60)
             elif 0 in codes:
                 time.sleep(0.3)
-    whole = [member for member in range(members) if all((member, lead, column) in found for lead in LEADS for column in VARIABLES)]
-    print(f"{run:%d/%m %H} UTC : {len(whole)} scénarios complets, réponses {dict(seen)}", flush=True)
+    whole = [member for member in range(members) if all((member, lead, column) in found for lead in LEADS for column in fields)]
+    print(f"{run:%d/%m %H} UTC, {'+'.join(fields)} : {len(whole)} scénarios complets, réponses {dict(seen)}", flush=True)
     if len(whole) < min(MIN_MEMBERS, members):
         return None
-    return {column: [[found[(member, lead, column)] for member in whole] for lead in LEADS] for column in VARIABLES}
+    return {column: [[found[(member, lead, column)] for member in whole] for lead in LEADS] for column in fields}
+
+
+def store(content, variable, values):
+    """Ajoute une variable au contenu du réseau ; u et v donnent la force et la direction (d'où vient le vent)."""
+    if variable != "Wind":
+        content[variable] = values[variable]
+        return
+    u, v = np.array(values["u"]), np.array(values["v"])
+    content["WindStrength"] = np.hypot(u, v).round(1).tolist()
+    content["WindAngle"] = (np.degrees(np.arctan2(-u, -v)).round().astype(int) % 360).tolist()
 
 
 def paris(moment):
@@ -104,7 +128,7 @@ def paris(moment):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--minutes", type=float, default=30)
+    parser.add_argument("--minutes", type=float, default=100)
     parser.add_argument("--runs", type=int, default=2, help="nombre de réseaux récents à compléter")
     parser.add_argument("--members", type=int, default=MEMBERS, help="nombre de scénarios (moins pour un essai)")
     args = parser.parse_args()
@@ -116,16 +140,21 @@ def main():
     last = (now - pd.Timedelta(hours=DELAY + 3)).floor("6h") + pd.Timedelta(hours=3)
     for run in (last - pd.Timedelta(hours=6 * back) for back in range(args.runs)):
         path = OUT / f"{run:%Y}" / f"{run:%m}" / f"{run:%Y-%m-%d_%H}Z.json"
-        if path.exists():
-            continue
-        start = time.monotonic()
-        values = download(run, key, end, args.members)
-        if values is None:
-            continue
-        content = {"depart": paris(run), "heures": [paris(run + pd.Timedelta(hours=lead)) for lead in LEADS], **values}
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(content, separators=(",", ":")))
-        print(f"{path.name} : {np.size(values['Temperature'])} valeurs en {(time.monotonic() - start) / 60:.0f} min")
+        content = json.loads(path.read_text()) if path.exists() else None
+        hours = [paris(run + pd.Timedelta(hours=lead)) for lead in LEADS]
+        if content is None or content["heures"] != hours:
+            content = {"depart": paris(run), "heures": hours}
+        for variable, fields in VARIABLES.items():
+            if ("WindStrength" if variable == "Wind" else variable) in content:
+                continue
+            start = time.monotonic()
+            values = download(run, fields, key, end, args.members)
+            if values is None:
+                break
+            store(content, variable, values)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(content, separators=(",", ":")))  # une variable de plus à chaque fois
+            print(f"{path.name} : {variable} en {(time.monotonic() - start) / 60:.0f} min", flush=True)
     files = sorted(OUT.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.json"))
     if files:
         (OUT / "index.json").write_text(json.dumps([[json.loads(p.read_text())["depart"], str(p.relative_to(OUT))] for p in files]))

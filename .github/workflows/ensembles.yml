@@ -16,7 +16,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v5
         with:
@@ -28,7 +28,7 @@ jobs:
       - name: Télécharger les scénarios
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
-        run: python -u scripts/ensembles.py --minutes 35 --runs 2
+        run: python -u scripts/ensembles.py --minutes 110 --runs 2
       - name: Enregistrer dans le dépôt
         run: |
           [ -d data/modeles/pe-arome ] || exit 0
