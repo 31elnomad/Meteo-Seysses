@@ -239,8 +239,8 @@ function runScores(column, runs) {
 }
 
 // Comparaison avec AROME et ARPEGE, sur les mêmes prévisions et les mêmes heures
-const SOURCES = [["modele", "Modèle", "Modèle", "#ff8c1a", ""], ["arome", "AROME", "AROME", "#4da3ff", "7 3"],
-    ["arpege", "ARPEGE", "ARPEGE", "#40e0b0", "2 3"], ["persistance", "Persistance", "Persis.", "#b7c0ca", ""]];
+const SOURCES = [["modele", "Prévi V1.1", "V1.1", "#ff8c1a", ""], ["arome", "AROME", "AROME", "#4da3ff", "7 3"],
+    ["arpege", "ARPEGE", "ARPEGE", "#40e0b0", "2 3"]];
 const SOURCE_HEADERS = ["", ...SOURCES.map(([, , short]) => short)];
 // Une ligne de valeurs, la meilleure en vert
 function sourceRow(label, values, format, lowerIsBetter = true) {
@@ -255,14 +255,31 @@ const compareNote = data => {
     return `${data.forecasts.toLocaleString("fr-FR")} prévision${data.forecasts > 1 ? "s" : ""} terminée${data.forecasts > 1 ? "s" : ""} en commun, émise${data.forecasts > 1 ? "s" : ""} du ${day(data.debut)} au ${day(data.fin)}.`;
 };
 
+// Scores d'une source contre les observations : une ligne par variable, puis les valeurs sur 24 h
+const OBS_HEADERS = ["", "Biais", "RMSE", "MAE", "Corr."];
+const obsRow = (label, entry, digits) => [label, signed(entry.biais, digits), num(entry.rmse, digits), num(entry.mae, digits), num(entry.correlation, 2)];
+function againstObs(data, key) {
+    const rows = Object.entries(NAMES).flatMap(([column, [, unit]]) => {
+        const all = (data.horaire[column] || []).find(g => g.groupe === "0–24 h");
+        return all ? [obsRow(`${shortName(column)} (${unit})`, all[key], tableDigits(column))] : [];
+    });
+    const daily = Object.entries(data.journalier).map(([name, entry]) => obsRow(`${shortDaily(name)} (${DAILY[name][1]})`, entry[key], 1));
+    const hourly = table(OBS_HEADERS, rows), extremes = table(OBS_HEADERS, daily);
+    [hourly, extremes].forEach(node => node.classList.add("wrap-first"));
+    return daily.length ? [hourly, el("p", "Extrêmes et cumul sur 24 h :", "note"), extremes] : [hourly];
+}
+
 function showComparison(box, scores) {
     const data = scores.comparaison;
-    box.replaceChildren(el("h2", "Avec AROME et ARPEGE"));
+    box.replaceChildren(el("h2", "AROME et ARPEGE contre les observations"));
     if (!data) {
         box.append(el("p", "Pas encore de prévisions AROME et ARPEGE terminées pour cette période.", "note"));
         return;
     }
-    box.append(el("p", `Erreur (RMSE) de chaque source, la plus faible en vert. ${compareNote(data)}`, "note"));
+    box.append(el("p", `Prévu moins observé à la station, heure par heure, de 0 à 24 h. Biais : + si le modèle prévoit trop, − s'il prévoit trop peu. ${compareNote(data)}`, "note"),
+        el("h3", "AROME"), ...againstObs(data, "arome"), el("h3", "ARPEGE"), ...againstObs(data, "arpege"),
+        details("Prévi V1.1, sur les mêmes prévisions", ...againstObs(data, "modele")),
+        el("h2", "Les trois côte à côte"), el("p", "Erreur (RMSE) contre les observations, sur les mêmes prévisions et les mêmes heures. La plus faible est en vert.", "note"));
     const rows = Object.entries(NAMES).flatMap(([column, [label, unit]]) => {
         const all = (data.horaire[column] || []).find(g => g.groupe === "0–24 h");
         return all ? [rmseRow(`${label.replace(" (maximum horaire)", "").replace("Direction du vent", "Direction")} (${unit})`, all, column === "WindAngle" ? 0 : 1 + (column === "Rain"))] : [];
@@ -286,13 +303,18 @@ function variableComparison(column, data) {
     if (!groups.length) return [];
     const digits = digitsOf(column);
     const leads = Array.from({ length: 25 }, (_, lead) => ({ echeance: lead, ...Object.fromEntries(SOURCES.map(([key]) => [key, data.echeances[column][key][lead]])) }));
-    const nodes = [el("h3", "Avec AROME et ARPEGE"), el("p", `RMSE en ${unit}. ${compareNote(data)}`, "note"),
-        table(SOURCE_HEADERS, groups.map(g => rmseRow(g.groupe, g, digits))), leadChart(label, unit, leads, SOURCES.map(([key, name, , color, dash]) => [key, name, color, dash]))];
+    const nodes = [el("h3", "AROME et ARPEGE contre les observations"), el("p", `En ${unit}. ${compareNote(data)}`, "note"),
+        ...["arome", "arpege"].flatMap(key => [el("h3", key.toUpperCase()), table(OBS_HEADERS, groups.map(g => obsRow(g.groupe, g[key], digits)))]),
+        el("h3", "RMSE des trois, côte à côte"), table(SOURCE_HEADERS, groups.map(g => rmseRow(g.groupe, g, digits))), leadChart(label, unit, leads, SOURCES.map(([key, name, , color, dash]) => [key, name, color, dash]))];
     const kind = column === "Rain" ? "pluie" : column === "GustStrength" ? "rafales" : null;
     if (kind && data.evenements[kind]) {
-        const csi = c => detection(c).csi;
-        nodes.push(el("h3", "CSI, de 0 à 24 h"), table(SOURCE_HEADERS, Object.entries(data.evenements[kind]).map(([threshold, entry]) =>
-            sourceRow(`≥ ${threshold.replace(/\.0$/, "").replace(".", ",")} ${column === "Rain" ? "mm" : "km/h"}`, SOURCES.map(([key]) => csi(entry[key])), pct, false))));
+        nodes.push(...Object.entries(data.evenements[kind]).flatMap(([threshold, entry]) => {
+            const found = SOURCES.map(([key]) => detection(entry[key]));
+            const seen = entry.modele.hits + entry.modele.misses;
+            return [el("h3", `${column === "Rain" ? "Pluie" : "Rafale"} ≥ ${threshold.replace(/\.0$/, "").replace(".", ",")} ${column === "Rain" ? "mm/h" : "km/h"}, de 0 à 24 h`),
+                el("p", `${seen.toLocaleString("fr-FR")} heure${seen > 1 ? "s" : ""} concernée${seen > 1 ? "s" : ""} dans les observations de ces prévisions.`, "note"),
+                table(SOURCE_HEADERS, [sourceRow("Détectés", found.map(f => f.pod), pct, false), sourceRow("Fausses alertes", found.map(f => f.far), pct), sourceRow("CSI", found.map(f => f.csi), pct, false)])];
+        }));
     }
     return nodes;
 }
