@@ -23,6 +23,12 @@
     figure { margin: 18px 0; text-align: center; }
     figure svg { width: 100%; max-width: 760px; height: auto; background: #20262d; border: 1px solid #3b4652; border-radius: 8px; }
     figcaption { font-size: 14px; color: #9fb0c0; margin-top: 6px; }
+    .fiche th { width: 118px; font-weight: 600; vertical-align: top; }
+    .fiche code { overflow-wrap: anywhere; }
+    .toc { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .toc a { padding: 6px 12px; background: #252b33; border: 1px solid #3b4652; border-radius: 6px; text-decoration: none; font-size: 14px; }
+    details { margin: 16px 0; }
+    details > summary { cursor: pointer; padding: 10px 14px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; color: #8ecbff; }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } }
   </style>
 </head>
@@ -36,12 +42,49 @@
   </nav>
   <main>
     <h1>Méthode de prévision</h1>
-    <p>Les prévisions sont produites uniquement à partir des observations de la station Netatmo de Seysses, par une méthode statistique simple et transparente. Elles ne s'appuient ni sur un modèle météorologique physique ni sur des données externes.</p>
+    <p>Le site montre cinq prévisions différentes : la mienne, la <strong>V1.1</strong>, calculée seulement avec la station, et quatre de Météo-France. Les modèles de Météo-France servent à comparer : <strong>ils n'entrent pas dans le calcul de la V1.1</strong>.</p>
+    <p class="toc"><a href="#v11">1. V1.1</a><a href="#arome">2. AROME</a><a href="#arpege">3. ARPEGE</a><a href="#ensemble">4. PE-AROME</a><a href="#immediate">5. AROME-PI</a><a href="#scores">6. Scores</a><a href="#exemples">7. Exemples</a><a href="#archives">8. Archives</a></p>
 
-    <h2>1. Les données</h2>
+    <h2 id="resume">Vue d'ensemble</h2>
+    <table>
+      <tr><th></th><th style="color:#ff8c1a">V1.1</th><th style="color:#4da3ff">AROME</th><th style="color:#40e0b0">ARPEGE</th><th style="color:#c792ff">PE-AROME</th><th style="color:#ff6fae">AROME-PI</th></tr>
+      <tr><th>Type</th><td>statistique, station seule</td><td>modèle physique, France</td><td>modèle physique, Europe</td><td>25 scénarios d'AROME</td><td>prévision immédiate</td></tr>
+      <tr><th>Maille</th><td>un point : la station</td><td>2,5 km</td><td>11 km environ (0,1°)</td><td>2,5 km</td><td>1,3 km (vent : 2,5 km)</td></tr>
+      <tr><th>Départs</th><td>toutes les 3 h</td><td>toutes les 3 h</td><td>toutes les 6 h</td><td>4 par jour</td><td>toutes les heures</td></tr>
+      <tr><th>Durée affichée</th><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h</td><td>6 h</td></tr>
+      <tr><th>Pas de temps</th><td>1 h</td><td>1 h</td><td>1 h</td><td>3 h</td><td>15 min</td></tr>
+      <tr><th>Source</th><td>station Netatmo</td><td>Open-Meteo</td><td>Open-Meteo</td><td>API Météo-France</td><td>Open-Meteo</td></tr>
+    </table>
+    <p><strong>Sur téléphone</strong>, le tableau se fait glisser vers la gauche.</p>
+    <p><strong>Les heures.</strong> L'heure de départ d'un modèle (son « réseau ») est en UTC, notée Z : 09Z correspond à 10 h à Paris en hiver et à 11 h en été. Un réseau n'est disponible que quelques heures après son départ. Pour comparer honnêtement, chaque prévision de la page n'utilise que des réseaux supposés disponibles à son heure d'émission. En hiver, cela donne :</p>
+    <table>
+      <tr><th>Émission V1.1</th><th>AROME</th><th>ARPEGE</th><th>PE-AROME</th></tr>
+      <tr><td>0 h</td><td>18Z (veille)</td><td>18Z (veille)</td><td>15Z (veille)</td></tr>
+      <tr><td>3 h</td><td>21Z (veille)</td><td>18Z (veille)</td><td>21Z (veille)</td></tr>
+      <tr><td>6 h</td><td>00Z</td><td>00Z</td><td>21Z (veille)</td></tr>
+      <tr><td>9 h</td><td>03Z</td><td>00Z</td><td>03Z</td></tr>
+      <tr><td>12 h</td><td>06Z</td><td>06Z</td><td>03Z</td></tr>
+      <tr><td>15 h</td><td>09Z</td><td>06Z</td><td>09Z</td></tr>
+      <tr><td>18 h</td><td>12Z</td><td>12Z</td><td>09Z</td></tr>
+      <tr><td>21 h</td><td>15Z</td><td>12Z</td><td>15Z</td></tr>
+    </table>
+    <p>AROME-PI n'est pas dans ce tableau : le site affiche toujours son dernier réseau.</p>
+    <p><strong>L'automatisation.</strong> Tout tourne sur GitHub Actions, qui lance les scripts, puis enregistre les fichiers dans le dépôt. Les lancements ont souvent quelques minutes de retard ; un second passage rattrape ceux qui manquent.</p>
+
+    <h2 id="v11">1. Mon modèle : V1.1</h2>
+    <table class="fiche">
+      <tr><th>Principe</th><td>régression ridge entraînée sur l'historique de la station (depuis juin 2023)</td></tr>
+      <tr><th>Émissions</th><td>0 h, 3 h, 6 h, … 21 h, heure de Paris</td></tr>
+      <tr><th>Calcul</th><td>quelques minutes après l'heure d'émission (<code>prevision.yml</code>)</td></tr>
+      <tr><th>Échéances</th><td>de H à H+24 h, heure par heure</td></tr>
+      <tr><th>Variables</th><td>température, humidité, pression, vent moyen, rafales, direction, pluie</td></tr>
+      <tr><th>Données</th><td>relevés Netatmo, toutes les 5 min environ</td></tr>
+      <tr><th>Script</th><td><code>scripts/forecast.py</code></td></tr>
+      <tr><th>Fichiers</th><td><code>data/previsions/</code></td></tr>
+    </table>
+    <h3>Les données</h3>
     <p>Les relevés de la station (environ toutes les 5 minutes, depuis juin 2023) sont enregistrés dans <code>data/AAAA/MM/AAAA-MM-JJ.csv</code>. Ils sont regroupés <strong>par heure</strong> : moyenne de la température, de l'humidité, de la pression et du vent, maximum des rafales, somme de la pluie. Une heure comptant moins de 6 relevés est ignorée. La direction du vent est transformée en deux composantes (est et nord) pour pouvoir être utilisée dans un calcul.</p>
-
-    <h2>2. Prévisions heure par heure</h2>
+    <h3>Le calcul</h3>
     <p>Toutes les 3 heures (0 h, 3 h, … 21 h, heure de Paris), le script <code>scripts/forecast.py</code> calcule la prévision des <strong>24 heures suivantes</strong> pour sept variables : température, humidité, pression, vent moyen, rafales, direction du vent et pluie.</p>
     <h3>Variables explicatives</h3>
     <ul>
@@ -67,13 +110,7 @@
     <p>La bande orange de la page Prévision vient des erreurs passées. Pour chaque variable et chaque échéance, on prend les prévisions terminées des <strong>60 jours</strong> précédant l'émission, émises à la même heure à 3 h près. On écarte les 10 % d'erreurs les plus basses et les 10 % les plus hautes, et on ajoute le reste à la prévision. L'observation doit donc tomber dans la bande environ <strong>8 fois sur 10</strong>. Testée d'avril à décembre 2026 sur des prévisions qui n'avaient pas servi à la calculer, elle a contenu l'observation 79 à 81 % du temps en moyenne, mais elle est descendue vers 65 % certains mois d'automne pour la pression, le vent ou les rafales. La bande n'est pas toujours centrée sur la courbe : quand le modèle se trompe souvent dans le même sens, elle est décalée. Elle n'est pas donnée pour la pluie, presque toujours nulle, ni pour la direction du vent. Fichiers : <code>data/previsions/marges/</code>.</p>
     <p><strong>Les 25 scénarios de température</strong> viennent des mêmes erreurs passées. À chaque échéance, leurs écarts à la prévision sont 25 quantiles réguliers de ces erreurs. On les range ensuite dans l'ordre de 25 vraies prévisions passées (« Schaake shuffle »), pour que chaque scénario évolue dans le temps comme une erreur réelle. Une probabilité est la part des scénarios qui atteignent le seuil. Testées d'avril à décembre 2026 sur le seuil de 30 °C, ces probabilités étaient proches des fréquences observées : 83 % annoncés en moyenne pour 87 % observés, 17 % pour 11 %. Contrairement à PE-AROME, ces scénarios ne s'écartent pas davantage quand la situation du jour est incertaine.</p>
 
-    <h3 id="immediate">Prévision immédiate AROME-PI</h3>
-    <p>Le graphique « 6 prochaines heures » montre AROME-PI, la version d'AROME relancée <strong>toutes les heures</strong> par Météo-France. Elle prévoit les 6 heures suivantes, <strong>toutes les 15 minutes</strong>, et arrive environ 40 minutes après son départ. Les données viennent d'Open-Meteo, sur une maille de 1,3 km (2,5 km pour le vent). La pression n'est pas disponible. Tous les réseaux sont conservés. Comme les autres modèles, AROME-PI ne sert pas à calculer la V1.1.</p>
-    <h3 id="ensemble">Ensemble PE-AROME</h3>
-    <p>Pour la température, l'humidité, la pression et le vent moyen, la courbe violette est la médiane des <strong>25 scénarios</strong> de l'ensemble PE-AROME de Météo-France, et le dégradé montre où ils se répartissent : la bande la plus pâle va du scénario le plus bas au plus haut, les suivantes contiennent 80 %, 60 %, 40 % puis 20 % des scénarios autour de la médiane. Les boîtes à moustaches résument les scénarios de la V1.1, heure par heure, et de PE-AROME, toutes les 3 h : la boîte contient la moitié des scénarios, le trait est la médiane, les moustaches vont jusqu'aux extrêmes. Il y a un point toutes les 3 h. Le réseau utilisé (3, 9, 15 ou 21 h UTC) est le dernier parti au moins 5 h avant l'émission. Cette bande montre le désaccord entre scénarios : contrairement à la marge d'erreur de la V1.1, elle n'est pas réglée sur les observations de la station, et rien ne garantit qu'elle contienne l'observation 8 fois sur 10. Fichiers : <code>data/modeles/pe-arome/</code> (<code>scripts/ensembles.py</code>).</p>
-    <p><strong>Pluie :</strong> les scénarios donnent un cumul par tranche de 3 h. Le pourcentage est la part des scénarios avec au moins 0,2 mm. <strong>Direction :</strong> un trait par scénario, du centre vers où va le vent ; un éventail large montre une direction incertaine. PE-AROME n'est pas utilisée pour les rafales. Les probabilités de pluie n'ont pas encore été vérifiées avec les observations de la station.</p>
-
-    <h2 id="ridge">3. La régression ridge en détail</h2>
+    <details id="ridge"><summary>La régression ridge en détail</summary>
     <h3>Le principe</h3>
     <p>Une régression linéaire cherche des coefficients <em>b</em> tels que la prévision <code>ŷ = b0 + b1·x1 + … + bn·xn</code> soit la plus proche possible des valeurs observées dans l'historique. Les <em>x</em> sont les variables explicatives (température actuelle, tendance de pression, heure…) et <em>y</em> la valeur à prévoir (par exemple la température 6 h plus tard). La méthode classique des <strong>moindres carrés</strong> minimise la somme des carrés des erreurs :</p>
     <pre>minimiser  Σ (y − ŷ)²</pre>
@@ -150,14 +187,84 @@
       <li><strong>Limite</strong> : le modèle est linéaire ; il ne représente ni les seuils (début de pluie) ni les interactions complexes entre variables.</li>
     </ul>
     <p>Le coefficient λ = 10 a été choisi comme compromis raisonnable, sans optimisation poussée : l'ajuster (par validation croisée sur le temps) est une piste d'amélioration.</p>
-
-    <h2>4. Prévision du lendemain (par jour)</h2>
+    </details>
+    <h3>Limites</h3>
+    <ul>
+      <li>Le modèle est <strong>linéaire</strong> et ne voit que la station : il ne connaît ni les fronts qui approchent, ni les cartes météo. Au-delà de 12 à 24 h, il ne fait guère mieux que la persistance.</li>
+      <li>Les rafales fortes sont rares et sous-estimées par une régression qui tend vers la moyenne ; la direction n'est bien prévue qu'à courte échéance, car elle est surtout stable d'une heure à l'autre.</li>
+      <li>La pluie est le point faible : le modèle tend à lisser vers de petites valeurs et sous-estime les fortes pluies, ce que montrent le biais et le taux de détection pour les seuils élevés.</li>
+      <li>Les scores portent sur une seule année, 2026, reconstituée pour l'essentiel : une autre année pourrait donner des résultats différents.</li>
+    </ul>
+    <p>Pistes d'amélioration : données d'autres stations, radar, prévisions de modèles numériques comme variables explicatives, modèle de pluie en deux étapes (occurrence puis quantité), arbres boostés.</p>
+    <details><summary>L'ancienne prévision du lendemain, par jour</summary>
     <p>Sur la page Prévision, un second modèle, calculé dans le navigateur, prévoit la température minimale, la température maximale, la pluie et la probabilité d'une pluie ≥ 1 mm du lendemain. Il utilise le même type de régression ridge, entraînée sur des résumés journaliers (jour J et veille). Il est évalué sur les 20 % de jours les plus récents.</p>
+    </details>
 
-    <h2>5. Archivage et automatisation</h2>
-    <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule toutes les 3 heures ; les déclenchements manqués sont rattrapés. Les scores ne portent que sur les prévisions <strong>terminées</strong>, c'est-à-dire dont les 24 heures sont passées et observées : toutes les échéances sont ainsi évaluées sur le même échantillon. Une prévision en cours n'entre dans les scores qu'une fois sa dernière échéance observée ; la page Scores détaille aussi chaque prévision terminée. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
+    <h2 id="arome">2. AROME</h2>
+    <p>Le modèle à maille fine de Météo-France sur la France. Il représente le relief, les averses et les orages plus finement qu'ARPEGE.</p>
+    <table class="fiche">
+      <tr><th>Réseaux</th><td>0, 3, 6, … 21 h UTC, soit 8 par jour</td></tr>
+      <tr><th>Délai retenu</th><td>4 h : on prend le dernier réseau parti au moins 4 h avant l'émission. S'il manque, on remonte aux deux précédents</td></tr>
+      <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
+      <tr><th>Variables</th><td>les mêmes que la V1.1</td></tr>
+      <tr><th>Récupération</th><td><a href="https://open-meteo.com/">Open-Meteo</a> (<code>meteofrance_arome_france0025</code>), sans clé, au point 43,50° N, 1,31° E</td></tr>
+      <tr><th>Quand</th><td>toutes les 3 h, juste après la V1.1 (<code>prevision.yml</code>)</td></tr>
+      <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>
+      <tr><th>Fichiers</th><td><code>data/modeles/arome/</code></td></tr>
+    </table>
+    <p id="conversion"><strong>Conversion.</strong> Le modèle donne des valeurs à l'heure pile, la station des moyennes horaires. La valeur de 15 h est donc la moyenne des valeurs du modèle à 15 h et à 16 h. La pluie et les rafales sont celles de l'heure entière, sans moyenne.</p>
+    <p><strong>Vent.</strong> Il est donné à 10 m, en terrain dégagé : il est donc plus fort que celui de la station.</p>
+    <p><strong>Archives complètes.</strong> Chaque réseau est aussi gardé en entier, avec les variables au sol et en altitude, pour de futures méthodes (<code>scripts/archive_modeles.py</code>, <code>data/modeles/passages/arome/</code>).</p>
 
-    <p><strong>AROME et ARPEGE</strong> : la page Prévision superpose à nos courbes les prévisions de ces deux modèles de Météo-France à Seysses, obtenues par <a href="https://open-meteo.com/" style="color:#8ecbff">Open-Meteo</a> (<code>scripts/modeles.py</code>, fichiers dans <code>data/modeles/</code>). Pour chaque émission, on prend le dernier passage supposé disponible à cette heure : au moins 4 h après son départ pour AROME, 5 h pour ARPEGE. Ces modèles n'entrent pas dans le calcul de notre prévision. Chaque passage est aussi archivé en entier, avec toutes les variables disponibles au sol et en altitude (<code>data/modeles/passages/</code>), pour de futures méthodes. Leur vent est donné à 10 m en terrain dégagé : il est donc plus fort que celui de la station.</p>
+    <h2 id="arpege">3. ARPEGE</h2>
+    <p>Le modèle mondial de Météo-France, dans sa version Europe. Sa maille est plus large : il voit bien les perturbations, moins les averses locales.</p>
+    <table class="fiche">
+      <tr><th>Réseaux</th><td>0, 6, 12 et 18 h UTC, soit 4 par jour</td></tr>
+      <tr><th>Délai retenu</th><td>5 h : on prend le dernier réseau parti au moins 5 h avant l'émission. S'il manque, on remonte aux deux précédents</td></tr>
+      <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
+      <tr><th>Variables</th><td>les mêmes que la V1.1</td></tr>
+      <tr><th>Récupération</th><td>Open-Meteo (<code>meteofrance_arpege_europe</code>), sans clé</td></tr>
+      <tr><th>Quand</th><td>toutes les 3 h, avec AROME (<code>prevision.yml</code>)</td></tr>
+      <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>
+      <tr><th>Fichiers</th><td><code>data/modeles/arpege/</code> ; réseaux complets dans <code>data/modeles/passages/arpege/</code></td></tr>
+    </table>
+    <p>Un même réseau sert à une ou deux émissions de suite, puisqu'il n'y en a que quatre par jour. La conversion et la remarque sur le vent sont les mêmes que pour <a href="#conversion">AROME</a>.</p>
+
+    <h2 id="ensemble">4. PE-AROME : les scénarios</h2>
+    <p>La prévision d'ensemble d'AROME. Le modèle est calculé 25 fois avec de petites différences au départ. Si les scénarios restent proches, la prévision est plutôt sûre ; s'ils s'écartent, elle est incertaine.</p>
+    <table class="fiche">
+      <tr><th>Réseaux</th><td>3, 9, 15 et 21 h UTC, soit 4 par jour</td></tr>
+      <tr><th>Délai retenu</th><td>5 h : on prend le dernier réseau parti au moins 5 h avant l'émission</td></tr>
+      <tr><th>Échéances</th><td>de 6 à 36 h après le départ, toutes les 3 h</td></tr>
+      <tr><th>Variables</th><td>température, humidité, pression, vent moyen, direction, pluie (cumul sur 3 h) ; pas les rafales</td></tr>
+      <tr><th>Récupération</th><td>API de Météo-France, avec une clé personnelle gardée secrète dans GitHub</td></tr>
+      <tr><th>Quand</th><td>à 1 h 10, 7 h 10, 13 h 10 et 19 h 10 UTC, puis 45 min plus tard en rattrapage (<code>ensembles.yml</code>)</td></tr>
+      <tr><th>Durée</th><td>environ 1 h par réseau : chaque valeur demande un appel, soit 1&nbsp;650 appels, et le service en accepte une cinquantaine par minute</td></tr>
+      <tr><th>Script</th><td><code>scripts/ensembles.py</code></td></tr>
+      <tr><th>Fichiers</th><td><code>data/modeles/pe-arome/</code></td></tr>
+    </table>
+    <h3>Lire les graphiques</h3>
+    <ul>
+      <li><strong>Dégradé violet</strong> (température, humidité, pression, vent moyen) : la courbe est la médiane des scénarios. La bande la plus pâle va du scénario le plus bas au plus haut, les suivantes contiennent 80 %, 60 %, 40 % puis 20 % des scénarios.</li>
+      <li><strong>Boîtes à moustaches</strong> : la boîte contient la moitié des scénarios, le trait est la médiane, les moustaches vont jusqu'aux extrêmes.</li>
+      <li><strong>Pluie</strong> : le pourcentage est la part des scénarios avec au moins 0,2 mm en 3 h.</li>
+      <li><strong>Direction</strong> : un trait par scénario, du centre vers où va le vent. Un éventail large montre une direction incertaine.</li>
+    </ul>
+    <p>Contrairement à la marge d'erreur de la V1.1, ces scénarios ne sont pas réglés sur les observations de la station : rien ne garantit qu'ils contiennent l'observation 8 fois sur 10. Les probabilités de pluie n'ont pas encore été vérifiées avec la station.</p>
+
+    <h2 id="immediate">5. AROME-PI : les 6 prochaines heures</h2>
+    <p>La « prévision immédiate » : une version d'AROME relancée toutes les heures pour suivre de près la situation du moment.</p>
+    <table class="fiche">
+      <tr><th>Réseaux</th><td>un par heure, soit 24 par jour</td></tr>
+      <tr><th>Disponibilité</th><td>environ 40 min après le départ</td></tr>
+      <tr><th>Échéances</th><td>6 h, toutes les 15 min</td></tr>
+      <tr><th>Variables</th><td>température, humidité, vent moyen, rafales, direction, pluie (cumul sur 15 min) ; pas la pression</td></tr>
+      <tr><th>Récupération</th><td>Open-Meteo (<code>meteofrance_arome_france_hd_15min</code>), sans clé</td></tr>
+      <tr><th>Quand</th><td>toutes les heures à h 43, puis h 58 en rattrapage (<code>arome-pi.yml</code>)</td></tr>
+      <tr><th>Script</th><td><code>scripts/arome_pi.py</code></td></tr>
+      <tr><th>Fichiers</th><td><code>data/modeles/arome-pi/</code> : tous les réseaux sont conservés</td></tr>
+    </table>
+    <p>Le graphique « 6 prochaines heures » apparaît seulement si le dernier réseau commence pendant la prévision affichée et n'est pas terminé. AROME-PI n'a pas encore de scores.</p>
 
     <h2 id="scores">6. Scores</h2>
     <p>Le modèle est toujours comparé à la <strong>persistance</strong> : la prévision « rien ne change », c'est-à-dire la dernière heure observée avant l'émission (pour les prévisions de 24 h : les 24 heures précédentes). Un modèle n'est utile que s'il fait mieux.</p>
@@ -186,7 +293,7 @@
       <tr><td>Biais de fréquence</td><td>(H + F) / (H + M)</td><td>1 = autant d'événements prévus qu'observés ; &lt; 1 : sous-prévision</td></tr>
     </table>
 
-    <h2 id="exemples">Mise en place et exemples</h2>
+    <h2 id="exemples">7. Mise en place et exemples</h2>
     <p><strong>Date de mise en place :</strong> les prévisions horaires ont été mises en service le <strong>27/12/2026</strong>. Les émissions du <strong>01/01/2026</strong> au 27/12/2026 ont été reconstituées après coup (rétroactives) avec les seules données disponibles avant chaque heure d'émission ; l'automatisation toutes les 3 heures date du 28/12/2026. Les 25 émissions sans observation juste avant (absence de données du 23 au 26/08/2026, passage à l'heure d'été) n'existent pas. Les scores portent donc surtout sur des prévisions reconstituées.</p>
     <p>Exemples : les dernières prévisions terminées, comparées aux observations.</p>
     <div id="exemples-prevision">Chargement…</div>
@@ -205,14 +312,8 @@
       })();
     </script>
 
-    <h2>7. Limites</h2>
-    <ul>
-      <li>Le modèle est <strong>linéaire</strong> et ne voit que la station : il ne connaît ni les fronts qui approchent, ni les cartes météo. Au-delà de 12 à 24 h, il ne fait guère mieux que la persistance.</li>
-      <li>Les rafales fortes sont rares et sous-estimées par une régression qui tend vers la moyenne ; la direction n'est bien prévue qu'à courte échéance, car elle est surtout stable d'une heure à l'autre.</li>
-      <li>La pluie est le point faible : le modèle tend à lisser vers de petites valeurs et sous-estime les fortes pluies, ce que montrent le biais et le taux de détection pour les seuils élevés.</li>
-      <li>Les scores portent sur une seule année, 2026, reconstituée pour l'essentiel : une autre année pourrait donner des résultats différents.</li>
-    </ul>
-    <p>Pistes d'amélioration : données d'autres stations, radar, prévisions de modèles numériques comme variables explicatives, modèle de pluie en deux étapes (occurrence puis quantité), arbres boostés.</p>
+    <h2 id="archives">8. Archives et prévisions terminées</h2>
+    <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule toutes les 3 heures ; les déclenchements manqués sont rattrapés. Les scores ne portent que sur les prévisions <strong>terminées</strong>, c'est-à-dire dont les 24 heures sont passées et observées : toutes les échéances sont ainsi évaluées sur le même échantillon. Une prévision en cours n'entre dans les scores qu'une fois sa dernière échéance observée ; la page Scores détaille aussi chaque prévision terminée. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
   </main>
 </body>
 </html>
