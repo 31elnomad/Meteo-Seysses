@@ -453,6 +453,7 @@ function synthesisChart(scores) {
     svg.append(svgEl("text", { x: px(1), y: 14, "text-anchor": "middle", "font-size": 13, fill: "#b7c0ca" }, "persistance"),
         svgEl("line", { x1: px(1), x2: px(1), y1: 20, y2: height - 4, stroke: "#b7c0ca", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
     if (rows.length > hourly) svg.append(svgEl("text", { x: 4, y: y(hourly) - 9, "font-size": 13, fill: "#8ecbff" }, "Sur 24 h"));
+    const values = []; // écrites à la fin, pour rester devant les barres et le trait
     rows.forEach(([name, unit, entry, digits], i) => {
         const base = entry.persistance.rmse, middle = y(i) + sources.length * bar / 2;
         svg.append(svgEl("text", { x: 4, y: middle + 1, "font-size": 14, fill: "#e6e6e6" }, name), svgEl("text", { x: 4, y: middle + 14, "font-size": 12, fill: "#b7c0ca" }, unit));
@@ -462,9 +463,14 @@ function synthesisChart(scores) {
             const at = y(i) + j * bar, over = ratio > limit;
             const rect = svgEl("rect", { x: left, y: at, width: Math.max(px(ratio) - left, 1), height: bar - 2, rx: 1.5, fill: color });
             rect.append(svgEl("title", {}, `${name}, ${label} : ${num(value, digits)} ${unit} (persistance : ${num(base, digits)})`));
-            svg.append(rect, svgEl("text", { x: px(ratio) + 4, y: at + bar / 2 + 3.5, "font-size": 12.5, fill: "#e6e6e6", stroke: "#252b33", "stroke-width": 3, "paint-order": "stroke" }, `${over ? "▸ " : ""}${num(value, digits)}`));
+            const text = `${over ? "▸ " : ""}${num(value, digits)}`, end = px(ratio), size = text.length * 7 + 4;
+            // un chiffre qui tomberait sur le trait de la persistance passe juste à sa droite
+            const x = end + 4 < px(1) + 3 && end + 4 + size > px(1) - 2 ? px(1) + 5 : end + 4;
+            svg.append(rect);
+            values.push(svgEl("text", { x, y: at + bar / 2 + 3.5, "font-size": 12.5, fill: "#e6e6e6", stroke: "#252b33", "stroke-width": 3, "paint-order": "stroke" }, text));
         });
     });
+    svg.append(...values);
     card.append(svg, chartLegend(sources.map(([, name, , color]) => [name, color])),
         el("p", `Plus la barre est courte, plus l'erreur est faible. À gauche du trait, la source fait mieux que la persistance. Au bout : l'erreur (RMSE) de 0 à 24 h${data ? " (▸ : barre coupée, erreur plus du double)" : ""}. ${data ? compareNote(data) : "AROME et ARPEGE ne sont pas encore disponibles pour cette période."}`, "note"));
     return card;

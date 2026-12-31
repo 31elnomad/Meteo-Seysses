@@ -82,6 +82,14 @@
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 450px), 1fr));
       gap: 16px;
     }
+    .summary { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .summary:empty { display: none; }
+    .summary-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; text-align: center; font-size: 13px; color: #b7c0ca; }
+    .summary-card strong { font-size: 22px; color: #8ecbff; }
+    .chart-note { margin: 4px 8px 2px; font-size: 13px; color: #b7c0ca; }
+    .extras { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 8px 6px; }
+    .extras button { width: auto; min-height: 32px; padding: 4px 10px; border: 1px solid #3b4652; background: none; color: #aab4bf; font-size: 13px; }
+    .extras button[aria-pressed="true"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
     .chart-card {
       min-width: 0;
       padding: 12px;
@@ -209,6 +217,6 @@
       <p><a href="#">↑ Retour en haut</a></p>
     </section>
   </main>
-  <script src="./graphiques.js?v=20261231"></script>
+  <script src="./graphiques.js?v=20261231b"></script>
 </body>
 </html>

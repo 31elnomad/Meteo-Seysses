@@ -58,6 +58,11 @@ jobs:
             echo "secret REFRESH_TOKEN mis à jour"
           fi
 
+      # Bilan des journées terminées, pour la page Observations ; un échec ici ne bloque pas les relevés
+      - name: Mettre à jour les bilans journaliers
+        continue-on-error: true
+        run: python scripts/bilans.py
+
       # Committe les CSV du dossier data/ dans le dépôt
       - name: Enregistrer les données dans le dépôt
         run: |
