@@ -222,13 +222,16 @@ function csvFileFor(d) {
     const dd = String(d.getDate()).padStart(2, "0");
     return "./data/" + yyyy + "/" + mm + "/" + yyyy + "-" + mm + "-" + dd + ".csv";
 }
+// Fichier du jour
 const csvFileForToday = () => csvFileFor(new Date());
 
 // ===== Cumuls de pluie des jours passés (mis en cache : ces fichiers ne changent plus) =====
 const pastRain = new Map();   // "AAAA-MM-JJ" -> cumul du jour (mm)
 
+// Date -> « AAAA-MM-JJ »
 const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
                   + "-" + String(d.getDate()).padStart(2, "0");
+// Charge la pluie de chaque jour depuis le 1er janvier, pour les cumuls du mois et de l'année
 async function loadPastRain() {
     const today = new Date();
     const jobs = [];
@@ -248,8 +251,10 @@ async function loadPastRain() {
     await Promise.all(jobs);
 }
 
+// Pluie totale d'une liste de relevés
 const rainTotal = rows => rows.reduce((s, r) => s + (typeof r.Rain === "number" ? r.Rain : 0), 0);
 
+// Cumul des jours passés du mois ou de l'année
 function rainSince(prefix) {   // somme des jours passés dont la clé commence par "AAAA" ou "AAAA-MM"
     let total = 0;
     for (const [key, value] of pastRain) if (key.startsWith(prefix)) total += value;
@@ -263,6 +268,7 @@ const DIRECTIONS = {
     S: "Sud", SSO: "Sud-Sud-Ouest", SO: "Sud-Ouest", OSO: "Ouest-Sud-Ouest",
     O: "Ouest", ONO: "Ouest-Nord-Ouest", NO: "Nord-Ouest", NNO: "Nord-Nord-Ouest"
 };
+// Direction en toutes lettres : « NO » -> « Nord-Ouest »
 const dirName = d => DIRECTIONS[d] || d || "--";
 
 const $ = id => document.getElementById(id);
@@ -272,6 +278,7 @@ const fmt = (v, n = 1) => Number.isFinite(v) ? v.toFixed(n) : "--";
 function parseCSV(text) {
     const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(l => l.trim() !== "");
     const sep = ["\t", ";", ","].find(s => lines[0].includes(s));
+    // Retire les espaces et les guillemets
     const clean = v => v.trim().replace(/^"|"$/g, "");
     const header = lines[0].split(sep).map(clean);
     return lines.slice(1).map(line => {
@@ -285,6 +292,7 @@ function parseCSV(text) {
     });
 }
 
+// Relevés du minimum et du maximum du jour
 function dailyExtremeRows(rows, key) {
     let min = null;
     let max = null;
@@ -296,6 +304,7 @@ function dailyExtremeRows(rows, key) {
     return { min, max };
 }
 
+// Dernier relevé où cette mesure existe
 function latestMeasurementRow(rows, key) {
     for (let i = rows.length - 1; i >= 0; i--) {
         if (Number.isFinite(rows[i][key])) return rows[i];
@@ -303,21 +312,25 @@ function latestMeasurementRow(rows, key) {
     return null;
 }
 
+// « 5.1 °C (21:32) »
 function formatExtreme(row, key, unit, precision = 1) {
     return row ? `${fmt(row[key], precision)} ${unit} (${row.heure.slice(11, 16)})` : `-- ${unit} (--)`;
 }
 
+// « Mini : … | Maxi : … »
 function renderDailyExtremes(rows, key, unit, precision = 1) {
     const { min, max } = dailyExtremeRows(rows, key);
     return `Mini : ${formatExtreme(min, key, unit, precision)} | Maxi : ${formatExtreme(max, key, unit, precision)}`;
 }
 
+// Humidex d'après la température et le point de rosée
 function humidexFromDewPoint(temperature, dewPoint) {
     if (![temperature, dewPoint].every(Number.isFinite) || dewPoint <= -273.15) return null;
     const vaporPressure = 6.11 * Math.exp(5417.753 * (1 / 273.16 - 1 / (273.15 + dewPoint)));
     return Math.max(temperature, temperature + 5 / 9 * (vaporPressure - 10));
 }
 
+// Extrêmes de température ressentie : windchill s'il fait froid, humidex s'il fait chaud
 function apparentTemperatureExtremes(rows) {
     let min = null;
     let max = null;
@@ -347,6 +360,7 @@ function sunTimes(date, lat, lon) {
                - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
     const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl))
              - Math.tan(lat * rad) * Math.tan(decl)) / rad;
+    // Minutes UTC depuis minuit -> heure
     const toDate = minutesUTC => {
         const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
         d.setUTCMinutes(Math.round(minutesUTC));
@@ -357,6 +371,7 @@ function sunTimes(date, lat, lon) {
         sunset:  toDate(720 - 4 * (lon - ha) - eqtime)
     };
 }
+// Heure « 08:27 »
 const hhmm = d => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 // ===== Mise à jour de la page =====

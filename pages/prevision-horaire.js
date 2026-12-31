@@ -22,6 +22,7 @@ const VARIABLES = [
 ];
 // Fichiers en %, affichage en octas : 0 = aucun nuage, 8 = entièrement couvert, 1 à 7 entre les deux (même faible trace ou petite trouée)
 const okta = percent => percent < 0.5 ? 0 : percent >= 99.5 ? 8 : Math.min(7, Math.max(1, Math.round(percent / 12.5)));
+// Octas en toutes lettres : « 5 octas »
 const oktaText = percent => `${okta(percent)} octa${okta(percent) > 1 ? "s" : ""}`;
 // de ciel clair (bleu nuit) à ciel couvert (blanc)
 const cloudColor = value => { const mix = (a, b) => Math.round(a + (b - a) * okta(value) / 8); return `rgb(${mix(38, 245)}, ${mix(84, 247)}, ${mix(140, 250)})`; };
@@ -30,8 +31,11 @@ const RAIN_TOTAL = { key: "RainTotal", label: "Pluie cumulée depuis l'émission
 const CLOUD_SCALE = [[0, "0 clair"], [25, "2"], [50, "4"], [75, "6"], [100, "8 couvert"]].map(([value, label]) => [value, cloudColor(value), label]);
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 const MIN_WIND_VECTOR = 2;
+// Direction en degrés -> lettres : 270 -> « O »
 const compass = degrees => COMPASS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
+// Direction en degrés et en lettres : « 270° (O) »
 const angleText = degrees => `${Math.round(degrees)}° (${compass(degrees)})`;
+// La prévision contient-elle cette variable ?
 const hasVariable = (rows, variable) => rows.some(row => Number.isFinite(row[variable.key]));
 const RAIN_HOURS = 24; // le point H+24 ouvre l'heure suivante : le cumul porte sur H … H+23
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -55,6 +59,7 @@ const dayModelsEl = document.getElementById("day-models");
 const dayNoteEl = document.getElementById("day-note");
 const hourlyStatus = document.getElementById("hourly-status");
 
+// Crée un élément HTML : balise, texte et classe CSS facultatifs
 function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -62,6 +67,7 @@ function el(tag, text, className) {
     return node;
 }
 
+// Crée un élément SVG (trait, texte, rectangle…) avec ses attributs
 function svgEl(tag, attrs, text) {
     const node = document.createElementNS(SVG_NS, tag);
     for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
@@ -69,6 +75,7 @@ function svgEl(tag, attrs, text) {
     return node;
 }
 
+// Transforme un fichier CSV en liste d'objets, une ligne = un objet ; les nombres sont convertis
 function parseCsv(text) {
     const [head, ...lines] = text.trim().split(/\r?\n/);
     const headers = head.split(",");
@@ -81,6 +88,7 @@ function parseCsv(text) {
 // Observations horaires (data/AAAA/MM/AAAA-MM-JJ.csv) des jours couverts par une prévision
 const observationCache = {};
 const fiveCache = {}; // relevés toutes les 5 min d'un jour
+// Relevés d'un jour : renvoie les moyennes horaires et garde les valeurs toutes les 5 min dans fiveCache
 async function loadObservations(day) {
     if (!observationCache[day]) {
         observationCache[day] = fetch(`../data/${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`, { cache: "no-cache" })
@@ -96,6 +104,7 @@ async function loadObservations(day) {
                     const row = Object.fromEntries(headers.map((h, i) => [h, values[i]]));
                     const hour = String(row.heure).slice(0, 13);
                     (hours[hour] ||= []).push(row);
+                    // Valeur d'une colonne, ou null si la case est vide
                     const number = key => row[key] === undefined || row[key] === "" ? null : Number(row[key]);
                     const sector = COMPASS.indexOf(row.WindAngle);
                     fiveCache[day].push({
@@ -106,10 +115,12 @@ async function loadObservations(day) {
                         Rain5: number("Rain"), Rain: number("Rain_1h") // cumul glissant sur 1 h, comparable aux barres horaires
                     });
                 }
+                // Moyenne d'une colonne ; null si elle est vide
                 const mean = (rows, key) => {
                     const numbers = rows.map(r => r[key]).filter(value => value !== undefined && value !== "").map(Number).filter(Number.isFinite);
                     return numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null;
                 };
+                // Direction moyenne pondérée par la force du vent ; null si le vent est trop faible
                 const vector = rows => {
                     const parts = rows.map(r => COMPASS.indexOf(r.WindAngle) < 0 ? null : [Number(r.WindStrength), COMPASS.indexOf(r.WindAngle) * Math.PI / 8])
                         .filter(p => p && Number.isFinite(p[0]));
@@ -118,6 +129,7 @@ async function loadObservations(day) {
                     const v = parts.reduce((a, [w, t]) => a + w * Math.cos(t), 0) / parts.length;
                     return Math.hypot(u, v) >= MIN_WIND_VECTOR ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null;
                 };
+                // Rafale maximale de l'heure
                 const gusts = rows => {
                     const numbers = rows.map(r => r.GustStrength).filter(value => value !== undefined && value !== "").map(Number).filter(Number.isFinite);
                     return numbers.length ? Math.max(...numbers) : null;
@@ -135,6 +147,7 @@ async function loadObservations(day) {
     return observationCache[day];
 }
 
+// Ajoute à chaque heure de la prévision l'observation correspondante, si elle existe
 async function attachObservations(rows) {
     const days = [...new Set(rows.map(row => row.heure.slice(0, 10)))];
     const observed = Object.assign({}, ...await Promise.all(days.map(loadObservations)));
@@ -149,6 +162,7 @@ function addFiveMinutes(svg, variable, points, px, py) {
     svg.append(svgEl("polyline", { points: valid.map(p => `${px(p.x)},${py(p.value)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 1, opacity: "0.8", "stroke-linejoin": "round" }));
 }
 
+// Relevés toutes les 5 min placés sur l'axe du graphique
 function fivePoints(variable, obs5, toX) {
     return obs5.map(o => ({ x: toX(variable.bars ? o.t - 1800000 : o.t), value: o[variable.key], speed: o.WindStrength, label: new Date(o.t).toTimeString().slice(0, 5) }))
         .filter(p => p.x !== null && (!variable.angle || Number.isFinite(p.speed)));
@@ -168,11 +182,13 @@ function niceScale(min, max, variable) {
     return { lo, hi, ticks };
 }
 
+// Graphique principal d'une variable : V1.1, AROME, ARPEGE, PE-AROME et observations
 function chart(variable, rows) {
     const width = 420;
     const height = 190;
     const margin = { top: 14, right: 12, bottom: 28, left: 46 };
     const t0 = new Date(rows[0].heure.replace(" ", "T") + ":00").getTime();
+    // Instant -> position en heures sur l'axe, ou null hors du graphique
     const toX = t => { const i = (t - t0) / 3600000 - 0.5; return i >= -0.5 && i <= rows.length - 0.5 ? i : null; };
     const five = fivePoints(variable, rows.obs5 || [], toX);
     const models = (rows.models || []).filter(model => !hiddenModels.has(model.key));
@@ -182,7 +198,9 @@ function chart(variable, rows) {
     const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null])
         .concat(margin80 ? [...margin80.bas, ...margin80.haut] : [], band.map(point => point.median), variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
     const { lo, hi, ticks } = niceScale(variable.bars || variable.zero ? 0 : Math.min(...values), Math.max(...values), variable);
+    // Position horizontale dans le dessin
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
+    // Position verticale dans le dessin : les grandes valeurs sont en haut
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": variable.label });
     ticks.forEach(({ value: v, text }) => {
@@ -195,10 +213,12 @@ function chart(variable, rows) {
         }
     });
     if (margin80) {
+        // Points d'un bord de la bande des marges
         const edge = list => list.map((value, i) => `${px(i)},${py(value)}`);
         svg.append(svgEl("polygon", { points: [...edge(margin80.haut), ...edge(margin80.bas).reverse()].join(" "), fill: FORECAST_COLOR, opacity: 0.2 }));
     }
     if (band.length) {
+        // Points d'une valeur des scénarios (médiane, par exemple), heure par heure
         const edge = value => band.map(point => `${px(point.x)},${py(value(point))}`);
         svg.append(svgEl("polyline", { points: edge(point => point.median).join(" "), fill: "none", stroke: ENSEMBLE.color, "stroke-width": 2 }));
         band.forEach(point => {
@@ -264,6 +284,7 @@ function arrowChart(title, sources, columns, hourLabels, small = false) {
     const width = small ? 230 : 420, left = small ? 50 : 66, right = 6, top = 6, row = small ? 16 : sources.length > 6 ? 19 : 32;
     const tall = 46, height = top + sources.reduce((sum, source) => sum + (source.rays ? tall : row), 0) + 24, slot = (width - left - right) / columns, size = Math.min(slot * (small ? 2.6 : 0.92), row * 0.72, 15);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${title} : flèches heure par heure` });
+    // Position horizontale dans le dessin
     const px = at => left + (at + 0.5) * slot;
     hourLabels.forEach(([at, text]) => svg.append(svgEl("line", { x1: px(at), x2: px(at), y1: top, y2: height - 22, stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: px(at), y: height - 7, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, text)));
@@ -295,7 +316,9 @@ function meanGap(angles, observed) {
     return gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null;
 }
 
+// Graphique des directions : une ligne de flèches par source, un éventail pour les scénarios
 function directionChart(rows) {
+    // Liste de flèches à dessiner, sans les directions manquantes
     const angles = (list, value) => list.map((item, at) => ({ at, angle: value(item), title: rows[at].heure })).filter(item => Number.isFinite(item.angle));
     const observed = angles(rows, row => row.obs ? row.obs.WindAngle : null);
     const forecasts = [{ label: "V1.1", color: FORECAST_COLOR, angles: angles(rows, row => row.WindAngle) },
@@ -315,6 +338,7 @@ function directionChart(rows) {
     return card;
 }
 
+// Construit un tableau HTML
 function dataTable(headers, rows) {
     const table = el("table");
     const head = el("tr");
@@ -330,6 +354,7 @@ function dataTable(headers, rows) {
 
 // Bilan de la prévision sélectionnée sur ses 24 h
 function showSummary(rows) {
+    // Ligne où une grandeur est la plus forte ou la plus faible
     const at = (key, pick) => rows.reduce((best, row) => pick(row[key], best[key]) ? row : best);
     const coldest = at("Temperature", (a, b) => a < b);
     const warmest = at("Temperature", (a, b) => a > b);
@@ -337,7 +362,9 @@ function showSummary(rows) {
     const gustiest = rows.some(row => Number.isFinite(row.GustStrength)) ? at("GustStrength", (a, b) => a > b) : null;
     const rain = rows.slice(0, RAIN_HOURS).reduce((sum, row) => sum + row.Rain, 0);
     const rainHours = rows.slice(0, RAIN_HOURS).filter(row => row.Rain >= 0.1).length;
+    // Moyenne d'une grandeur sur la prévision
     const mean = key => rows.reduce((sum, row) => sum + row[key], 0) / rows.length;
+    // Heure d'une ligne : « 15 h »
     const hour = row => `${row.heure.slice(11, 13)} h`;
     const cards = [
         ["Température minimale", `${coldest.Temperature.toFixed(1)} °C`, `vers ${hour(coldest)}`],
@@ -355,6 +382,7 @@ function showSummary(rows) {
         const dominant = (Math.atan2(u, v) * 180 / Math.PI + 360) % 360;
         cards.push(["Direction dominante du vent", angleText(dominant), `${angleText(rows[0].WindAngle)} au début, ${angleText(rows[rows.length - 1].WindAngle)} à la fin`]);
     }
+    // Fabrique une case : nom, valeur, détail
     const build = ([label, value, detail]) => {
         const card = el("div", undefined, "card");
         card.append(el("span", label, "label"), el("strong", value));
@@ -374,20 +402,25 @@ const FAN = [[0, 1, 0.14], [0.1, 0.9, 0.18], [0.2, 0.8, 0.22], [0.3, 0.7, 0.26],
 // Médiane et bornes des bandes ; le scénario k (sur n) occupe le quantile (k + 0,5) / n
 function spread(members) {
     const sorted = [...members].sort((a, b) => a - b);
+    // Quantile q (0 à 1) d'une liste : 0,5 donne la médiane
     const quantile = q => {
         const at = Math.min(Math.max(q * sorted.length - 0.5, 0), sorted.length - 1), low = Math.floor(at);
         return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]);
     };
     return { median: quantile(0.5), fan: FAN.map(([low, high]) => [quantile(low), quantile(high)]) };
 }
+// Dégradé des scénarios : une bande par intervalle (100 %, 80 %, 60 %…), plus foncée vers le centre
 const drawFan = (svg, points, px, py, color) => FAN.forEach(([, , opacity], k) => {
+    // Bord bas ou haut d'une bande
     const edge = side => points.map(point => `${px(point.x)},${py(point.fan[k][side])}`);
     svg.append(svgEl("polygon", { points: [...edge(1), ...edge(0).reverse()].join(" "), fill: color, opacity }));
 });
 let ensembleIndex;
+// Scénarios PE-AROME du dernier réseau disponible à l'heure d'émission de la prévision affichée
 async function loadEnsemble(rows) {
     try {
         ensembleIndex ??= fetch(`${MODELS_ROOT}/pe-arome/index.json`, { cache: "no-cache" }).then(response => response.ok ? response.json() : []).catch(() => []);
+        // Heures écoulées entre le départ du réseau et l'émission affichée
         const age = depart => (new Date(rows[0].heure.replace(" ", "T")) - new Date(depart.replace(" ", "T"))) / 3600000;
         const run = (await ensembleIndex).filter(([depart]) => age(depart) >= ENSEMBLE.delay && age(depart) <= ENSEMBLE.oldest).pop();
         if (!run) return null;
@@ -415,6 +448,7 @@ async function loadNowcast(rows) {
     try {
         const hour = 3600000, issue = new Date(rows[0].heure.replace(" ", "T")).getTime(), live = Date.now() < issue + 24 * hour;
         const from = live ? Date.now() - 24 * hour : issue, to = live ? Date.now() + 6 * hour : issue + 24 * hour;
+        // Dossier d'un réseau : « 2026/12 »
         const month = t => new Date(t).toISOString().slice(0, 7).replace("-", "/"); // dossiers rangés en UTC
         const lists = await Promise.all([...new Set([month(from - 6 * hour), month(to)])].map(folder =>
             fetch(`${MODELS_ROOT}/arome-pi/${folder}/index.json`, { cache: "no-cache" }).then(response => response.ok ? response.json() : [])
@@ -426,6 +460,7 @@ async function loadNowcast(rows) {
         if (!all.length) return null;
         const end = live ? all[all.length - 1].t + 6 * hour : to, start = end - 24 * hour;
         const runs = all.filter(run => run.t + 6 * hour > start && run.t < end);
+        // Date « AAAA-MM-JJ » d'un instant
         const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
         const days = [...new Set([day(start), day(end)])];
         const [models] = await Promise.all([loadLatestModels(start, end), ...days.map(loadObservations)]);
@@ -435,6 +470,7 @@ async function loadNowcast(rows) {
 
 // V1.1, AROME et ARPEGE sur la même fenêtre : pour chaque heure, le dernier réseau disponible à ce moment-là
 async function loadLatestModels(start, end) {
+    // Nombre sur deux chiffres : 7 -> « 07 »
     const two = value => String(value).padStart(2, "0"), issues = [];
     for (let t = start - 3 * 3600000; t <= Math.min(end, Date.now()); t += 3600000) { // émissions toutes les 3 h, heure de Paris
         const d = new Date(t);
@@ -461,6 +497,7 @@ function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 })
     const about = models.length ? ` ${models.map(model => model.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : à chaque heure, le dernier réseau disponible.` : "";
     const count = `${runs.length} réseau${runs.length > 1 ? "x" : ""}, un par heure quand tout est reçu ; le dernier est parti à ${short(last.t)}.`;
     if (variable.angle) {
+        // Instant -> position en heures depuis l'émission
         const at = t => (t - start) / hour;
         const observed = Array.from({ length: 25 }, (_, i) => obs5.filter(o => Math.abs(o.t - start - i * hour) <= 300000 && Number.isFinite(o.WindAngle) && o.WindStrength >= MIN_WIND_VECTOR)[0])
             .map((o, i) => o && { at: i, angle: o.WindAngle, title: clock(o.t) }).filter(Boolean);
@@ -474,7 +511,9 @@ function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 })
     const width = 420, bars = variable.bars, line = 13, margin = { top: 14, right: 10, bottom: 28, left: bars ? 52 : 36 }, height = bars ? margin.top + (runs.length + models.length + 1) * line + 4 + margin.bottom : 280;
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title }), px = t => margin.left + (t - start) / (end - start) * (width - margin.left - margin.right);
     const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend");
+    // Ajoute une entrée à la légende
     const add = (label, color) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); };
+    // Quadrillage, étiquettes de l'axe et trait de l'heure actuelle
     const grid = () => {
         for (let t = start; t <= end; t += 3 * hour) svg.append(svgEl("line", { x1: px(t), x2: px(t), y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }),
             svgEl("text", { x: px(t), y: height - 8, "text-anchor": t === end ? "end" : "middle", "font-size": 11, fill: "#b7c0ca" }, short(t)));
@@ -483,6 +522,7 @@ function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 })
     if (bars) {
         // une ligne par réseau, une case par quart d'heure : une averse bien prévue reste à la même place d'une ligne à l'autre
         const scale = [[0.01, "#44496b", "traces"], [0.05, "#5b62b8", "0,1"], [0.2, "#4da3ff", "0,2"], [0.5, "#40e0b0", "0,5"], [1, "#ffd54f", "1"], [2, "#ff5252", "2 mm et plus"]];
+        // Couleur d'une intensité de pluie ; aucune sous le premier palier
         const color = value => scale.filter(([low]) => value >= low).pop()?.[1];
         const row = (y, label, cells, observed, tint = PI.color, step = PI.step) => {
             svg.append(svgEl("rect", { x: observed ? margin.left : px(Math.max(start, cells.from)), width: observed ? width - margin.left - margin.right : px(Math.min(end, cells.to)) - px(Math.max(start, cells.from)), y: y + 1, height: line - 2, fill: "#343c45" }),
@@ -515,6 +555,7 @@ function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 })
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     grid();
+    // Trace une courbe
     const draw = (list, attrs, label) => { const node = svgEl("polyline", { points: list.map(p => `${px(p.t)},${py(p.value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }); if (label) node.append(svgEl("title", {}, label)); svg.append(node); };
     curves.slice(0, -1).forEach((run, i) => draw(run.list, { stroke: PI.color, "stroke-width": 1.3, opacity: 0.45 + 0.35 * i / Math.max(1, curves.length - 1) }, `Réseau de ${short(run.t)}`));
     others.forEach(model => draw(model.list, { stroke: model.color, "stroke-width": 1.8, "stroke-dasharray": model.dash }, model.label));
@@ -551,6 +592,7 @@ function nowcastTotals({ runs, models, start, end, obs5 }) {
     if (!lines.length) return null;
     const width = 420, height = 270, margin = { top: 14, right: 12, bottom: 28, left: 36 };
     const { hi, ticks } = niceScale(0, Math.max(...lines.map(line => line.points[line.points.length - 1].value)), { bars: true });
+    // Position horizontale dans le dessin
     const px = t => margin.left + (t - start) / (end - start) * (width - margin.left - margin.right), py = v => margin.top + (1 - v / hi) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Pluie cumulée sur 24 h" });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
@@ -574,6 +616,7 @@ function nowcastTotals({ runs, models, start, end, obs5 }) {
     const notes = [`Cumul depuis ${short(start)}. Dans la légende : total à la fin de la courbe.`], observed = lines.find(line => line.label === "Observé");
     if (observed) {
         const last = observed.points[observed.points.length - 1];
+        // Cumul d'une source à l'heure du dernier relevé, interpolé entre deux points
         const at = points => { const after = points.findIndex(p => p.t >= last.t); if (after < 0) return points[points.length - 1].value; if (!after) return 0; const a = points[after - 1], b = points[after]; return a.value + (b.value - a.value) * (last.t - a.t) / (b.t - a.t); };
         if (live) notes.push(`À ${short(last.t)} ${String(new Date(last.t).getMinutes()).padStart(2, "0")} : observé ${french(last.value)} mm, ${lines.filter(line => line !== observed).map(line => `${line.label} ${french(at(line.points))}`).join(", ")}.`);
     }
@@ -584,7 +627,9 @@ function nowcastTotals({ runs, models, start, end, obs5 }) {
     return card;
 }
 
+// Boîtes à moustaches heure par heure, avec les modèles et les observations
 function boxChart(variable, rows, sources) {
+    // Quantile q (0 à 1) d'une liste : 0,5 donne la médiane
     const quantile = (sorted, q) => { const at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
     const boxes = sources.flatMap(source => source.points.map(({ x, members }) => {
         const sorted = [...members].sort((a, b) => a - b);
@@ -597,6 +642,7 @@ function boxChart(variable, rows, sources) {
     const values = [...boxes.flatMap(box => box.values), ...models.flatMap(model => model.rows.map(row => row[variable.key])), ...seen.map(([, value]) => value)].filter(Number.isFinite);
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
     const step = (width - margin.left - margin.right) / rows.length;
+    // Position horizontale dans le dessin
     const px = x => margin.left + (x + 0.5) * step, py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : boîtes à moustaches des scénarios, heure par heure` });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
@@ -606,7 +652,9 @@ function boxChart(variable, rows, sources) {
         svg.append(svgEl("line", { x1: px(i - 0.5), x2: px(i - 0.5), y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }),
             svgEl("text", { x: px(i - 0.5), y: height - 8, "text-anchor": i ? "middle" : "start", "font-size": 11, fill: "#b7c0ca" }, `${Number(row.heure.slice(11, 13))} h`));
     });
+    // Met une valeur en forme
     const text = value => value.toFixed(variable.digits);
+    // Trace une courbe passant par une liste de points
     const line = (points, attrs) => svg.append(svgEl("polyline", { points: points.map(([x, value]) => `${px(x)},${py(value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }));
     boxes.forEach(({ x, source, values: [low, q1, median, q3, high] }) => {
         const at = px(x), half = step * (source.name === ENSEMBLE.label ? 0.24 : 0.23), group = svgEl("g", { stroke: source.color, "stroke-width": 1 });
@@ -636,19 +684,24 @@ function boxChart(variable, rows, sources) {
 // source : { name, color, light, points: [{ x, members }], main: [[x, valeur]], others: modèles à superposer, note } ;
 // all : toutes les sources affichées, pour garder la même échelle
 const RISKS = { Temperature: [["gel (0 °C ou moins)", members => Math.min(...members) <= 0], ["plus de 30 °C", members => Math.max(...members) >= 30], ["plus de 35 °C", members => Math.max(...members) >= 35]] };
+// Les 25 scénarios d'une source en traits fins, sur leur dégradé, avec les probabilités de seuils
 function scenarioChart(variable, rows, source, all) {
     const width = 420, height = 250, margin = { top: 14, right: 12, bottom: 28, left: 46 };
     const t0 = new Date(rows[0].heure.replace(" ", "T")).getTime();
     const seen = (rows.obs5 || []).map(o => [(o.t - t0) / 3600000 - 0.5, o[variable.key]]).filter(([i, value]) => Number.isFinite(value) && i >= -0.5 && i <= rows.length - 0.5);
+    // Points [heure, valeur] d'un modèle, sans les valeurs manquantes
     const curve = model => model.rows.map((row, i) => [i, row[variable.key]]).filter(([, value]) => Number.isFinite(value));
     const values = [...all.flatMap(item => [...item.points.flatMap(point => point.members), ...item.others.flatMap(model => curve(model).map(([, value]) => value))]), ...seen.map(([, value]) => value)];
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
+    // Position horizontale dans le dessin
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
+    // Position verticale dans le dessin : les grandes valeurs sont en haut
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : scénarios de ${source.name}` });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     rows.forEach((row, i) => { if (i % 3 === 0) svg.append(svgEl("text", { x: px(i), y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`)); });
+    // Trace une courbe passant par une liste de points
     const line = (points, attrs) => svg.append(svgEl("polyline", { points: points.map(([i, value]) => `${px(i)},${py(value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }));
     drawFan(svg, source.points.map(({ x, members }) => ({ x, ...spread(members) })), px, py, source.color);
     source.points[0].members.forEach((_, k) => line(source.points.map(({ x, members }) => [x, members[k]]), { stroke: source.light, "stroke-width": 0.6, opacity: 0.4 }));
@@ -682,6 +735,7 @@ function scenarioSources(variable, rows) {
 // Cumul à la fin de chaque heure ; le point H+24 ouvre l'heure suivante et n'ajoute rien, comme dans le bilan.
 // Le cumul observé s'arrête à la première heure manquante.
 function addRainTotals(rows) {
+    // Additionne la pluie heure après heure et range le cumul
     const accumulate = (list, value, store) => {
         let total = 0;
         list.forEach((item, i) => {
@@ -697,6 +751,7 @@ function addRainTotals(rows) {
 
 // Pluie de PE-AROME par tranches de 3 h : boîtes à moustaches et part des scénarios où il pleut
 const WET = 0.2; // mm en 3 h
+// Pluie : un graphique de scénarios par source (V1.1 et PE-AROME), à la même échelle
 function rainScenarioCharts(rows) {
     const own = rows.scenarios && !hiddenModels.has("marge") ? rows.scenarios.Rain : null;
     // V1.1 : une valeur par heure, regroupée par 3 h ; x : fin de la tranche, comme pour PE-AROME
@@ -706,8 +761,10 @@ function rainScenarioCharts(rows) {
     return [mine.length ? rainEnsembleChart(rows, mine, { name: "V1.1", color: FORECAST_COLOR, top, note: " Scénarios : la pluie réellement tombée lors de 25 journées passées où la V1.1 prévoyait une pluie semblable." }) : null,
         theirs.length ? rainEnsembleChart(rows, theirs, { name: "PE-AROME", color: ENSEMBLE.color, top, note: "" }) : null].filter(Boolean);
 }
+// Boîtes à moustaches de pluie par tranches de 3 h, avec la part des scénarios où il pleut
 function rainEnsembleChart(rows, band, { name: source, color: tint, top, note }) {
     const count = band[0].members.length, french = value => value.toFixed(1).replace(".", ",");
+    // Quantile q (0 à 1) d'une liste : 0,5 donne la médiane
     const quantile = (list, q) => { const sorted = [...list].sort((a, b) => a - b), at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
     // cumul d'une série horaire sur les 3 h qui précèdent l'échéance
     const sum = (x, value) => { const parts = [3, 2, 1].map(back => value(x + 0.5 - back)); return parts.every(Number.isFinite) ? parts.reduce((a, b) => a + b, 0) : null; };
@@ -749,8 +806,10 @@ function rainEnsembleChart(rows, band, { name: source, color: tint, top, note })
     return card;
 }
 
+// Pluie cumulée depuis l'émission
 function rainTotalChart(rows) {
     const card = chart(RAIN_TOTAL, rows);
+    // Met une valeur en forme
     const text = value => `${value.toFixed(1).replace(".", ",")} mm`;
     const seen = rows.filter(row => row.obs && Number.isFinite(row.obs.RainTotal));
     const totals = [`V1.1 ${text(rows[rows.length - 1].RainTotal)}`, ...rows.models.filter(model => !hiddenModels.has(model.key)).map(model => `${model.label} ${text(model.rows[model.rows.length - 1].RainTotal)}`)];
@@ -784,15 +843,20 @@ async function loadModels(path, rows) {
 }
 
 const hiddenModels = new Set();
+// La V1.1 a-t-elle des scénarios pour la variable choisie ?
 const scenarioKnown = rows => Boolean(rows.scenarios && rows.scenarios[chosen().key]);
+// Légende du haut, avec les boutons qui masquent une source
 function showSeries(rows, redraw) {
+    // Une entrée de légende : couleur et nom
     const item = (label, color, style) => {
         const node = el("span", label, "legend-item");
         node.style.setProperty("--c", color);
         if (style) node.classList.add(style);
         return node;
     };
+    // Heure du réseau, en UTC : « 09Z »
     const runText = text => `${text.slice(11, 13)}Z`; // réseau, en UTC
+    // Bouton qui affiche ou masque une source, puis redessine
     const toggle = (key, label, color) => {
         const control = el("button");
         control.type = "button";
@@ -815,19 +879,23 @@ function showSeries(rows, redraw) {
 
 // Tout ce qui dépend de la variable choisie dans le menu : graphiques et tableau
 let currentRows = null;
+// Variable choisie dans le menu
 const chosen = () => VARIABLES.find(variable => variable.key === variableEl.value) || VARIABLES[0];
 // Tous les réseaux sur la fenêtre du graphique AROME-PI : un graphique par modèle, sur deux lignes (PE-AROME a ses propres graphiques)
 function runStrip(variable, { runs, start, end, observed, obs5 }) {
+    // Ce réseau a-t-il des valeurs dans la période affichée ?
     const has = run => run.points.some(p => p.t >= start && p.t <= end && Number.isFinite(p[variable.key]));
     const small = window.innerWidth < 700;
     const panels = DAY_MODELS.slice(1).filter(({ key }) => key !== "pe").map(model => ({ model, list: runs[model.key].filter(has) })).filter(({ list }) => list.length);
     if (!panels.length) return null;
+    // Ce point est-il dans la période affichée ?
     const inside = p => p.t >= start && p.t <= end;
     const range = [...panels.flatMap(({ list }) => list.flatMap(run => run.points)), ...obs5].filter(inside).map(p => p[variable.key]).filter(Number.isFinite); // même échelle partout
     const strip = el("div", undefined, "strip"), name = variable.label.replace(" (maximum horaire)", "").replace(" horaire", "");
     panels.forEach(({ model, list }) => {
         const holder = el("div", undefined, "panel"), sources = list.map((run, i) => ({ ...run, color: runColor(i, list.length) }));
         let focus = null;
+        // Dessine les graphiques
         const draw = () => {
             const card = dayChart(variable, sources, { start, end, observed, obs5, focus, range: [Math.min(...range), Math.max(...range)], small, title: `${model.label} (${list.length})` });
             const legend = el("div", undefined, "legend runs");
@@ -856,6 +924,7 @@ function runStrip(variable, { runs, start, end, observed, obs5 }) {
 
 // Nébulosité prévue par AROME et ARPEGE : selon l'altitude avec le total dessous, à défaut par étage (pas d'observation : la station n'en mesure pas)
 const CLOUD_LEVELS = [["CloudHigh", "hauts"], ["CloudMid", "moyens"], ["CloudLow", "bas"], ["CloudCover", "Total"]];
+// Graphiques de nuages : par altitude (à défaut par étage), puis nuages bas d'AROME-PI
 function cloudCharts(variable, rows) {
     const start = localTime(rows[0].heure), end = start + 24 * HOUR;
     const models = rows.models.filter(model => !hiddenModels.has(model.key) && model.rows.some(row => Number.isFinite(row.CloudCover)));
@@ -879,6 +948,7 @@ function cloudCharts(variable, rows) {
 
 // Nuages selon l'altitude : passage complet archivé (scripts/archive_modeles.py), compressé
 const PRESSURES = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200];
+// Lit le réseau complet archivé (fichier compressé) : nébulosité et altitude de chaque niveau de pression
 async function loadProfile(model, rows) {
     try {
         const run = model.rows[0].passage, response = await fetch(`${MODELS_ROOT}/passages/${model.key}/${run.slice(0, 4)}/${run.slice(5, 7)}/${run.slice(0, 10)}_${run.slice(11, 13)}Z.csv.gz`);
@@ -887,6 +957,7 @@ async function loadProfile(model, rows) {
         const at = new Map(table.map(row => [Date.parse(`${row.time.replace(" ", "T")}:00Z`), row]));
         const pairs = rows.slice(0, 24).map(row => { const t = localTime(row.heure); return [at.get(t), at.get(t + HOUR)]; });
         const levels = PRESSURES.map(level => {
+            // Moyenne sur l'heure : entre la valeur de début et celle de fin
             const mean = name => pairs.map(([a, b]) => a && b && Number.isFinite(a[name]) && Number.isFinite(b[name]) ? (a[name] + b[name]) / 2 : null);
             const heights = mean(`geopotential_height_${level}hPa`).filter(Number.isFinite);
             return { cover: mean(`cloud_cover_${level}hPa`), height: heights.reduce((sum, z) => sum + z, 0) / heights.length / 1000 };
@@ -900,6 +971,7 @@ function profileChart(model, rows, levels) {
     const width = 420, top = 8, deep = 190, left = 46, right = 12, strip = 16, height = top + deep + 8 + strip + 28, ceiling = 12;
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${model.label} : nuages selon l'altitude` });
     const slot = (width - left - right) / 24, py = z => top + (1 - Math.min(ceiling, Math.max(0, z)) / ceiling) * deep;
+    // Une case colorée du graphique, avec son info-bulle
     const cell = (i, y, h, value, label) => {
         if (!Number.isFinite(value)) return;
         const node = svgEl("rect", { x: left + i * slot, y, width: slot + 0.3, height: h, fill: cloudColor(value) });
@@ -938,10 +1010,12 @@ function lowCloudChart(rows) {
     return card;
 }
 
+// Redessine tout pour la variable choisie : graphiques, légende et tableau
 function drawVariable() {
     const rows = currentRows;
     if (!rows) return;
     const variable = chosen();
+    // Dessine les graphiques
     const draw = () => {
         const sources = scenarioSources(variable, rows), nowcast = rows.nowcast && variable.bars && nowcastChart(variable, rows, rows.nowcast); // autres variables : les réseaux sont dans la grille
         const strip = rows.runs && runStrip(variable, rows.runs);
@@ -952,6 +1026,7 @@ function drawVariable() {
     };
     showSeries(rows, draw);
     draw();
+    // Valeur mise en forme pour le tableau
     const format = value => !Number.isFinite(value) ? "—" : variable.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(variable.digits);
     if (variable.cloud) {
         tableEl.replaceChildren(dataTable(["Heure", ...rows.models.map(model => model.label)],
@@ -965,6 +1040,7 @@ function drawVariable() {
 
 let latestRequest = 0;
 let issueIndex; // liste de nos prévisions
+// Affiche une prévision : elle, puis ses modèles, scénarios et observations
 async function showForecast(path) {
     const request = ++latestRequest;
     const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
@@ -997,7 +1073,9 @@ const DAY_MODELS = [
     { key: "pe", label: "PE-AROME", color: ENSEMBLE.color },
     { key: "pi", label: "AROME-PI", color: PI.color }
 ];
+// Date « AAAA-MM-JJ HH:MM » -> instant en millisecondes, à l'heure de l'appareil
 const localTime = text => new Date(text.replace(" ", "T")).getTime();
+// Moyenne de directions : entre 350° et 10°, elle vaut 0° et non 180°
 const circularMean = angles => {
     const u = angles.reduce((sum, a) => sum + Math.sin(a * Math.PI / 180), 0), v = angles.reduce((sum, a) => sum + Math.cos(a * Math.PI / 180), 0);
     return (Math.atan2(u, v) * 180 / Math.PI + 360) % 360;
@@ -1005,12 +1083,18 @@ const circularMean = angles => {
 
 // { clé du modèle: [réseaux] } ; un point = { t, from, to, valeurs } avec [from, to] la période de la pluie
 async function loadRuns(start, end, index) {
+    // Contenu d'un fichier, ou null s'il n'existe pas
     const text = async path => { const response = await fetch(path, { cache: "no-cache" }); return response.ok ? response.text() : null; };
+    // En cas d'échec, renvoie null au lieu d'arrêter toute la page
     const safe = promise => promise.catch(() => null);
+    // Ce réseau couvre-t-il une partie de la période ?
     const touches = run => run.points.some(p => p.t >= start && p.t <= end);
+    // Heure UTC d'un réseau : « 09Z »
     const zulu = t => `${new Date(t).toISOString().slice(11, 13)}Z`;
     const midnight = new Date(new Date(end - 1).toDateString()).getTime(); // dernier jour de la fenêtre
+    // « J-1 » ou « J-2 » devant un réseau parti la veille ou l'avant-veille
     const before = t => t < midnight - 24 * HOUR ? "J-2 " : t < midnight ? "J-1 " : "";
+    // Ajoute à une ligne horaire ses instants de début, de milieu et de fin
     const hourly = row => { const from = localTime(row.heure); return { ...row, t: from + HOUR / 2, from, to: from + HOUR }; };
     const issues = index.map(path => ({ path, t: localTime(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`) })).filter(({ t }) => t > start - 24 * HOUR && t < end).sort((a, b) => a.t - b.t);
     const first = (issues.find(({ t }) => t >= start) || {}).t; // émission de 0 h, ou la première de la journée
@@ -1094,11 +1178,14 @@ async function loadHours(start, end) {
 function dayChart(variable, sources, { start, end, observed, obs5, title, focus, range, small = false }) {
     const card = el("article", undefined, "chart"), inside = p => p.t >= start && p.t <= end;
     const hours = observed.map(o => ({ from: o.from, to: o.to, value: o[variable.key] })).filter(p => Number.isFinite(p.value));
+    // Étiquette de l'axe des heures
     const clock = at => `${new Date(start + at * HOUR).getHours() || (at === 24 && new Date(start).getHours() === 0 ? 24 : 0)} h`;
     const known = sources.map(source => ({ ...source, points: source.points.filter(p => inside(p) && Number.isFinite(p[variable.key])) })).filter(source => source.points.length);
     if (!known.length) { card.append(el("h3", title), el("p", "Pas de données pour cette variable.", "note")); return card; }
     if (variable.angle) {
+        // Position d'une valeur sur l'axe des heures
         const slot = p => (p.t - start) / HOUR - 0.5;
+        // Garde une valeur par heure, pour que les flèches ne se chevauchent pas
         const every = source => source.points.filter((p, i, all) => i === 0 || p.t - all[0].t >= 0 && (p.t - all[0].t) % HOUR === 0); // AROME-PI : une flèche par heure
         return arrowChart(title, [{ label: "Observé", color: "#ffffff", observed: true, angles: hours.map(p => ({ at: (p.from - start) / HOUR, angle: p.value, title: clock((p.from - start) / HOUR) })) },
             ...known.map(source => ({ label: source.label.replace("AROME-PI", "PI").replace("PE-AROME", "PE-AR."), color: source.color, angles: every(source).map(p => ({ at: slot(p), angle: p.WindAngle, title: `${new Date(p.t).getHours()} h`, opacity: focus && focus !== source.label ? 0.25 : 1 })) }))],
@@ -1106,8 +1193,10 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
     }
     const width = small ? 230 : 420, bars = variable.bars || variable.cloud, line = 14, margin = { top: small ? 8 : 14, right: small ? 6 : 12, bottom: 28, left: bars ? (small ? 50 : 66) : small ? 32 : 40 };
     const height = bars ? margin.top + (known.length + (variable.cloud ? 0 : 1)) * line + 4 + margin.bottom : small ? 210 : 290;
+    // Position horizontale dans le dessin
     const px = t => margin.left + (t - start) / (end - start) * (width - margin.left - margin.right);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title });
+    // Quadrillage, étiquettes de l'axe et trait de l'heure actuelle
     const grid = () => { for (let hour = 0; hour <= 24; hour += small ? 6 : 3) {
         const x = px(start + hour * HOUR);
         svg.append(svgEl("line", { x1: x, x2: x, y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }), svgEl("text", { x, y: height - 8, "text-anchor": hour === 24 ? "end" : "middle", "font-size": 11, fill: "#b7c0ca" }, clock(hour)));
@@ -1116,7 +1205,9 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
     };
     if (bars) {
         const scale = [[0.05, "#4a4f8f", "0,1"], [0.3, "#4da3ff", "0,3"], [1, "#40e0b0", "1"], [2, "#ffd54f", "2"], [5, "#ff5252", "5 mm/h et plus"]];
+        // Couleur d'une intensité de pluie ; aucune sous le premier palier
         const shade = value => scale.filter(([low]) => value >= low).pop()?.[1];
+        // Une ligne du graphique de pluie : une case colorée par valeur
         const row = (y, label, color, cells, faded) => {
             const group = svgEl("g", { opacity: faded ? 0.3 : 1 });
             group.append(svgEl("text", { x: 4, y: y + line - 3, "font-size": 10.5, fill: color }, label));
@@ -1143,6 +1234,7 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     grid();
+    // Trace une courbe
     const draw = (points, attrs, label) => {
         const node = svgEl("polyline", { points: points.map(p => `${px(p.t)},${py(p[variable.key])}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs });
         if (label) node.append(svgEl("title", {}, label));
@@ -1155,8 +1247,10 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
     return card;
 }
 
+// Redessine la section « Journée par journée » ; remplie par showDay une fois les données chargées
 let drawDay = () => {};
 let dayModel = "tous", dayRequest = 0;
+// Section « Journée par journée » : charge et dessine la date choisie
 async function showDay(day, index) {
     const request = ++dayRequest;
     dayChartsEl.replaceChildren(el("p", "Chargement…", "note"));
@@ -1164,6 +1258,7 @@ async function showDay(day, index) {
     const [{ runs, start, end, first }, observed] = await Promise.all([loadRuns(from, to, index), loadHours(from, to)]);
     if (request !== dayRequest) return; // une autre journée a été choisie entre-temps
     let focus = null;
+    // Bouton avec sa pastille de couleur
     const button = (label, pressed, color, action) => {
         const node = el("button"), item = el("span", label, "legend-item");
         node.type = "button";
@@ -1175,6 +1270,7 @@ async function showDay(day, index) {
     };
     drawDay = () => {
         const variable = chosen(), model = DAY_MODELS.find(({ key }) => key === dayModel), all = dayModel === "tous";
+        // Ce réseau a-t-il des valeurs dans la période affichée ?
         const has = run => run.points.some(p => p.t >= start && p.t <= end && Number.isFinite(p[variable.key]));
         const list = runs[dayModel].filter(has);
         const sources = all ? list : list.map((run, i) => ({ ...run, color: runColor(i, list.length) }));
@@ -1228,6 +1324,7 @@ function cascade(container, levels, keys, onChange) {
         container.append(wrapper);
         return select;
     });
+    // Remplit les menus année, mois, jour et réseau selon les dates disponibles
     const fill = wanted => {
         let remaining = keys;
         selects.forEach((select, i) => {
@@ -1240,12 +1337,14 @@ function cascade(container, levels, keys, onChange) {
             remaining = remaining.filter(key => key[i] === value);
         });
     };
+    // Valeurs choisies dans les menus
     const current = () => selects.map(select => select.value);
     selects.forEach(select => select.addEventListener("change", () => { fill(current()); onChange(current()); }));
     fill(keys[0]);
     return { current };
 }
 
+// Point de départ : remplit les menus et affiche la dernière prévision
 async function init() {
     variableEl.append(...VARIABLES.map(variable => new Option(variable.label.replace(" (maximum horaire)", ""), variable.key)));
     variableEl.addEventListener("change", () => { drawVariable(); drawDay(); });
@@ -1257,13 +1356,17 @@ async function init() {
     }
     const sorted = [...index].sort().reverse();
     const finished = await loadFinished();
+    // Affiche une erreur dans la page
     const report = e => { hourlyStatus.textContent = e.message; };
 
+    // Chemin d'un fichier -> [année, mois, jour, heure]
     const parts = path => path.split("/")[2].replace(".csv", "").split(/[-_]/);
+    // [année, mois, jour, heure] -> chemin du fichier
     const pathOf = ([year, month, day, run]) => `${year}/${month}/${year}-${month}-${day}_${run}.csv`;
     // Une prévision est valable tant que ses 24 h ne sont pas écoulées
     const valid = ([year, month, day, run]) => Date.now() <= new Date(`${year}-${month}-${day}T${run}:00:00`).getTime() + 24 * 3600000;
     const buttons = new Map();
+    // Affiche la prévision choisie
     const show = async key => {
         const path = pathOf(key);
         const [year, month, day, run] = key;

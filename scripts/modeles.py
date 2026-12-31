@@ -37,6 +37,7 @@ MISSING = OUT / "indisponibles.json"  # émissions sans passage archivé : on ne
 
 
 def to_utc(issue):
+    """Heure de Paris -> heure UTC."""
     local = pd.Timestamp(issue).tz_localize("Europe/Paris", ambiguous=False, nonexistent="shift_forward")
     return local.tz_convert("UTC").tz_localize(None)
 
@@ -71,10 +72,12 @@ def convert(table, issue, points=fc.POINTS):
     t["u"], t["v"] = t["wind_speed_10m"] * np.sin(angle), t["wind_speed_10m"] * np.cos(angle)
 
     def mean(name):  # valeurs instantanées -> moyenne de l'heure
+        """Moyenne de l'heure à partir des valeurs de début et de fin."""
         values = t[name].to_numpy()
         return (values[:-1] + values[1:]) / 2
 
     def after(name):  # pluie et rafales portent sur l'heure qui précède l'échéance du modèle
+        """Valeur de l'heure qui se termine : pluie et rafales."""
         return t[name].to_numpy()[1:]
 
     out = pd.DataFrame({
@@ -134,6 +137,7 @@ def fetch(name, issue):
 
 
 def main():
+    """Télécharge les prévisions AROME et ARPEGE qui manquent, des plus récentes aux plus anciennes."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--max", type=int, default=60, help="nombre maximal d'émissions par modèle et par lancement")
     parser.add_argument("--minutes", type=float, default=10, help="durée maximale, partagée entre les modèles")

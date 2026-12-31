@@ -123,10 +123,12 @@ def store(content, variable, values):
 
 
 def paris(moment):
+    """Heure UTC -> texte à l'heure de Paris."""
     return moment.tz_localize("UTC").tz_convert("Europe/Paris").strftime("%Y-%m-%d %H:%M")
 
 
 def main():
+    """Télécharge les réseaux récents, variable par variable, en reprenant là où le lancement précédent s'est arrêté."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--minutes", type=float, default=100)
     parser.add_argument("--runs", type=int, default=2, help="nombre de réseaux récents à compléter")

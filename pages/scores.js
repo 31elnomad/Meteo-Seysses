@@ -14,12 +14,14 @@ const statusEl = document.getElementById("status");
 const content = document.getElementById("content");
 const summaryEl = document.getElementById("summary");
 
+// Crée un élément HTML : balise, texte et classe CSS facultatifs
 const el = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
     if (className) node.className = className;
     return node;
 };
+// Crée un élément SVG (trait, texte, rectangle…) avec ses attributs
 const svgEl = (tag, attrs, text) => {
     const node = document.createElementNS(SVG_NS, tag);
     for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
@@ -28,6 +30,7 @@ const svgEl = (tag, attrs, text) => {
 };
 const num = (value, digits = 2) => Number.isFinite(value) ? value.toFixed(digits).replace(".", ",") : "—";
 
+// Construit un tableau HTML ; une valeur { text, better: true } s'affiche en vert
 function table(headers, rows) {
     const wrap = el("div", undefined, "table-wrap");
     const t = el("table");
@@ -71,8 +74,10 @@ function detection(c) {
         accuracy: total ? (h + n) / total : null, bias: h + m ? (h + f) / (h + m) : null
     };
 }
+// Proportion -> pourcentage : 0,25 -> « 25 % »
 const pct = value => Number.isFinite(value) ? `${(value * 100).toFixed(0)} %` : "—";
 
+// Tableau complet de détection d'un événement : modèle / persistance
 function detectionRows(items, label = item => item.groupe) {
     return items.map(item => {
         const m = detection(item.modele);
@@ -100,6 +105,7 @@ function niceTicks(max) {
 }
 
 const DEFAULT_CURVES = [["mae_persistance", "Persistance", "#b7c0ca", ""], ["mae", "Modèle", "#ff8c1a", ""]];
+// Erreur moyenne selon l'échéance : une courbe par source
 function leadChart(name, unit, leads, curves = DEFAULT_CURVES) {
     const width = 420;
     const height = 220;
@@ -110,7 +116,9 @@ function leadChart(name, unit, leads, curves = DEFAULT_CURVES) {
     if (!values.length) return card;
     const ticks = niceTicks(Math.max(...values));
     const hi = ticks[ticks.length - 1].value;
+    // Position horizontale dans le dessin
     const px = lead => margin.left + lead / 24 * (width - margin.left - margin.right);
+    // Position verticale dans le dessin : les grandes valeurs sont en haut
     const py = v => margin.top + (1 - v / hi) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${name} : erreur moyenne selon l'échéance` });
     ticks.forEach(({ value, text }) => {
@@ -132,9 +140,13 @@ function leadChart(name, unit, leads, curves = DEFAULT_CURVES) {
     return card;
 }
 
+// Gain sur la persistance : 1 = parfait, 0 = pas mieux, négatif = moins bien
 const gain = entry => entry.persistance.rmse ? 1 - entry.modele.rmse / entry.persistance.rmse : null;
+// Gain en pourcentage, avec son signe
 const gainText = value => Number.isFinite(value) ? `${value >= 0 ? "+" : "−"}${Math.abs(value * 100).toFixed(0)} %` : "—";
+// Nombre avec son signe
 const signed = (value, digits) => Number.isFinite(value) ? `${value < 0 ? "−" : "+"}${num(Math.abs(value), digits)}` : "—";
+// Nombre de décimales d'une variable, dans les détails
 const digitsOf = column => column === "WindAngle" ? 0 : column === "Humidity" ? 1 : 2;
 const RECENT = 8; // prévisions visibles avant de déplier la liste
 
@@ -149,6 +161,7 @@ function summaryCard(label, unit, entry, digits) {
 
 // Section repliable ; elle reste ouverte quand on change de période ou de variable
 const opened = new Set();
+// Bloc repliable
 function details(title, ...nodes) {
     const box = el("details");
     box.open = opened.has(title);
@@ -159,6 +172,7 @@ function details(title, ...nodes) {
 
 // Modèle et persistance dans deux colonnes, pour tenir sur un téléphone
 const COMPACT_HEADERS = ["", "Modèle", "Persis.", "Gain", "Biais"];
+// Ligne : erreur du modèle, de la persistance, gain et biais
 function compactRow(label, entry, digits) {
     const value = gain(entry);
     return [label, { text: num(entry.modele.rmse, digits), better: value > 0 }, { text: num(entry.persistance.rmse, digits), better: value < 0 },
@@ -167,15 +181,19 @@ function compactRow(label, entry, digits) {
 
 // Détection d'un événement : part prévue et part de fausses alertes, modèle puis persistance
 const EVENT_HEADERS = ["", "Source", "Détectés", "Fausses alertes", "CSI"];
+// Deux lignes par événement, modèle puis persistance
 function eventRows(items) {
     return items.flatMap(item => {
         const m = detection(item.modele), p = detection(item.persistance);
+        // Une ligne : la source a, comparée à b
         const row = (label, source, a, b) => [label, source, { text: pct(a.pod), better: better(a.pod, b.pod, false) },
             { text: pct(a.far), better: better(a.far, b.far) }, { text: pct(a.csi), better: better(a.csi, b.csi, false) }];
         return [row(item.groupe, "Modèle", m, p), row("", "Persis.", p, m)];
     });
 }
+// Nom court d'une variable
 const shortName = column => NAMES[column][0].replace(" (maximum horaire)", "").replace("Direction du vent", "Direction").replace(" horaire", "");
+// Nombre de décimales d'une variable, dans les tableaux
 const tableDigits = column => column === "WindAngle" ? 0 : column === "Rain" ? 2 : 1;
 
 // Références plus exigeantes que la persistance, et part de l'erreur due à un biais régulier
@@ -183,6 +201,7 @@ function showDiagnostic(box, scores) {
     const data = scores.diagnostic;
     box.replaceChildren();
     if (!data || !Object.keys(data.references).length) return;
+    // Autorise la première colonne à passer à la ligne
     const wrapFirst = node => { node.classList.add("wrap-first"); return node; };
     box.append(details("Face à la veille et à la normale",
         el("p", "Erreur (RMSE) comparée à deux références simples. Veille : la valeur observée à la même heure la veille. Normale : la valeur habituelle à cette date et à cette heure. Gain : par rapport à la meilleure référence, persistance comprise.", "note"),
@@ -200,6 +219,7 @@ function showDiagnostic(box, scores) {
         })))));
 }
 
+// Légende d'un graphique
 function chartLegend(items) {
     const legend = el("div", undefined, "legend");
     items.forEach(([text, color]) => { const item = el("span", text); item.style.setProperty("--c", color); legend.append(item); });
@@ -218,6 +238,7 @@ function hourChart(column, values, data) {
     const steps = niceTicks(Math.max(...known.map(Math.abs), 1e-3));
     const hi = steps[steps.length - 1].value;
     const plotWidth = width - margin.left - margin.right;
+    // Position verticale dans le dessin : les grandes valeurs sont en haut
     const py = v => margin.top + (1 - (v + hi) / (2 * hi)) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${label} : biais selon l'heure de la journée` });
     const shown = steps.length > 4 ? steps.filter((_, i) => i % 2 === (steps.length - 1) % 2) : steps;
@@ -265,16 +286,22 @@ function sourceRow(label, values, format, lowerIsBetter = true) {
     const best = known.length ? (lowerIsBetter ? Math.min(...known) : Math.max(...known)) : null;
     return [label, ...values.map(value => ({ text: Number.isFinite(value) ? format(value) : "—", better: known.length > 1 && Number.isFinite(value) && format(value) === format(best) }))];
 }
+// Ligne des erreurs (RMSE) de chaque source
 const rmseRow = (label, entry, digits) => sourceRow(label, SOURCES.map(([key]) => entry[key].rmse), value => num(value, digits));
+// Nom court d'une grandeur sur 24 h
 const shortDaily = key => DAILY[key][0].replace("Température minimale 24 h", "Tmin").replace("Température maximale 24 h", "Tmax").replace(" cumulée", "").replace(" maximale", " max");
+// Phrase : nombre de prévisions comparées et dates
 const compareNote = data => {
+    // « 2026-12-31 » -> « 31/12/2026 »
     const day = text => text.split("-").reverse().join("/");
     return `${data.forecasts.toLocaleString("fr-FR")} prévision${data.forecasts > 1 ? "s" : ""} terminée${data.forecasts > 1 ? "s" : ""} en commun, émise${data.forecasts > 1 ? "s" : ""} du ${day(data.debut)} au ${day(data.fin)}.`;
 };
 
 // Scores d'une source contre les observations : une ligne par variable, puis les valeurs sur 24 h
 const OBS_HEADERS = ["", "Biais", "RMSE", "MAE", "Corr."];
+// Ligne : biais, RMSE, MAE et corrélation d'une source
 const obsRow = (label, entry, digits) => [label, signed(entry.biais, digits), num(entry.rmse, digits), num(entry.mae, digits), num(entry.correlation, 2)];
+// Tableaux d'une source contre les observations : heure par heure, puis sur 24 h
 function againstObs(data, key) {
     const rows = Object.entries(NAMES).flatMap(([column, [, unit]]) => {
         const all = (data.horaire[column] || []).find(g => g.groupe === "0–24 h");
@@ -286,6 +313,7 @@ function againstObs(data, key) {
     return daily.length ? [hourly, el("p", "Extrêmes et cumul sur 24 h :", "note"), extremes] : [hourly];
 }
 
+// Section « AROME et ARPEGE contre les observations »
 function showComparison(box, scores) {
     const data = scores.comparaison;
     box.replaceChildren();
@@ -339,12 +367,14 @@ function variableComparison(column, data) {
 // AROME et ARPEGE n'existent pas pour toutes les prévisions : on le dit sous le titre des graphiques
 function sampleNote(scores) {
     const { forecasts, debut, fin } = scores.comparaison;
+    // « 2026-12-31 » -> « 31/12/2026 »
     const day = text => text.split("-").reverse().join("/");
     return forecasts < scores.forecasts ? `Sur les graphiques, AROME et ARPEGE portent sur ${forecasts.toLocaleString("fr-FR")} prévisions (du ${day(debut)} au ${day(fin)}), la V1.1 et la persistance sur ${scores.forecasts.toLocaleString("fr-FR")}.` : "Sur les graphiques, toutes les sources portent sur les mêmes prévisions.";
 }
 
 const eventNote = "Détectés : part des heures concernées qui étaient prévues. Fausses alertes : part des heures prévues où rien ne s'est produit. CSI : score global (100 % = parfait).";
 
+// Graphiques et tableaux de la variable choisie
 function showVariable(box, column, scores, stats) {
     const [label, unit] = NAMES[column];
     const digits = digitsOf(column);
@@ -387,7 +417,9 @@ function showVariable(box, column, scores, stats) {
         ...Object.entries(events).flatMap(([threshold, items]) => [el("h3", `${name} ≥ ${threshold.replace(/\.0$/, "").replace(".", ",")} ${suffix}`), table(DETECTION_HEADERS, detectionRows(items))])));
 }
 
+// Tableau des dernières prévisions terminées
 function recentTable(rows) {
+    // Case : erreur du modèle / de la persistance
     const rmse = (entry, column, digits) => {
         const v = entry.variables[column];
         return v ? { text: `${num(v.rmse, digits)} / ${num(v.rmse_persistance, digits)}`, better: better(v.rmse, v.rmse_persistance) } : "—";
@@ -406,7 +438,9 @@ function recentTable(rows) {
 
 const PERIOD_MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const SEASON_NAMES = ["printemps", "ete", "automne", "hiver"];
+// Type de période d'après son nom : total, année, mois ou saison
 const periodKind = name => name === "total" ? "total" : /^\d{4}$/.test(name) ? "annee" : /^\d{4}-\d{2}$/.test(name) ? "mois" : "saison";
+// Nom complet d'une période : « juillet 2026 »
 function periodLabel(name) {
     const [year, part] = name.split("-");
     const kind = periodKind(name);
@@ -417,6 +451,7 @@ function periodLabel(name) {
 }
 // Mois et saisons s'écrivent en abrégé dans le tableau et sous le graphique
 const SHORT_MONTHS = ["janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+// Nom abrégé d'une période : « juil. 26 »
 function shortPeriod(name) {
     const [year, part] = name.split("-");
     const kind = periodKind(name);
@@ -424,6 +459,7 @@ function shortPeriod(name) {
     if (kind === "saison") return part === "hiver" ? `Hiver ${year.slice(2)}-${String(Number(year) + 1).slice(2)}` : `${{ printemps: "Print.", ete: "Été", automne: "Aut." }[part]} ${year.slice(2)}`;
     return kind === "annee" ? year : "Total";
 }
+// Rang d'une période, pour les trier par date
 const periodOrder = name => {
     const [year, part = "00"] = name.split("-");
     const rank = SEASON_NAMES.indexOf(part);
@@ -446,8 +482,10 @@ function synthesisChart(scores) {
     if (!rows.length) return card;
     const width = 420, left = 104, right = 40, top = 34, bar = sources.length > 1 ? 13 : 20, limit = 2;
     const rowHeight = sources.length * bar + (sources.length > 1 ? 13 : 18), split = 26;
+    // Position verticale d'une ligne
     const y = i => top + i * rowHeight + (i >= hourly ? split : 0);
     const height = y(rows.length - 1) + rowHeight + 4;
+    // Position horizontale dans le dessin
     const px = ratio => left + Math.min(ratio, limit) / limit * (width - left - right);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Erreur de chaque source rapportée à celle de la persistance, par variable" });
     svg.append(svgEl("text", { x: px(1), y: 14, "text-anchor": "middle", "font-size": 13, fill: "#b7c0ca" }, "persistance"),
@@ -476,6 +514,7 @@ function synthesisChart(scores) {
     return card;
 }
 
+// Partie « En bref »
 function showSummary(box, scores) {
     const hourly = el("div", undefined, "summaries");
     Object.entries(NAMES).forEach(([column, [label, unit]]) => {
@@ -493,6 +532,7 @@ function showSummary(box, scores) {
     if (daily.length) cards.append(el("h3", "Sur l'ensemble des 24 h"), extremes, el("p", "Ici, la persistance reprend les 24 h précédant l'émission.", "note"));
 }
 
+// Scores sur 24 h : minimum, maximum, pluie, rafale
 function showDaily(box, scores) {
     const daily = Object.entries(scores.journalier);
     box.replaceChildren();
@@ -518,6 +558,7 @@ function showDaily(box, scores) {
 
 // Comparaison des périodes d'un onglet : gain sur la persistance, une ligne par période
 const OVERVIEW = [["Temperature", "Temp."], ["Humidity", "Hum."], ["Pressure", "Pres."], ["WindStrength", "Vent"], ["GustStrength", "Raf."], ["WindAngle", "Dir."], ["Rain", "Pluie"]];
+// Tableau des gains, une ligne par période, coloré en vert ou rouge
 function overviewTable(names, synthesis, selected, choose) {
     const wrap = table(["", ...OVERVIEW.map(([, short]) => short)], [...names].reverse().map(name => [
         "", ...OVERVIEW.map(([column]) => {
@@ -559,7 +600,9 @@ function periodChart(column, names, synthesis, selected, choose) {
     const ticks = niceTicks(Math.max(...known));
     const hi = ticks[ticks.length - 1].value;
     const slot = (width - margin.left - margin.right) / names.length;
+    // Position horizontale dans le dessin
     const px = i => margin.left + (i + 0.5) * slot;
+    // Position verticale dans le dessin : les grandes valeurs sont en haut
     const py = v => margin.top + (1 - v / hi) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${label} : erreur du modèle et de la persistance par période` });
     ticks.forEach(({ value, text }) => {
@@ -593,26 +636,32 @@ const TABS = {
     mois: { title: "Scores par mois", compare: "Mois par mois" }, saison: { title: "Scores par saison", compare: "Saison par saison" },
     annee: { title: "Scores par année", compare: "Année par année" }, total: { title: "Scores au total" }
 };
+// Met la première lettre en majuscule
 const capital = text => text[0].toUpperCase() + text.slice(1);
 
+// Télécharge un fichier JSON, ou affiche le message d'erreur donné
 async function fetchJson(path, message) {
     const response = await fetch(`${ROOT}/${path}`, { cache: "no-cache" });
     if (!response.ok) throw new Error(message);
     return response.json();
 }
 
+// Point de départ : construit la page et ses onglets
 async function init() {
     const [scores, synthesis] = await Promise.all([
         fetchJson("scores.json", "Aucun score disponible pour l'instant."),
         fetchJson("periodes/synthese.json", "Les scores par période seront disponibles après la prochaine prévision.")
     ]);
     const cache = {};
+    // Scores d'une période, gardés en mémoire
     const load = name => {
         cache[name] ??= fetchJson(`periodes/${name}.json`, "Période indisponible.");
         return cache[name].catch(error => { delete cache[name]; throw error; });
     };
     const [date, hour] = scores.updated.split(" ");
+    // Nombre avec séparateur de milliers
     const count = value => value.toLocaleString("fr-FR");
+    // « s » au pluriel
     const plural = value => value > 1 ? "s" : "";
     statusEl.textContent = `${count(scores.forecasts)} prévisions terminées sur ${count(scores.archived ?? scores.forecasts)} archivées. Mis à jour le ${date.split("-").reverse().join("/")} à ${hour}.`;
 
@@ -657,6 +706,7 @@ async function init() {
 
     let current, shown;
     let request = 0;
+    // Affiche la variable choisie
     const showColumn = () => {
         const { kind, name } = shown;
         evolution.replaceChildren(...(lists[kind].length > 1 ? [periodChart(variable.value, lists[kind], synthesis, name, choose)] : []));
@@ -664,6 +714,7 @@ async function init() {
         window.scoreColumn = variable.value;
         document.dispatchEvent(new CustomEvent("scorecolumn"));
     };
+    // Affiche la période choisie
     async function show() {
         const mine = ++request, { kind, name } = fromAddress();
         document.querySelectorAll("#tabs a").forEach(link => {
@@ -702,6 +753,7 @@ async function init() {
         document.dispatchEvent(new CustomEvent("scoreperiod", { detail: name }));
     }
     select.addEventListener("change", () => choose(select.value));
+    // Passe à la période précédente ou suivante
     const move = step => { const list = lists[shown.kind], name = list[list.indexOf(select.value) + step]; if (name) choose(name); };
     previous.addEventListener("click", () => move(-1));
     next.addEventListener("click", () => move(1));

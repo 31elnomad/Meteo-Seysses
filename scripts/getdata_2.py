@@ -1,3 +1,4 @@
+"""Appels à l'API Netatmo : connexion, liste des modules de la station et mesures entre deux dates."""
 import os
 import time
 from datetime import datetime
@@ -94,6 +95,7 @@ def to_ts(d):
     return int((d.replace(tzinfo=PARIS) if d.tzinfo is None else d).timestamp())
 
 def windir(table):
+    """Remplace les directions en degrés par des lettres (16 secteurs)."""
     # direction du vent en toutes lettres (16 secteurs)
     SECTEURS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
                 "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
