@@ -27,6 +27,8 @@
     #forecast-archive { align-self: flex-end; }
     .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; font-size: 13px; color: #cbd5df; }
     .legend-item::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+    .legend button { background: none; border: 1px solid #3b4652; border-radius: 6px; color: inherit; font: inherit; padding: 6px 10px; cursor: pointer; }
+    .legend button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-top: 12px; }
     .chart { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
     .chart h3 { margin: 4px 0; font-size: 15px; }
@@ -61,6 +63,7 @@
       <p id="hourly-status" class="note">Chargement…</p>
       <h2>Bilan de la prévision</h2>
       <div id="forecast-summary" class="cards"></div>
+      <div id="hourly-series" class="legend"></div>
       <div id="hourly-charts" class="charts"></div>
       <div id="hourly-table" class="table-wrap"></div>
       <h2>Journée par journée : toutes les émissions superposées</h2>
@@ -77,7 +80,7 @@
     <p id="status">Chargement de l'historique…</p>
     <div id="result"></div>
   </main>
-  <script src="./prevision-horaire.js?v=18"></script>
+  <script src="./prevision-horaire.js?v=19"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>

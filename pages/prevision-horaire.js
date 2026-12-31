@@ -1,6 +1,12 @@
 // Prévisions heure par heure (data/previsions, générées par scripts/forecast.py toutes les 3 h)
 // et statistiques d'erreur des prévisions passées.
 const FORECAST_ROOT = "../data/previsions";
+const MODELS_ROOT = "../data/modeles";
+// Modèles de Météo-France superposés à notre prévision (scripts/modeles.py)
+const NWP = [
+    { key: "arome", label: "AROME", color: "#ff5252", dash: "7 3" },
+    { key: "arpege", label: "ARPEGE", color: "#40e0b0", dash: "2 3" }
+];
 const VARIABLES = [
     { key: "Temperature", label: "Température", unit: "°C", color: "#ff8c1a", digits: 1 },
     { key: "Humidity", label: "Humidité", unit: "%", color: "#4fc3f7", digits: 0 },
@@ -38,6 +44,7 @@ const activeEl = document.getElementById("forecast-active");
 const archiveButton = document.getElementById("forecast-archive");
 const stateEl = document.getElementById("forecast-state");
 const chartsEl = document.getElementById("hourly-charts");
+const seriesEl = document.getElementById("hourly-series");
 const tableEl = document.getElementById("hourly-table");
 const statsEl = document.getElementById("hourly-stats");
 const balanceEl = document.getElementById("forecast-balance");
@@ -175,7 +182,9 @@ function chart(variable, rows) {
     const t0 = new Date(rows[0].heure.replace(" ", "T") + ":00").getTime();
     const toX = t => { const i = (t - t0) / 3600000 - 0.5; return i >= -0.5 && i <= rows.length - 0.5 ? i : null; };
     const five = fivePoints(variable, rows.obs5 || [], toX);
-    const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null]).concat(variable.angle ? [] : five.map(p => p.value)).filter(Number.isFinite);
+    const models = (rows.models || []).filter(model => !hiddenModels.has(model.key));
+    const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null])
+        .concat(variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
     let min = Math.min(...values);
     let max = Math.max(...values);
     if (variable.bars) min = 0;
@@ -233,6 +242,15 @@ function chart(variable, rows) {
         }
     }
     addFiveMinutes(svg, variable, five, px, py);
+    models.forEach(model => {
+        const points = model.rows.map((row, i) => [px(i), row[variable.key], row]).filter(([, value]) => Number.isFinite(value));
+        if (!variable.angle) svg.append(svgEl("polyline", { points: points.map(([x, value]) => `${x},${py(value)}`).join(" "), fill: "none", stroke: model.color, "stroke-width": 2, "stroke-dasharray": model.dash }));
+        points.forEach(([x, value, row]) => {
+            const dot = svgEl("circle", { cx: x, cy: py(value), r: variable.angle ? 2.5 : 1.5, fill: model.color });
+            dot.append(svgEl("title", {}, `${row.heure} : ${model.label} ${variable.angle ? angleText(value) : `${value} ${variable.unit}`}`));
+            svg.append(dot);
+        });
+    });
     const card = el("article", undefined, "chart");
     card.append(el("h3", `${variable.label} (${variable.unit})`), svg);
     if (variable.angle && five.length) card.append(speedLegend());
@@ -288,15 +306,61 @@ function showSummary(rows) {
     summaryEl.previousElementSibling.textContent = `Bilan de la prévision du ${rows[0].heure.slice(8, 10)}/${rows[0].heure.slice(5, 7)} à ${hour(rows[0])} au ${rows[rows.length - 1].heure.slice(8, 10)}/${rows[rows.length - 1].heure.slice(5, 7)} à ${hour(rows[rows.length - 1])}`;
 }
 
+// Prévisions AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
+async function loadModels(path, rows) {
+    const found = await Promise.all(NWP.map(async model => {
+        try {
+            const response = await fetch(`${MODELS_ROOT}/${model.key}/${path}`, { cache: "no-cache" });
+            if (!response.ok) return null;
+            const data = parseCsv(await response.text());
+            return data.length === rows.length ? { ...model, rows: data } : null;
+        } catch { return null; }
+    }));
+    return found.filter(Boolean);
+}
+
+const hiddenModels = new Set();
+function showSeries(rows, redraw) {
+    const item = (label, color, style) => {
+        const node = el("span", label, "legend-item");
+        node.style.setProperty("--c", color);
+        if (style) node.classList.add(style);
+        return node;
+    };
+    const runText = text => { const [date, hour] = text.split(" "); return `${date.slice(8, 10)}/${date.slice(5, 7)} ${hour.slice(0, 2)} h UTC`; };
+    seriesEl.replaceChildren(
+        item("Notre prévision (trait plein coloré)", "#ff8c1a"), item("Observations", "#fff"),
+        ...rows.models.map(model => {
+            const button = item(`${model.label} (passage du ${runText(model.rows[0].passage)})`, model.color, model.key);
+            const control = el("button");
+            control.type = "button";
+            control.setAttribute("aria-pressed", String(!hiddenModels.has(model.key)));
+            control.append(button);
+            control.addEventListener("click", () => {
+                if (!hiddenModels.delete(model.key)) hiddenModels.add(model.key);
+                control.setAttribute("aria-pressed", String(!hiddenModels.has(model.key)));
+                redraw();
+            });
+            return control;
+        }));
+    if (!rows.models.length) seriesEl.append(el("span", "AROME et ARPEGE ne sont pas disponibles pour cette prévision.", "note"));
+}
+
+let latestRequest = 0;
 async function showForecast(path) {
+    const request = ++latestRequest;
     const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
     if (!response.ok) throw new Error(`Prévision introuvable (${path}).`);
     const rows = parseCsv(await response.text());
     showSummary(rows);
-    await attachObservations(rows);
+    const [models] = await Promise.all([loadModels(path, rows), attachObservations(rows)]);
+    if (request !== latestRequest) return; // une autre prévision a été choisie entre-temps
+    rows.models = models;
     const shown = VARIABLES.filter(variable => hasVariable(rows, variable));
     const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
-    chartsEl.replaceChildren(...shown.map(variable => chart(variable, rows)));
+    const redraw = () => chartsEl.replaceChildren(...shown.map(variable => chart(variable, rows)));
+    showSeries(rows, redraw);
+    redraw();
     tableEl.replaceChildren(dataTable(
         ["Heure", ...shown.map(v => `${v.label} (${v.unit}) prévu / observé`)],
         rows.map(row => [row.heure.slice(5, 16).replace("-", "/").replace(" ", " à "), ...shown.map(v =>
