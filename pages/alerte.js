@@ -1,7 +1,8 @@
-// Bandeaux affichés sous le menu : données en retard, et capteurs qui ne suivent plus AROME (scripts/controle.py).
+// Bandeaux affichés sous le menu : données en retard, capteurs qui ne suivent plus AROME (scripts/controle.py),
+// et records battus (data/records.json, scripts/bilans.py).
 // Rien ne s'affiche si tout va bien.
 (() => {
-    const DATA = new URL("../data/", document.currentScript.src).href, SENSORS_PAGE = new URL("capteurs.html", document.currentScript.src).href, HOUR = 3600000;
+    const DATA = new URL("../data/", document.currentScript.src).href, SENSORS_PAGE = new URL("capteurs.html", document.currentScript.src).href, RECORDS_PAGE = new URL("records.html", document.currentScript.src).href, HOUR = 3600000;
     // Télécharge un fichier du dossier data ; erreur s'il n'existe pas
     const get = async path => { const response = await fetch(DATA + path, { cache: "no-cache" }); if (!response.ok) throw new Error(path); return response; };
     // Découpe un instant en année, mois, jour, heure et minute, à l'heure de Paris
@@ -83,15 +84,35 @@
             show("alerte-capteurs", lines.length > 1 ? "⚠️ Capteurs à vérifier" : "⚠️ Capteur à vérifier", lines.length ? [...lines, link] : []);
         } catch { /* pas encore de contrôle, ou réseau coupé */ }
     }
+    // Records battus : ceux de toute la période pendant deux jours, ceux du mois pendant une journée
+    async function checkRecords() {
+        try {
+            const records = await (await get("records.json")).json(), day = time => { const p = parts(time); return `${p.year}-${p.month}-${p.day}`; };
+            const today = day(Date.now()), yesterday = day(Date.now() - 24 * HOUR);
+            const recent = records.filter(({ date, portee, complet }) => date === today || date === yesterday && (portee === "absolu" || complet));
+            const last = new Map(recent.map(record => [record.nom, record])); // battu deux jours de suite : seulement le dernier
+            const number = value => String(value).replace(".", ",").replace("-", "−"), french = date => date.split("-").reverse().join("/");
+            const month = date => new Date(`${date.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" });
+            const lines = [...last.values()].map(({ date, nom, valeur, unite, portee, ancien, ancien_date }) => {
+                const with_unit = value => `${number(value)}${unite ? ` ${unite}` : ""}`;
+                return `${date === today ? "Aujourd'hui" : "Hier"}, ${nom.toLowerCase()} : ${with_unit(valeur)}, record ${portee === "absolu" ? "de la station" : `pour ${/^[ao]/.test(month(date)) ? "un mois d'" : "un mois de "}${month(date)}`} (avant : ${with_unit(ancien)}, ${ancien_date.length === 10 ? "le " : "en "}${french(ancien_date)})`;
+            });
+            const link = document.createElement("a");
+            link.href = RECORDS_PAGE;
+            link.textContent = "Voir les records";
+            link.style.color = "#8ecbff";
+            show("alerte-records", lines.length > 1 ? "🏆 Records battus" : "🏆 Record battu", lines.length ? [...lines, link] : [], "background:#1f3d33;border-bottom:1px solid #4fc38a;color:#d5f5e4");
+        } catch { /* pas encore de fichier, ou réseau coupé */ }
+    }
     // Affiche, met à jour ou retire un bandeau
-    function show(id, heading, lines) {
+    function show(id, heading, lines, colors = "background:#5a3a10;border-bottom:1px solid #ff8c1a;color:#ffe0b8") {
         let banner = document.getElementById(id);
         if (!lines.length) { banner?.remove(); return; }
         if (!banner) {
             banner = document.createElement("div");
             banner.id = id;
             banner.setAttribute("role", "status");
-            banner.style.cssText = "margin:0;padding:10px 16px;background:#5a3a10;border-bottom:1px solid #ff8c1a;color:#ffe0b8;font-size:14px;line-height:1.5;text-align:center";
+            banner.style.cssText = `margin:0;padding:10px 16px;font-size:14px;line-height:1.5;text-align:center;${colors}`;
             document.querySelector("nav").after(banner);
         }
         const title = document.createElement("strong");
@@ -100,5 +121,6 @@
     }
     check();
     checkSensors();
-    setInterval(check, 5 * 60000);
+    checkRecords();
+    setInterval(() => { check(); checkRecords(); }, 5 * 60000);
 })();

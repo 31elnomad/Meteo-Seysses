@@ -49,6 +49,7 @@
     function cell(found, [, , , unit, digits], className) {
         const td = el("td", undefined, className);
         if (!found) { td.append(el("span", "—")); return td; }
+        if (found.date.length === 10 && Date.now() - PARIS.time(found.date) < 8 * 86400000) td.classList.add("fresh"); // moins d'une semaine
         const link = el("a", french(found.date)), period = { 10: "quotidien", 7: "mensuel", 4: "annuel" }[found.date.length];
         link.href = `./graphiques.html?periode=${period}&date=${found.date}`;
         td.append(el("strong", `${number(found.value, digits)}${unit ? ` ${unit}` : ""}${found.extra ? ` ${found.extra}` : ""}`), link);
@@ -78,6 +79,19 @@
         byId("records").replaceChildren(thead, body);
     }
 
+    // Records battus depuis deux mois (data/records.json), du plus récent au plus ancien
+    function showRecent(records) {
+        if (!records.length) return;
+        const box = byId("recent"), list = el("ul"), unit = (value, name) => `${String(value).replace(".", ",").replace("-", "−")}${name ? ` ${name}` : ""}`;
+        [...records].reverse().forEach(({ date, nom, valeur, unite, portee, ancien, ancien_date }) => {
+            const item = el("li"), month = new Date(`${date.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" });
+            item.append(el("strong", french(date)), ` : ${nom.toLowerCase()}, ${unit(valeur, unite)}. ${portee === "absolu" ? "Record de la station" : `Record de ${month}`.replace(/de ([ao])/, "d'$1")} (avant : ${unit(ancien, unite)}, ${french(ancien_date)}).`);
+            list.append(item);
+        });
+        box.replaceChildren(el("summary", `🏆 Records battus depuis deux mois : ${records.length}`), list);
+        box.hidden = false;
+    }
+
     // Point de départ : charge les bilans et remplit le menu des années
     async function init() {
         const response = await fetch("../data/journaliers.csv", { cache: "no-cache" });
@@ -87,6 +101,7 @@
         byId("status").textContent = `Du ${french(days[0].date)} au ${french(days[days.length - 1].date)}. Les relevés commencent mi-juin 2023 : de janvier à mai, il n'y a donc que ${years.length - 1} années.`;
         select.addEventListener("change", () => show(days, select.value));
         show(days, "");
+        fetch("../data/records.json", { cache: "no-cache" }).then(answer => answer.ok ? answer.json() : []).then(showRecent).catch(() => {}); // pas encore de fichier
     }
     init().catch(error => { byId("status").textContent = error.message; });
 })();

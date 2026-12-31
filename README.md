@@ -19,7 +19,7 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 | Scores | Erreurs des prévisions passées | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
 | Méthode | Tout ce qui est calculé, expliqué | `pages/methode.html` |
 
-Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soit l'appareil) et `pages/alerte.js` (bandeaux « Données en retard » et « Capteur à vérifier »).
+Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soit l'appareil) et `pages/alerte.js` (bandeaux « Données en retard », « Capteur à vérifier » et « Record battu »).
 
 ## Les prévisions
 
@@ -64,6 +64,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `modeles/pe-arome/`, `modeles/arome-pi/` | Un fichier par réseau, nommé par son heure de départ (UTC, « Z ») |
 | `modeles/historique/` | AROME et ARPEGE heure par heure, de fin 2023 à novembre 2026, pour le contrôle des capteurs |
 | `controle.json` | État des capteurs, alertes, suivi mensuel et vent par direction |
+| `records.json` | Records battus depuis deux mois, journée en cours comprise |
 | `modules.csv` | Pile et signal de chaque module, une fois par jour |
 | `calme.csv` | Part des heures calmes de chaque jour selon AROME, pour le graphique « Vent faible » |
 | `journal.json` | Interventions sur la station (abri, nettoyage…), écrites à la main ; les changements de pile s'ajoutent tout seuls à la frise |
@@ -98,7 +99,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans
 node --test tests/graphiques.test.js
 ```
 
