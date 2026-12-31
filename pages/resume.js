@@ -119,7 +119,7 @@ const arrowPath = (x, y, h, direction, color) => svgEl("path", { d: `M0 ${-h} L0
 
 // --- affichage ---
 function hourStrip(hours, own) {
-    const mine = new Map((own ? own.rows : []).map(row => [row.t, row])); // V1.1 : elle peut s'arrêter avant la dernière case
+    const mine = new Map((own ? own.rows : []).map((row, k) => [row.t, { ...row, members: own.rain && own.rain[k] }])); // V1.1 : elle peut s'arrêter avant la dernière case
     const strip = document.getElementById("hours");
     let day = null;
     strip.replaceChildren(...hours.map(hour => {
@@ -139,6 +139,8 @@ function hourStrip(hours, own) {
 function ownValues(row) {
     const box = el("span", undefined, "mine"), wind = el("span", undefined, "wind"), gust = row && Number.isFinite(row.GustStrength);
     box.append(el("strong", row ? `${num(row.Temperature)}°` : "–"), el("span", row && row.Rain >= 0.1 ? `${num(row.Rain, 1)} mm` : "–"));
+    // risque : part des 25 scénarios avec au moins 0,1 mm dans l'heure
+    box.append(el("span", row && row.members ? `${Math.round(row.members.filter(v => v >= 0.1).length / row.members.length * 100)} %` : "–"));
     if (gust && Number.isFinite(row.WindAngle)) wind.append(arrow(row.WindAngle, 15, V11));
     wind.append(el("span", gust ? num(row.GustStrength) : "–"));
     box.append(wind);
@@ -146,11 +148,21 @@ function ownValues(row) {
 }
 
 // Valeurs de la V1.1 pour une période ; on précise l'heure de fin si elle s'arrête avant
-function ownPeriod(rows, to) {
+function ownPeriod(own, from, to) {
+    const rows = own.rows.map((row, k) => ({ ...row, members: own.rain && own.rain[k] })).filter(row => row.t >= from && row.t < to);
+    if (!rows.length) return "";
     const box = el("span", undefined, "mine"), temps = rows.map(row => row.Temperature), low = num(Math.min(...temps)), high = num(Math.max(...temps));
     const rain = rows.reduce((sum, row) => sum + (row.Rain || 0), 0), gusts = rows.map(row => row.GustStrength).filter(Number.isFinite), last = rows[rows.length - 1].t + HOUR;
     box.append(el("span", last < to ? `V1.1 (jusqu'à ${hourText(last)})` : "V1.1"), el("strong", low === high ? `${low}°` : `${low} à ${high}°`),
         el("span", rain >= 0.1 ? `Pluie ${num(rain, 1)} mm` : "Sec"));
+    if (rows.every(row => row.members)) {
+        // comme pour PE-AROME : la plus forte part de scénarios avec au moins 0,2 mm en 3 h
+        const shares = rows.filter((_, i) => i % 3 === 0).map((first, k) => {
+            const totals = first.members.map((_, m) => rows.slice(3 * k, 3 * k + 3).reduce((sum, row) => sum + row.members[m], 0));
+            return totals.filter(v => v >= 0.2 - 1e-9).length / totals.length;
+        });
+        box.append(el("span", `Risque de pluie : ${Math.round(Math.max(...shares) * 100)} %`, "chance"));
+    }
     if (gusts.length) box.append(el("span", `Rafales ${num(Math.max(...gusts))} km/h`));
     return box;
 }
@@ -179,8 +191,7 @@ function periods({ hours }, ensemble, own) {
             el("span", rain >= 0.1 ? `Pluie ${num(rain, 1)} mm` : "Sec selon AROME", rain >= 0.1 ? "wet" : "dry"));
         if (chances.length) card.append(el("span", `Risque de pluie : ${Math.round(Math.max(...chances) * 100)} %`, "chance"));
         card.append(el("span", `Rafales ${num(Math.max(...list.map(h => h.gust)))} km/h`));
-        const mine = own ? own.rows.filter(row => row.t >= from && row.t < to) : [];
-        if (mine.length) card.append(ownPeriod(mine, to));
+        if (own) card.append(ownPeriod(own, from, to));
         return card;
     }));
 }
