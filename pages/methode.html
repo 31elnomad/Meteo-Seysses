@@ -207,7 +207,7 @@
       <tr><th>Réseaux</th><td>0, 3, 6, … 21 h UTC, soit 8 par jour</td></tr>
       <tr><th>Délai retenu</th><td>4 h : on prend le dernier réseau parti au moins 4 h avant l'émission. S'il manque, on remonte aux deux précédents</td></tr>
       <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
-      <tr><th>Variables</th><td>les mêmes que la V1.1</td></tr>
+      <tr><th>Variables</th><td>les mêmes que la V1.1, plus la couverture nuageuse (totale, nuages bas, moyens et hauts)</td></tr>
       <tr><th>Récupération</th><td><a href="https://open-meteo.com/">Open-Meteo</a> (<code>meteofrance_arome_france0025</code>), sans clé, au point 43,50° N, 1,31° E</td></tr>
       <tr><th>Quand</th><td>toutes les 3 h, juste après la V1.1 (<code>prevision.yml</code>)</td></tr>
       <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>
@@ -215,6 +215,7 @@
     </table>
     <p id="conversion"><strong>Conversion.</strong> Le modèle donne des valeurs à l'heure pile, la station des moyennes horaires. La valeur de 15 h est donc la moyenne des valeurs du modèle à 15 h et à 16 h. La pluie et les rafales sont celles de l'heure entière, sans moyenne.</p>
     <p><strong>Vent.</strong> Il est donné à 10 m, en terrain dégagé : il est donc plus fort que celui de la station.</p>
+    <p><strong>Couverture nuageuse.</strong> Elle vient d'AROME et d'ARPEGE seulement : la station ne la mesure pas, donc il n'y a ni V1.1, ni observation, ni score. Elle est disponible depuis fin décembre 2026, et les dates plus anciennes se complètent avec les archives.</p>
     <p><strong>Archives complètes.</strong> Chaque réseau est aussi gardé en entier, avec les variables au sol et en altitude, pour de futures méthodes (<code>scripts/archive_modeles.py</code>, <code>data/modeles/passages/arome/</code>).</p>
 
     <h2 id="arpege">3. ARPEGE</h2>
@@ -223,7 +224,7 @@
       <tr><th>Réseaux</th><td>0, 6, 12 et 18 h UTC, soit 4 par jour</td></tr>
       <tr><th>Délai retenu</th><td>5 h : on prend le dernier réseau parti au moins 5 h avant l'émission. S'il manque, on remonte aux deux précédents</td></tr>
       <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
-      <tr><th>Variables</th><td>les mêmes que la V1.1</td></tr>
+      <tr><th>Variables</th><td>les mêmes que la V1.1, plus la couverture nuageuse (totale, nuages bas, moyens et hauts)</td></tr>
       <tr><th>Récupération</th><td>Open-Meteo (<code>meteofrance_arpege_europe</code>), sans clé</td></tr>
       <tr><th>Quand</th><td>toutes les 3 h, avec AROME (<code>prevision.yml</code>)</td></tr>
       <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>

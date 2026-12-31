@@ -31,6 +31,8 @@ MODELS = {
 }
 HOURLY = ["temperature_2m", "relative_humidity_2m", "pressure_msl", "wind_speed_10m", "wind_direction_10m",
           "wind_gusts_10m", "precipitation"]
+# nébulosité (%) : totale, puis nuages bas, moyens et hauts ; sans équivalent dans nos prévisions ni à la station
+CLOUDS = {"CloudCover": "cloud_cover", "CloudLow": "cloud_cover_low", "CloudMid": "cloud_cover_mid", "CloudHigh": "cloud_cover_high"}
 MISSING = OUT / "indisponibles.json"  # émissions sans passage archivé : on ne les redemande pas
 
 
@@ -90,17 +92,44 @@ def convert(table, issue, points=fc.POINTS):
     return out
 
 
+def add_clouds(result, table, issue):
+    """Ajoute la nébulosité du passage, en moyenne horaire ; case vide si elle manque."""
+    hours = pd.date_range(to_utc(issue), periods=len(result) + 1, freq="h")
+    for column, name in CLOUDS.items():
+        values = table[name].reindex(hours).to_numpy() if name in table else np.full(len(hours), np.nan)
+        result[column] = pd.Series((values[:-1] + values[1:]) / 2, index=result.index).round().astype("Int64")
+    return result
+
+
+def fill_clouds():
+    """Complète les fichiers écrits avant l'ajout de la nébulosité, à partir des passages archivés en entier."""
+    done = 0
+    for name in MODELS:
+        for path in (OUT / name).glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"):
+            with path.open() as file:
+                if "CloudCover" in file.readline():
+                    continue
+            result = pd.read_csv(path)
+            run = pd.Timestamp(result["passage"].iloc[0].replace(" UTC", ""))
+            archive = OUT / "passages" / name / f"{run:%Y}" / f"{run:%m}" / f"{run:%Y-%m-%d_%H}Z.csv.gz"
+            if archive.exists():
+                table = pd.read_csv(archive, index_col="time", parse_dates=True)
+                add_clouds(result, table, pd.Timestamp(result["emission"].iloc[0])).to_csv(path, index=False)
+                done += 1
+    print(f"nébulosité ajoutée à {done} prévisions")
+
+
 def fetch(name, issue):
     """Prévision du dernier passage disponible à l'émission ; à défaut, d'un des deux passages précédents."""
     model = MODELS[name]
     last = (to_utc(issue) - pd.Timedelta(hours=model["delay"])).floor(f"{model['step']}h")
     for back in range(3):
         run = last - pd.Timedelta(hours=back * model["step"])
-        table = download(run, model["id"])
+        table = download(run, model["id"], [*HOURLY, *CLOUDS.values()])
         result = convert(table, issue) if table is not None else None
         if result is not None:
             result.insert(1, "passage", run.strftime("%Y-%m-%d %H:%M UTC"))
-            return result
+            return add_clouds(result, table, issue)
     return None
 
 
@@ -143,6 +172,7 @@ def main():
         unavailable[name] = sorted(known)
         print(f"{name} : {written} prévisions écrites, {len(todo) - written} restantes")
     MISSING.write_text(json.dumps(unavailable, indent=1))
+    fill_clouds()
 
 
 if __name__ == "__main__":
