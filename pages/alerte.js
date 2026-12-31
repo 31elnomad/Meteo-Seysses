@@ -1,0 +1,67 @@
+// Bandeau affiché sous le menu quand des données n'arrivent plus. Rien ne s'affiche si tout est à jour.
+(() => {
+    const DATA = new URL("../data/", document.currentScript.src).href, HOUR = 3600000;
+    const get = async path => { const response = await fetch(DATA + path, { cache: "no-cache" }); if (!response.ok) throw new Error(path); return response; };
+    const parts = time => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+        .formatToParts(time).map(({ type, value }) => [type, value]));
+    // « AAAA-MM-JJ HH:MM » à l'heure de Paris -> instant, quel que soit le fuseau de l'appareil
+    const paris = text => {
+        const utc = Date.parse(`${text.slice(0, 10)}T${text.slice(11, 16)}:00Z`), p = parts(utc);
+        return utc - (Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - utc);
+    };
+    const last = list => list[list.length - 1];
+
+    async function station() {
+        for (const back of [0, 24, 48, 72]) { // aujourd'hui, sinon les jours précédents
+            const { year, month, day } = parts(Date.now() - back * HOUR);
+            try {
+                const lines = (await (await get(`${year}/${month}/${year}-${month}-${day}.csv`)).text()).trim().split("\n");
+                if (lines.length > 1) return Date.parse(last(lines).split(",")[0].replace(" ", "T"));
+            } catch { /* pas de fichier ce jour-là */ }
+        }
+        return 0;
+    }
+    const forecasts = () => get("previsions/index.json").then(response => response.json());
+    const own = async () => { const path = last(await forecasts()); return paris(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`); };
+    const model = name => async () => {
+        for (const path of (await forecasts()).slice(-4).reverse()) {
+            try { return Date.parse(`${(await (await get(`modeles/${name}/${path}`)).text()).split("\n")[1].split(",")[1].slice(0, 16).replace(" ", "T")}:00Z`); } catch { /* pas encore téléchargé */ }
+        }
+        return 0;
+    };
+    const ensemble = async () => paris(last(await (await get("modeles/pe-arome/index.json")).json())[0]);
+    const nowcast = async () => {
+        for (const back of [0, 6]) { // un changement de mois peut laisser le dossier courant vide
+            const month = new Date(Date.now() - back * HOUR).toISOString().slice(0, 7).replace("-", "/");
+            try { const name = last(await (await get(`modeles/arome-pi/${month}/index.json`)).json()); return Date.parse(`${name.slice(0, 10)}T${name.slice(11, 13)}:00:00Z`); } catch { /* mois précédent */ }
+        }
+        return 0;
+    };
+    // âge à partir duquel le retard n'est plus normal (h) : délai de publication + intervalle + marge
+    const SOURCES = [["Station", station, 1, "dernier relevé"], ["V1.1", own, 4.5, "dernière prévision"], ["AROME", model("arome"), 13, "dernier réseau"],
+        ["ARPEGE", model("arpege"), 18, "dernier réseau"], ["PE-AROME", ensemble, 17, "dernier réseau"], ["AROME-PI", nowcast, 5, "dernier réseau"]];
+
+    const age = time => { const hours = (Date.now() - time) / HOUR; return hours < 48 ? `il y a ${Math.floor(hours)} h${hours < 5 ? ` ${String(Math.floor(hours % 1 * 60)).padStart(2, "0")}` : ""}` : `il y a ${Math.floor(hours / 24)} jours`; };
+    async function check() {
+        const late = (await Promise.all(SOURCES.map(async ([name, find, limit, what]) => {
+            try {
+                const time = await find();
+                return Date.now() - time > limit * HOUR ? `${name} : ${time ? `${what} ${age(time)}` : "aucune donnée récente"}` : null;
+            } catch { return null; } // réseau coupé chez le visiteur : ce n'est pas une panne des données
+        }))).filter(Boolean);
+        let banner = document.getElementById("alerte");
+        if (!late.length) { banner?.remove(); return; }
+        if (!banner) {
+            banner = document.createElement("div");
+            banner.id = "alerte";
+            banner.setAttribute("role", "status");
+            banner.style.cssText = "margin:0;padding:10px 16px;background:#5a3a10;border-bottom:1px solid #ff8c1a;color:#ffe0b8;font-size:14px;line-height:1.5;text-align:center";
+            document.querySelector("nav").after(banner);
+        }
+        const title = document.createElement("strong");
+        title.textContent = "⚠️ Données en retard";
+        banner.replaceChildren(title, ...late.map(text => { const line = document.createElement("div"); line.textContent = text; return line; }));
+    }
+    check();
+    setInterval(check, 5 * 60000);
+})();
