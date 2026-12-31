@@ -18,13 +18,16 @@ const VARIABLES = [
     { key: "GustStrength", label: "Rafales (maximum horaire)", unit: "km/h", digits: 1 },
     { key: "WindAngle", label: "Direction du vent", unit: "°", digits: 0, angle: true },
     { key: "Rain", label: "Pluie horaire", unit: "mm", digits: 1, bars: true },
-    { key: "CloudCover", label: "Couverture nuageuse", unit: "%", digits: 0, cloud: true } // AROME et ARPEGE seulement
+    { key: "CloudCover", label: "Couverture nuageuse", unit: "octas", digits: 0, cloud: true } // AROME et ARPEGE seulement
 ];
+// Fichiers en %, affichage en octas : 0 = aucun nuage, 8 = entièrement couvert, 1 à 7 entre les deux (même faible trace ou petite trouée)
+const okta = percent => percent < 0.5 ? 0 : percent >= 99.5 ? 8 : Math.min(7, Math.max(1, Math.round(percent / 12.5)));
+const oktaText = percent => `${okta(percent)} octa${okta(percent) > 1 ? "s" : ""}`;
 // de ciel clair (bleu nuit) à ciel couvert (blanc)
-const cloudColor = value => { const mix = (a, b) => Math.round(a + (b - a) * Math.min(100, Math.max(0, value)) / 100); return `rgb(${mix(38, 245)}, ${mix(84, 247)}, ${mix(140, 250)})`; };
+const cloudColor = value => { const mix = (a, b) => Math.round(a + (b - a) * okta(value) / 8); return `rgb(${mix(38, 245)}, ${mix(84, 247)}, ${mix(140, 250)})`; };
 // Pluie cumulée depuis l'émission, calculée à partir de la pluie horaire (addRainTotals)
 const RAIN_TOTAL = { key: "RainTotal", label: "Pluie cumulée depuis l'émission", unit: "mm", digits: 1, zero: true };
-const CLOUD_SCALE = [[0, "Clair"], [50, "50 %"], [100, "Couvert"]].map(([value, label]) => [value, cloudColor(value), label]);
+const CLOUD_SCALE = [[0, "0 clair"], [25, "2"], [50, "4"], [75, "6"], [100, "8 couvert"]].map(([value, label]) => [value, cloudColor(value), label]);
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 const MIN_WIND_VECTOR = 2;
 const compass = degrees => COMPASS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
@@ -847,8 +850,8 @@ function cloudCharts(variable, rows) {
     const start = localTime(rows[0].heure), end = start + 24 * HOUR;
     const models = rows.models.filter(model => !hiddenModels.has(model.key) && model.rows.some(row => Number.isFinite(row.CloudCover)));
     if (!models.length) return [el("p", "La couverture nuageuse n'est pas disponible pour cette prévision.", "note")];
-    const options = { start, end, observed: [], obs5: [] }, points = (model, key) => model.rows.map(row => { const from = localTime(row.heure); return { t: from + HOUR / 2, from, to: from + HOUR, CloudCover: row[key] }; });
-    const lines = dayChart({ ...variable, cloud: false }, models.map(model => ({ ...model, points: points(model, "CloudCover") })), { ...options, range: [0, 100], title: "Couverture nuageuse totale" });
+    const options = { start, end, observed: [], obs5: [] }, points = (model, key) => model.rows.map(row => { const from = localTime(row.heure); return { t: from + HOUR / 2, from, to: from + HOUR, CloudCover: row[key] }; }), total = model => points(model, "CloudCover").map(p => ({ ...p, CloudCover: Number.isFinite(p.CloudCover) ? p.CloudCover / 12.5 : null }));
+    const lines = dayChart({ ...variable, cloud: false }, models.map(model => ({ ...model, points: total(model) })), { ...options, range: [0, 8], title: "Couverture nuageuse totale" });
     const legend = el("div", undefined, "legend");
     models.forEach(({ label, color }) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
     lines.append(legend);
@@ -894,7 +897,7 @@ function profileChart(model, rows, levels) {
     const cell = (i, y, h, value, label) => {
         if (!Number.isFinite(value)) return;
         const node = svgEl("rect", { x: left + i * slot, y, width: slot + 0.3, height: h, fill: cloudColor(value) });
-        node.append(svgEl("title", {}, `${Number(rows[i].heure.slice(11, 13))} h, ${label} : ${Math.round(value)} %`));
+        node.append(svgEl("title", {}, `${Number(rows[i].heure.slice(11, 13))} h, ${label} : ${oktaText(value)}`));
         svg.append(node);
     };
     levels.forEach(({ cover, height: z }, k) => {
@@ -909,7 +912,7 @@ function profileChart(model, rows, levels) {
     for (let i = 0; i <= 24; i += 3) text(left + i * slot, height - 8, `${Number(rows[i % rows.length].heure.slice(11, 13))} h`, i === 24 ? "end" : "middle");
     const at = (Date.now() - localTime(rows[0].heure)) / HOUR;
     if (at > 0 && at < 24) svg.append(svgEl("line", { x1: left + at * slot, x2: left + at * slot, y1: top, y2: y + strip, stroke: "#ff5252", "stroke-width": 1.5, "stroke-dasharray": "3 3" }));
-    const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend"), heading = el("h3", `${model.label} : nuages selon l'altitude (%)`);
+    const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend"), heading = el("h3", `${model.label} : nuages selon l'altitude (octas)`);
     heading.style.color = model.color;
     CLOUD_SCALE.forEach(([, color, label]) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
     card.append(heading, svg, legend);
@@ -919,7 +922,7 @@ function profileChart(model, rows, levels) {
 // AROME-PI ne prévoit que les nuages bas : ses réseaux, avec AROME et ARPEGE pour comparer
 function lowCloudChart(rows) {
     if (!rows.runs || !rows.nowcast) return null;
-    const { runs, start, end } = rows.runs, low = { key: "CloudLow", label: "Nuages bas", unit: "%", digits: 0, cloud: true };
+    const { runs, start, end } = rows.runs, low = { key: "CloudLow", label: "Nuages bas", unit: "octas", digits: 0, cloud: true };
     const pi = runs.pi.filter(run => run.points.some(p => p.t > start && p.t <= end && Number.isFinite(p.CloudLow)));
     if (!pi.length) return null;
     const others = rows.nowcast.models.filter(model => model.key !== "v11" && !hiddenModels.has(model.key)).map(model => ({ ...model, points: model.points.map(p => ({ ...p, to: p.from + HOUR })) }));
@@ -946,7 +949,7 @@ function drawVariable() {
     const format = value => !Number.isFinite(value) ? "—" : variable.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(variable.digits);
     if (variable.cloud) {
         tableEl.replaceChildren(dataTable(["Heure", ...rows.models.map(model => model.label)],
-            rows.map((row, i) => [`${row.heure.slice(8, 10)}/${row.heure.slice(5, 7)} ${Number(row.heure.slice(11, 13))} h`, ...rows.models.map(model => format(model.rows[i].CloudCover))])));
+            rows.map((row, i) => [`${row.heure.slice(8, 10)}/${row.heure.slice(5, 7)} ${Number(row.heure.slice(11, 13))} h`, ...rows.models.map(model => Number.isFinite(model.rows[i].CloudCover) ? String(okta(model.rows[i].CloudCover)) : "—")])));
         return;
     }
     tableEl.replaceChildren(dataTable(["Heure", "V1.1", ...rows.models.map(model => model.label), "Observé"],
@@ -1115,7 +1118,7 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
                 const left = px(Math.max(from, start)), wide = px(Math.min(to, end)) - left, rate = value / ((to - from) / HOUR);
                 if (wide <= 0) return;
                 const cell = svgEl("rect", { x: left, width: wide, y: y + 1, height: line - 2, fill: variable.cloud ? cloudColor(value) : shade(rate) || "#3a434d" });
-                cell.append(svgEl("title", {}, variable.cloud ? `${label}, ${new Date(from).getHours()} h : ${Math.round(value)} % de nuages` : `${label}, avant ${new Date(to).getHours()} h ${String(new Date(to).getMinutes()).padStart(2, "0")} : ${value.toFixed(1).replace(".", ",")} mm`));
+                cell.append(svgEl("title", {}, variable.cloud ? `${label}, ${new Date(from).getHours()} h : ${oktaText(value)}` : `${label}, avant ${new Date(to).getHours()} h ${String(new Date(to).getMinutes()).padStart(2, "0")} : ${value.toFixed(1).replace(".", ",")} mm`));
                 group.append(cell);
             });
             svg.append(group);
@@ -1125,7 +1128,7 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
         grid();
         const legend = el("div", undefined, "legend");
         (variable.cloud ? CLOUD_SCALE : scale).forEach(([, color, label]) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
-        card.append(el("h3", variable.cloud ? `${title} (%)` : `${title} (mm/h)`), svg, legend);
+        card.append(el("h3", variable.cloud ? `${title} (octas)` : `${title} (mm/h)`), svg, legend);
         return card;
     }
     const seen = obs5.filter(o => inside(o) && Number.isFinite(o[variable.key]));
