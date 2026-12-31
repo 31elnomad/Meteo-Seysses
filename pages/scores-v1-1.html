@@ -86,7 +86,7 @@
     <p id="status" class="note">Chargement…</p>
     <section id="summary"></section>
     <section id="matrices">
-      <h3>Matrices par date et par échéance</h3>
+      <details id="matrix-box"><summary>Matrices par date et par échéance</summary>
       <p id="matrix-note" class="note">En bas la date d'émission, sur le côté l'échéance. Touche une case pour voir le détail.</p>
       <div id="matrix-menus" class="pickers" hidden>
         <label>Matrice <select id="matrix-view"></select></label>
@@ -98,10 +98,11 @@
       <div id="matrix-legend"></div>
       <div id="matrix-charts"></div>
       <p id="matrix-detail" class="note" aria-live="polite"></p>
+      </details>
     </section>
     <div id="content"></div>
   </main>
-  <script src="./scores.js?v=14"></script>
-  <script src="./matrices.js?v=7"></script>
+  <script src="./scores.js?v=15"></script>
+  <script src="./matrices.js?v=8"></script>
 </body>
 </html>

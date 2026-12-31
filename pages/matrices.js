@@ -282,6 +282,7 @@
     }
     let request = 0;
     async function show() {
+        if (!byId("matrix-box").open) return; // replié : dessiné à l'ouverture, quand la largeur est connue
         const mine = ++request, month = period;
         if (viewEl.value === "seuil" && !variableEl.value) {
             chartsEl.replaceChildren(); legendEl.replaceChildren();
@@ -339,6 +340,7 @@
         document.addEventListener("scoreperiod", event => { period = event.detail; fillVariables(); show(); });
         document.addEventListener("scorecolumn", () => { if (window.scorePeriod === period && viewEl.value !== "correlation") { fillVariables(); show(); } });
         [variableEl, runEl, otherEl].forEach(select => select.addEventListener("change", show));
+        byId("matrix-box").addEventListener("toggle", show);
         let width = window.innerWidth;
         window.addEventListener("resize", () => { if (window.innerWidth !== width) { width = window.innerWidth; show(); } });
         // la page annonce la période choisie ; si elle l'a déjà fait, on dessine tout de suite

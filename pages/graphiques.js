@@ -340,6 +340,62 @@ function axisLabels(points, period, plotWidth) {
     return points.map((point, index) => ({ index, text: point.label })).filter(({ index }) => index % every === 0);
 }
 
+// Courbes à ajouter au graphique de température, avec des boutons
+const EXTRA_LINES = {
+    quotidien: [
+        { group: "rosee", key: "Dew_point", label: "Point de rosée", color: "#62d6c6" },
+        { group: "windchill", key: "Windchill", label: "Windchill", color: "#5ab0ff" },
+        { group: "humidex", key: "Humidex", label: "Humidex", color: "#ef5350" }
+    ],
+    periode: [
+        { group: "windchill", key: "WindchillMin", label: "Windchill min.", color: "#b39ddb" },
+        { group: "humidex", key: "HumidexMax", label: "Humidex max.", color: "#ff7ac6" }
+    ]
+};
+const shownExtras = new Set(["rosee"]);
+
+function temperatureCard(points, period) {
+    const series = SERIES[0], daily = period === "quotidien", choices = EXTRA_LINES[daily ? "quotidien" : "periode"];
+    const table = {
+        headers: ["", "Température (°C)", ...(daily ? [] : ["Minimum (°C)", "Maximum (°C)"]), ...choices.map(line => `${line.label} (°C)`)],
+        rows: points.map(point => [point.label, ...["Temperature", ...(daily ? [] : ["TemperatureMin", "TemperatureMax"]), ...choices.map(line => line.key)].map(key => formatCell(point.values[key]))])
+    };
+    const card = makeEnlargeable(createChart(series, points, period), table);
+    const buttons = document.createElement("div");
+    buttons.className = "extras";
+    choices.forEach(({ group, label }) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.setAttribute("aria-pressed", String(shownExtras.has(group)));
+        button.addEventListener("click", event => {
+            event.stopPropagation(); // ne pas agrandir le graphique
+            if (!shownExtras.delete(group)) shownExtras.add(group);
+            card.replaceWith(temperatureCard(points, period));
+        });
+        button.addEventListener("keydown", event => event.stopPropagation());
+        buttons.append(button);
+    });
+    card.querySelector("h2").after(buttons);
+    return card;
+}
+
+// Vent d'une journée par tranches de 30 min : moyenne du vent, maximum des rafales
+function halfHours(points) {
+    const slots = new Map();
+    points.forEach(point => {
+        const match = /^(\d{2}):(\d{2})$/.exec(point.label);
+        if (!match) return;
+        const label = `${match[1]}:${match[2] < "30" ? "00" : "30"}`;
+        if (!slots.has(label)) slots.set(label, []);
+        slots.get(label).push(point.values);
+    });
+    return [...slots].map(([label, rows]) => {
+        const wind = finiteValues(rows, "WindStrength"), gusts = finiteValues(rows, "GustStrength");
+        return { label, values: { WindStrength: wind.length ? wind.reduce((a, b) => a + b, 0) / wind.length : null, GustStrength: gusts.length ? Math.max(...gusts) : null } };
+    });
+}
+
 function createChart(series, points, period) {
     const width = chartWidth();
     const height = 270;
@@ -350,14 +406,13 @@ function createChart(series, points, period) {
     const seriesLines = period === "quotidien" ? series.lines : series.periodLines;
     const rangeChart = (period === "mensuel" || period === "annuel") && !seriesLines;
     const interval = period === "mensuel" ? (hourlyMode ? "horaire" : "quotidienne") : "mensuelle";
+    const extras = series.key === "Temperature" ? EXTRA_LINES[period === "quotidien" ? "quotidien" : "periode"].filter(line => shownExtras.has(line.group)) : [];
     const lines = seriesLines || (dailyTemperatureChart
-        ? [
-            { key: "Temperature", label: "Température", color: series.color },
-            { key: "Dew_point", label: "Point de rosée", color: "#62d6c6" }
-        ]
+        ? [{ key: "Temperature", label: "Température", color: series.color }, ...extras]
         : [
             { key: series.key, label: series.label || series.title, color: series.color },
-            ...(series.secondKey ? [{ key: series.secondKey, label: rangeChart ? "Rafale maximale" : "Rafales", color: "#ff7188" }] : [])
+            ...(series.secondKey ? [{ key: series.secondKey, label: rangeChart ? "Rafale maximale" : "Rafales (max. sur 30 min)", color: "#ff7188" }] : []),
+            ...extras
         ]);
     const allValues = points.flatMap(point => [
         ...lines.map(line => point.values[line.key]),
@@ -368,7 +423,7 @@ function createChart(series, points, period) {
     const heading = document.createElement("h2");
     heading.textContent = rangeChart
         ? `${series.title} — moyenne ${interval} et amplitude (${series.unit})`
-        : dailyTemperatureChart ? "Température et point de rosée (°C)" : `${seriesLines && period !== "quotidien" ? series.periodTitle : series.title} (${series.unit})`;
+        : `${seriesLines && period !== "quotidien" ? series.periodTitle : series.title} (${series.unit})`;
     card.append(heading);
     if (rangeChart) {
         const legend = document.createElement("div");
@@ -390,6 +445,12 @@ function createChart(series, points, period) {
             gust.append(gustSwatch, document.createTextNode("Rafale maximale"));
             legend.append(gust);
         }
+        extras.forEach(line => {
+            const item = document.createElement("span"), swatch = document.createElement("i");
+            swatch.style.backgroundColor = line.color;
+            item.append(swatch, document.createTextNode(line.label));
+            legend.append(item);
+        });
         card.append(legend);
     } else if (lines.length > 1) {
         const legend = document.createElement("div");
@@ -422,7 +483,9 @@ function createChart(series, points, period) {
     const axisStep = { Temperature: 5, Windchill: 5, WindStrength: 10, Pressure: 10 }[series.key];
     const fixedAxis = Boolean(axisStep) || series.key === "Humidity";
     if (series.key === "Humidity") {
-        minimum = 0;
+        // axe resserré sur les valeurs, avec des graduations rondes
+        const step = minimum >= 40 ? 10 : 20;
+        minimum = Math.min(80, Math.floor(minimum / step) * step);
         maximum = 100;
     } else if (axisStep) {
         minimum = series.key === "WindStrength" ? 0 : Math.floor(minimum / axisStep) * axisStep;
@@ -437,7 +500,7 @@ function createChart(series, points, period) {
     // Les barres sont centrées dans leur case, pour ne pas déborder sur l'axe
     const x = index => margin.left + (rangeChart ? (index + 0.5) * plotWidth / points.length
         : points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
-    const chartTitle = dailyTemperatureChart ? "Température et point de rosée" : series.title;
+    const chartTitle = series.title;
     const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${chartTitle} en fonction du temps` });
 
     if (rangeChart) {
@@ -480,7 +543,7 @@ function createChart(series, points, period) {
         });
     }
 
-    const stepCount = axisStep ? Math.round((maximum - minimum) / axisStep) : 5;
+    const stepCount = axisStep ? Math.round((maximum - minimum) / axisStep) : Math.round((maximum - minimum) / (minimum >= 40 ? 10 : 20));
     const tickCount = !fixedAxis ? 4 : series.key === "Temperature" || series.key === "Windchill" || stepCount <= 8 ? stepCount : 4;
     for (let tick = 0; tick <= tickCount; tick++) {
         const value = maximum - (maximum - minimum) * tick / tickCount;
@@ -786,6 +849,78 @@ function windRoseData(dailyRows) {
     return { counts, total };
 }
 
+function addPetals(svg, counts, total, cx, cy, r) {
+    const point = (angle, length) => [cx + length * Math.sin(angle), cy - length * Math.cos(angle)];
+    DIRECTIONS.forEach((direction, index) => {
+        const angle = index * Math.PI / 8;
+        let inner = 0;
+        counts[index].forEach((count, classIndex) => {
+            if (!count) return;
+            const outer = inner + count / total * 100;
+            const half = Math.PI / 16 * 0.85;
+            const [ax, ay] = point(angle - half, r(inner));
+            const [bx, by] = point(angle - half, r(outer));
+            const [ex, ey] = point(angle + half, r(outer));
+            const [fx, fy] = point(angle + half, r(inner));
+            const path = `M ${ax} ${ay} L ${bx} ${by} A ${r(outer)} ${r(outer)} 0 0 1 ${ex} ${ey} L ${fx} ${fy} A ${r(inner)} ${r(inner)} 0 0 0 ${ax} ${ay} Z`;
+            const petal = element("path", { d: path, fill: ROSE_CLASSES[classIndex].color, stroke: "#252b33", "stroke-width": 0.5 });
+            petal.append(element("title", {}, `${direction} — ${ROSE_CLASSES[classIndex].label} km/h : ${(count / total * 100).toFixed(1)} % des rafales`));
+            svg.append(petal);
+            inner = outer;
+        });
+    });
+}
+
+// Une petite rose par mois : on voit les saisons, ce que montrait mal une colonne par jour
+function createMonthlyRoses(dates, dailyRows) {
+    const card = document.createElement("article"), heading = document.createElement("h2"), legend = document.createElement("div");
+    card.className = "chart-card";
+    heading.textContent = "Direction des rafales, mois par mois";
+    legend.className = "legend";
+    ROSE_CLASSES.forEach(rose => {
+        const item = document.createElement("span"), swatch = document.createElement("i");
+        swatch.style.cssText = `width:10px;height:10px;background:${rose.color}`;
+        item.append(swatch, document.createTextNode(`${rose.label}`));
+        legend.append(item);
+    });
+    legend.append(document.createTextNode("km/h"));
+    card.append(heading, legend);
+    const months = [...new Set(dates.map(date => date.slice(0, 7)))].map(month => ({ month, ...windRoseData(dailyRows.filter((_, i) => dates[i].slice(0, 7) === month)) }));
+    const known = months.filter(({ total }) => total);
+    if (!known.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Aucune direction de vent disponible pour cette période.";
+        card.append(empty);
+        return card;
+    }
+    const columns = isNarrow() ? 3 : 4, size = 120, tall = 156, radius = 46;
+    const svg = element("svg", { viewBox: `0 0 ${columns * size} ${Math.ceil(months.length / columns) * tall}`, role: "img", "aria-label": heading.textContent });
+    months.forEach(({ month, counts, total }, index) => {
+        const cx = (index % columns + 0.5) * size, cy = Math.floor(index / columns) * tall + 96;
+        // chaque rose a sa propre échelle : la direction dominante touche presque le cercle
+        const shares = counts.map(row => total ? row.reduce((a, b) => a + b, 0) / total * 100 : 0), top = Math.max(...shares), r = percent => percent / top * radius * 0.96;
+        svg.append(element("text", { x: cx, y: cy - 80, "text-anchor": "middle", fill: "#e6edf3", "font-size": 13, "font-weight": 700 }, monthLabel(month)),
+            element("circle", { cx, cy, r: radius, fill: "none", class: "grid-line" }), element("circle", { cx, cy, r: radius / 2, fill: "none", class: "grid-line" }));
+        [["N", 0, -1], ["E", 1, 0], ["S", 0, 1], ["O", -1, 0]].forEach(([name, dx, dy]) => svg.append(element("text", { x: cx + dx * (radius + 7), y: cy + dy * (radius + 7) + 3.5, "text-anchor": "middle", fill: "#aab4bf", "font-size": 10 }, name)));
+        if (total) {
+            svg.append(element("text", { x: cx, y: cy - 65, "text-anchor": "middle", fill: "#8ecbff", "font-size": 11 }, `${DIRECTIONS[shares.indexOf(top)]} : ${Math.round(top)} %`));
+            addPetals(svg, counts, total, cx, cy, r);
+        }
+        else svg.append(element("text", { x: cx, y: cy + 4, "text-anchor": "middle", fill: "#aab4bf", "font-size": 11 }, "pas de relevé"));
+    });
+    const note = document.createElement("p");
+    note.className = "chart-note";
+    note.textContent = "Le pétale montre d'où vient le vent. En bleu : la direction la plus fréquente et sa part des rafales du mois. Chaque rose a sa propre échelle.";
+    card.append(svg, note);
+    return card;
+}
+
+function monthlyRosesTable(dates, dailyRows) {
+    const months = [...new Set(dates.map(date => date.slice(0, 7)))].map(month => ({ month, ...windRoseData(dailyRows.filter((_, i) => dates[i].slice(0, 7) === month)) }));
+    return { headers: ["Mois", ...DIRECTIONS.map(direction => `${direction} (%)`)], rows: months.map(({ month, counts, total }) => [monthLabel(month), ...counts.map(row => total ? (row.reduce((a, b) => a + b, 0) / total * 100).toFixed(1) : "—")]) };
+}
+
 function createWindRoseChart(dailyRows) {
     const card = document.createElement("article");
     card.className = "chart-card";
@@ -819,22 +954,8 @@ function createWindRoseChart(dailyRows) {
         svg.append(element("line", { x1: cx, y1: cy, x2, y2, class: "grid-line" }));
         const [lx, ly] = point(angle, radius + 16);
         svg.append(element("text", { x: lx, y: ly + 4, "text-anchor": "middle", fill: "#e6edf3", "font-size": index % 2 ? 11 : 14, "font-weight": index % 2 ? 400 : 700 }, direction));
-        let inner = 0;
-        counts[index].forEach((count, classIndex) => {
-            if (!count) return;
-            const outer = inner + count / total * 100;
-            const half = Math.PI / 16 * 0.85;
-            const [ax, ay] = point(angle - half, r(inner));
-            const [bx, by] = point(angle - half, r(outer));
-            const [ex, ey] = point(angle + half, r(outer));
-            const [fx, fy] = point(angle + half, r(inner));
-            const path = `M ${ax} ${ay} L ${bx} ${by} A ${r(outer)} ${r(outer)} 0 0 1 ${ex} ${ey} L ${fx} ${fy} A ${r(inner)} ${r(inner)} 0 0 0 ${ax} ${ay} Z`;
-            const petal = element("path", { d: path, fill: ROSE_CLASSES[classIndex].color, stroke: "#252b33", "stroke-width": 0.5 });
-            petal.append(element("title", {}, `${direction} — ${ROSE_CLASSES[classIndex].label} km/h : ${(count / total * 100).toFixed(1)} % des rafales`));
-            svg.append(petal);
-            inner = outer;
-        });
     });
+    addPetals(svg, counts, total, cx, cy, r);
     ROSE_CLASSES.forEach((rose, index) => {
         const x = 12 + index * 56;
         svg.append(element("rect", { x, y: size + 12, width: 12, height: 12, fill: rose.color }));
@@ -1266,6 +1387,7 @@ function openChartModal(card, data) {
     close.textContent = "Fermer ✕";
     const enlarged = card.cloneNode(true);
     enlarged.classList.add("chart-enlarged");
+    enlarged.querySelector(".extras")?.remove();
     enlarged.removeAttribute("tabindex");
     enlarged.removeAttribute("role");
     const toggle = document.createElement("a");
@@ -1342,6 +1464,135 @@ function customDates() {
     return { dates };
 }
 
+// --- Résumé de la période et comparaison aux autres années (data/journaliers.csv, scripts/bilans.py) ---
+let historyPromise = null;
+const loadHistory = () => historyPromise ||= fetch(`${DATA_ROOT}/journaliers.csv`, { cache: "no-cache" }).then(response => response.ok ? response.text() : "").then(parseCsv).catch(() => []);
+const french = (value, digits = 1) => value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace("-", "−");
+const signed = (value, digits = 1) => `${value > 0 ? "+" : ""}${french(value, digits)}`;
+const dayName = date => new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+const plural = (count, one, many = `${one}s`) => `${count} ${count > 1 ? many : one}`;
+
+function dailyTotals(dates, dailyRows) {
+    return dates.map((date, i) => {
+        const rows = dailyRows[i];
+        if (!rows || !rows.length) return null;
+        const values = aggregateDay(rows), gust = rows.reduce((best, row) => Number.isFinite(row.GustStrength) && (!best || row.GustStrength > best.GustStrength) ? row : best, null);
+        return { date, tmin: values.TemperatureMin, tmoy: values.Temperature, tmax: values.TemperatureMax, pluie: values.Rain, rafale: gust ? gust.GustStrength : null, direction: gust ? gust.GustAngle : null };
+    }).filter(day => day && Number.isFinite(day.tmoy));
+}
+
+// Autres années : { "MM-JJ": [jours des autres années, à ±7 jours] } réduit à une moyenne
+const dayIndex = date => Math.round((Date.UTC(2001, Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) - Date.UTC(2001, 0, 1)) / 86400000); // le 29 février compte comme le 1er mars
+function reference(history, years) {
+    const others = history.filter(day => !years.has(day.date.slice(0, 4)) && Number.isFinite(day.tmoy)), sums = Array.from({ length: 365 }, () => [0, 0]);
+    others.forEach(day => { for (let shift = -7; shift <= 7; shift++) { const slot = sums[(dayIndex(day.date) + shift + 365) % 365]; slot[0] += day.tmoy; slot[1]++; } });
+    return { mean: date => { const [sum, count] = sums[dayIndex(date) % 365]; return count ? sum / count : null; }, years: [...new Set(others.map(day => day.date.slice(0, 4)))] };
+}
+const yearsText = years => years.length > 1 ? `${years[0]} à ${years[years.length - 1]}` : years[0];
+
+function createSummary(dates, dailyRows, days, history) {
+    const box = document.createElement("div");
+    box.className = "summary";
+    if (!days.length) return box;
+    const add = (label, value, ...notes) => {
+        const card = document.createElement("div"), title = document.createElement("span"), strong = document.createElement("strong");
+        card.className = "summary-card";
+        title.textContent = label;
+        strong.textContent = value;
+        card.append(title, strong, ...notes.filter(Boolean).map(text => { const note = document.createElement("span"); note.className = "detail"; note.textContent = text; return note; }));
+        box.append(card);
+    };
+    const best = (list, key, better) => list.reduce((a, b) => !Number.isFinite(b[key]) ? a : !a || better(b[key], a[key]) ? b : a, null), more = (a, b) => a > b, less = (a, b) => a < b;
+    const ref = reference(history, new Set(dates.map(date => date.slice(0, 4))));
+    const gaps = days.map(day => { const usual = ref.mean(day.date); return usual === null ? null : day.tmoy - usual; }).filter(Number.isFinite);
+    const gap = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null, average = days.reduce((sum, day) => sum + day.tmoy, 0) / days.length;
+    const rain = days.reduce((sum, day) => sum + (day.pluie || 0), 0);
+    const comparison = gap === null ? null : `${signed(gap)} °C / moyenne ${yearsText(ref.years)}`;
+    if (dates.length === 1) {
+        const rows = dailyRows[0], at = row => row.heure ? `à ${Number(row.heure.slice(11, 13))} h ${row.heure.slice(14, 16)}` : "";
+        const low = best(rows, "Temperature", less), high = best(rows, "Temperature", more), gust = best(rows, "GustStrength", more), last = rows[rows.length - 1];
+        const partial = last.heure && last.heure.slice(11, 13) < "23";
+        add("Minimum", `${french(low.Temperature)} °C`, at(low));
+        add("Maximum", `${french(high.Temperature)} °C`, at(high));
+        add("Moyenne", `${french(average)} °C`, partial ? "journée en cours" : comparison);
+        add("Pluie", `${french(rain)} mm`, (() => { const wet = new Set(rows.filter(row => row.Rain > 0 && row.heure).map(row => row.heure.slice(11, 13))).size; return wet ? `pluie pendant ${plural(wet, "heure")}` : "aucune pluie"; })());
+        if (gust) add("Rafale maximale", `${french(gust.GustStrength, 0)} km/h`, `${gust.GustAngle || ""} ${at(gust)}`.trim());
+        const humidity = finiteValues(rows, "Humidity");
+        if (humidity.length) add("Humidité", `${french(Math.min(...humidity), 0)} à ${french(Math.max(...humidity), 0)} %`, `pression : ${french(last.Pressure ?? NaN, 0)} hPa au dernier relevé`);
+        return box;
+    }
+    const low = best(days, "tmin", less), high = best(days, "tmax", more), wettest = best(days, "pluie", more), gust = best(days, "rafale", more), count = test => days.filter(test).length;
+    add("Température moyenne", `${french(average)} °C`, comparison);
+    add("Minimum", `${french(low.tmin)} °C`, `le ${dayName(low.date)}`, plural(count(day => day.tmin <= 0), "jour de gel", "jours de gel"));
+    const hot = [[40, count(day => day.tmax >= 40)], [35, count(day => day.tmax >= 35)], [30, count(day => day.tmax >= 30)], [25, count(day => day.tmax >= 25)]].filter(([, n]) => n);
+    add("Maximum", `${french(high.tmax)} °C`, `le ${dayName(high.date)}`, hot.length ? `${plural(count(day => day.tmax >= 30) || hot[hot.length - 1][1], "jour")} à ${count(day => day.tmax >= 30) ? 30 : 25} °C ou plus` : "aucun jour à 25 °C");
+    add("Pluie", `${french(rain)} mm`, `${plural(count(day => day.pluie >= 1), "jour")} avec au moins 1 mm`, wettest && wettest.pluie > 0 ? `maximum ${french(wettest.pluie)} mm le ${dayName(wettest.date)}` : null);
+    if (gust) add("Rafale maximale", `${french(gust.rafale, 0)} km/h`, `${gust.direction || ""} le ${dayName(gust.date)}`.trim());
+    add("Nuits chaudes", plural(count(day => day.tmin >= 20), "nuit"), "minimum de 20 °C ou plus");
+    if (days.length < dates.filter(date => date <= todayParts().date).length) add("Jours avec relevés", `${days.length}`, `sur ${dates.filter(date => date <= todayParts().date).length}`);
+    return box;
+}
+
+// Graphique simple à plusieurs courbes sur l'axe des dates choisies
+function yearsCard(title, unit, dates, { curves, area, note, floor }) {
+    const width = chartWidth(), height = 270, margin = isNarrow() ? { top: 14, right: 12, bottom: 36, left: 42 } : { top: 16, right: 20, bottom: 42, left: 58 };
+    const card = document.createElement("article"), heading = document.createElement("h2"), legend = document.createElement("div");
+    card.className = "chart-card";
+    heading.textContent = `${title} (${unit})`;
+    legend.className = "legend";
+    curves.forEach(({ label, color }) => { const item = document.createElement("span"), swatch = document.createElement("i"); swatch.style.backgroundColor = color; item.append(swatch, document.createTextNode(label)); legend.append(item); });
+    const values = curves.flatMap(curve => curve.values).filter(Number.isFinite);
+    let low = floor ?? Math.min(...values), high = Math.max(...values);
+    const step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(size => Math.ceil(high / size) - Math.floor(low / size) <= 6) || 1000;
+    low = Math.floor(low / step) * step; high = Math.max(low + step, Math.ceil(high / step) * step);
+    const plot = width - margin.left - margin.right, x = i => margin.left + (dates.length > 1 ? i / (dates.length - 1) : 0.5) * plot, y = value => margin.top + (high - value) / (high - low) * (height - margin.top - margin.bottom);
+    const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title });
+    for (let value = low; value <= high + 1e-9; value += step) svg.append(element("line", { x1: margin.left, x2: width - margin.right, y1: y(value), y2: y(value), class: "grid-line" }), element("text", { x: margin.left - 8, y: y(value) + 4, "text-anchor": "end", class: "axis-label" }, axisNumber(value)));
+    const firsts = dates.map((date, index) => ({ date, index })).filter(({ date }) => date.endsWith("-01")), long = dates.length > 62;
+    (long ? firsts.filter((_, i) => i % (isNarrow() ? 2 : 1) === 0).map(({ date, index }) => ({ index, text: new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", { month: "short" }) }))
+        : axisLabels(dates.map(date => ({ label: `${date.slice(8, 10)}/${date.slice(5, 7)}` })), "mensuel", plot))
+        .forEach(({ index, text }) => svg.append(element("text", { x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label" }, text)));
+    // écart à la référence : rouge au-dessus, bleu en dessous
+    if (area) for (let i = 1; i < dates.length; i++) {
+        const [a0, a1, b0, b1] = [area[0][i - 1], area[0][i], area[1][i - 1], area[1][i]];
+        if ([a0, a1, b0, b1].every(Number.isFinite)) svg.append(element("path", { d: `M ${x(i - 1)} ${y(a0)} L ${x(i)} ${y(a1)} L ${x(i)} ${y(b1)} L ${x(i - 1)} ${y(b0)} Z`, fill: a0 + a1 > b0 + b1 ? "#ef5350" : "#3b82f6", opacity: 0.45 }));
+    }
+    curves.forEach(({ values: list, color, width: thick = 2.2, dash }) => {
+        let path = "", open = false;
+        list.forEach((value, i) => { if (!Number.isFinite(value)) { open = false; return; } path += `${open ? "L" : "M"} ${x(i).toFixed(1)} ${y(value).toFixed(1)} `; open = true; });
+        svg.append(element("path", { d: path, fill: "none", stroke: color, "stroke-width": thick, "stroke-linejoin": "round", ...(dash ? { "stroke-dasharray": dash } : {}) }));
+    });
+    card.append(heading, legend, svg);
+    if (note) { const text = document.createElement("p"); text.className = "chart-note"; text.textContent = note; card.append(text); }
+    return makeEnlargeable(card, { headers: ["Date", ...curves.map(curve => `${curve.label} (${unit})`)], rows: dates.map((date, i) => [date, ...curves.map(curve => formatCell(curve.values[i]))]) });
+}
+
+function yearCharts(dates, days, history) {
+    const years = new Set(dates.map(date => date.slice(0, 4))), ref = reference(history, years);
+    if (dates.length < 20 || years.size > 1 || !ref.years.length || !days.length) return [];
+    const year = [...years][0], known = new Map(days.map(day => [day.date, day])), long = dates.length > 62;
+    const smooth = list => !long ? list : list.map((value, i) => { const around = list.slice(Math.max(0, i - 3), i + 4).filter(Number.isFinite); return Number.isFinite(value) && around.length > 3 ? around.reduce((a, b) => a + b, 0) / around.length : null; });
+    const now = smooth(dates.map(date => known.get(date)?.tmoy ?? null)), usual = dates.map(date => ref.mean(date));
+    const label = yearsText(ref.years);
+    // pluie : cumul depuis le début de la période, année par année, si l'année est complète sur la période
+    const colors = ["#8b949e", "#b39ddb", "#62d6c6", "#ffb74d", "#f48fb1"], past = new Map(history.map(day => [day.date, day.pluie]));
+    const cumulate = get => { let total = 0; return dates.map(date => { const value = get(date); if (value === null) return null; total += value; return total; }); };
+    const others = ref.years.map((other, i) => {
+        const same = date => date.endsWith("-02-29") ? null : `${other}${date.slice(4)}`;
+        if (dates.filter(date => same(date) && past.has(same(date))).length < dates.length * 0.95) return null;
+        return { label: other, color: colors[i % colors.length], width: 1.8, values: cumulate(date => { const value = same(date) ? past.get(same(date)) : 0; return Number.isFinite(value) ? value : 0; }) };
+    }).filter(Boolean);
+    const lastDay = days[days.length - 1].date;
+    const cards = [yearsCard("Température face aux autres années", "°C", dates, {
+        curves: [{ label: `${year}${long ? " (moyenne sur 7 jours)" : ""}`, color: "#ffa63d", values: now }, { label: `Moyenne ${label}`, color: "#cbd5df", values: usual, width: 1.6, dash: "5 4" }],
+        area: [now, usual], note: `Rouge : plus chaud que la moyenne ${label} ; bleu : plus froid. Quelques années seulement : c'est un repère, pas une normale climatique.`
+    })];
+    if (others.length) cards.push(yearsCard("Pluie cumulée face aux autres années", "mm", dates, {
+        curves: [...others, { label: year, color: "#4da3ff", width: 3, values: cumulate(date => date > lastDay ? null : known.get(date)?.pluie ?? 0) }], floor: 0
+    }));
+    return cards;
+}
+
 let renderToken = 0;
 
 async function render() {
@@ -1375,14 +1626,22 @@ async function render() {
     }
     status.textContent = `Chargement des relevés — ${description}…`;
     try {
-        const dailyRows = await loadPeriod(dates);
+        const [dailyRows, past] = await Promise.all([loadPeriod(dates), loadHistory()]);
         if (token !== renderToken) return;
         const points = buildPoints(period, dates, dailyRows);
+        const days = dailyTotals(dates, dailyRows);
         const measurementCount = dailyRows.reduce((total, rows) => total + (rows ? rows.length : 0), 0);
         charts.replaceChildren(
-            ...SERIES.map(series => makeEnlargeable(createChart(series, points, period), chartData({ series }, points, period))),
+            createSummary(dates, dailyRows, days, past),
+            temperatureCard(points, period),
+            ...yearCharts(dates, days, past),
+            ...SERIES.filter(series => !["Temperature", "Windchill"].includes(series.key)).map(series => {
+                const shown = series.key === "WindStrength" && period === "quotidien" ? halfHours(points) : points;
+                return makeEnlargeable(createChart(series, shown, period), chartData({ series }, shown, period));
+            }),
             makeEnlargeable(createRainChart(points, period), chartData({ rain: true }, points, period)),
-            makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period)),
+            dates.length > 62 ? makeEnlargeable(createMonthlyRoses(dates, dailyRows), monthlyRosesTable(dates, dailyRows))
+                : makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period)),
             makeEnlargeable(createWindRoseChart(dailyRows), windRoseTable(dailyRows)),
             ...(period === "annuel" ? [
                 ["Jours de gel et de chaleur par mois", THRESHOLDS.map((_, index) => index).filter(index => index < 9)],
