@@ -203,6 +203,43 @@ def complete_forecasts(allf, hourly):
     return allf[allf["emission"].isin(keep)].reset_index(drop=True)
 
 
+def write_matrices(allf, hourly):
+    """Données des matrices de la page Scores : data/previsions/matrices/AAAA-MM.json (mois d'émission).
+
+    « prevu » : par variable, une ligne de POINTS valeurs par émission ; « observe » : série horaire à partir de « debut »
+    (une heure avant le mois, pour la persistance). Un fichier n'est réécrit que si son contenu change.
+    """
+    folder = OUT / "matrices"
+    folder.mkdir(parents=True, exist_ok=True)
+    now = pd.Timestamp(datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None)).floor("h")
+    past = hourly[hourly.index < now]  # l'heure en cours est incomplète
+
+    def clean(values, digits):
+        return [None if np.isnan(v) else (int(round(v)) if digits == 0 else round(float(v), digits)) for v in values]
+
+    months = []
+    for month, group in allf.groupby(allf["emission"].dt.strftime("%Y-%m")):
+        runs = [(e, g) for e, g in group.groupby("emission") if len(g) == POINTS]
+        if not runs:
+            continue
+        start = pd.Timestamp(f"{month}-01") - pd.Timedelta(hours=1)
+        hours = pd.date_range(start, runs[-1][0] + pd.Timedelta(hours=HORIZON), freq="h")
+        digits = {column: 0 if column == WIND_ANGLE else 1 for column in SCORED}
+        content = {
+            "debut": start.strftime("%Y-%m-%d %H"),
+            "emissions": [e.strftime("%Y-%m-%d %H") for e, _ in runs],
+            "prevu": {c: [clean(g[c].to_numpy(dtype=float), digits[c]) for _, g in runs] for c in SCORED if c in allf},
+            "observe": {c: clean(observed_angle(past, hours) if c == WIND_ANGLE else past[VARIABLES[c][0]].reindex(hours).to_numpy(),
+                                 digits[c]) for c in SCORED},
+        }
+        text = json.dumps(content, separators=(",", ":"))
+        path = folder / f"{month}.json"
+        if not path.exists() or path.read_text() != text:
+            path.write_text(text)
+        months.append(month)
+    (folder / "index.json").write_text(json.dumps(months))
+
+
 def update_index_and_stats(hourly):
     files = sorted(OUT.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))
     (OUT / "index.json").write_text(json.dumps([str(p.relative_to(OUT)) for p in files], indent=1))
@@ -213,6 +250,7 @@ def update_index_and_stats(hourly):
     allf["emission"] = pd.to_datetime(allf["emission"])
     allf["heure"] = pd.to_datetime(allf["heure"])
     archived = len(files)
+    write_matrices(allf, hourly)
     allf = complete_forecasts(allf, hourly)
     stats = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
              "forecasts": int(allf["emission"].nunique()), "archived": archived, "variables": {}}
