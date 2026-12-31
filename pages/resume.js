@@ -118,7 +118,8 @@ const arrow = (direction, size, color) => { const svg = svgEl("svg", { viewBox: 
 const arrowPath = (x, y, h, direction, color) => svgEl("path", { d: `M0 ${-h} L0 ${h} M${-h * 0.55} ${h * 0.35} L0 ${h} L${h * 0.55} ${h * 0.35}`, transform: `translate(${x} ${y}) rotate(${direction})`, stroke: color, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" });
 
 // --- affichage ---
-function hourStrip(hours) {
+function hourStrip(hours, own) {
+    const mine = new Map((own ? own.rows : []).map(row => [row.t, row])); // V1.1 : elle peut s'arrêter avant la dernière case
     const strip = document.getElementById("hours");
     let day = null;
     strip.replaceChildren(...hours.map(hour => {
@@ -129,12 +130,33 @@ function hourStrip(hours) {
         const wind = el("span", undefined, "wind");
         wind.append(arrow(hour.direction, 15, "#cbd5df"), el("span", num(hour.gust)));
         tile.append(wind);
+        if (own) tile.append(ownValues(mine.get(hour.t)));
         return tile;
     }));
 }
 
+// Valeurs de la V1.1 pour une heure, en orange sous celles d'AROME
+function ownValues(row) {
+    const box = el("span", undefined, "mine"), wind = el("span", undefined, "wind"), gust = row && Number.isFinite(row.GustStrength);
+    box.append(el("strong", row ? `${num(row.Temperature)}°` : "–"), el("span", row && row.Rain >= 0.1 ? `${num(row.Rain, 1)} mm` : "–"));
+    if (gust && Number.isFinite(row.WindAngle)) wind.append(arrow(row.WindAngle, 15, V11));
+    wind.append(el("span", gust ? num(row.GustStrength) : "–"));
+    box.append(wind);
+    return box;
+}
+
+// Valeurs de la V1.1 pour une période ; on précise l'heure de fin si elle s'arrête avant
+function ownPeriod(rows, to) {
+    const box = el("span", undefined, "mine"), temps = rows.map(row => row.Temperature), low = num(Math.min(...temps)), high = num(Math.max(...temps));
+    const rain = rows.reduce((sum, row) => sum + (row.Rain || 0), 0), gusts = rows.map(row => row.GustStrength).filter(Number.isFinite), last = rows[rows.length - 1].t + HOUR;
+    box.append(el("span", last < to ? `V1.1 (jusqu'à ${hourText(last)})` : "V1.1"), el("strong", low === high ? `${low}°` : `${low} à ${high}°`),
+        el("span", rain >= 0.1 ? `Pluie ${num(rain, 1)} mm` : "Sec"));
+    if (gusts.length) box.append(el("span", `Rafales ${num(Math.max(...gusts))} km/h`));
+    return box;
+}
+
 // Nuit, matin, après-midi, soirée : le temps dominant de chaque période
-function periods({ hours }, ensemble) {
+function periods({ hours }, ensemble, own) {
     // Moment de la journée d'une heure donnée
     const part = t => { const h = new Date(t).getHours(); return h < 6 || h >= 22 ? "Nuit" : h < 12 ? "Matin" : h < 18 ? "Après-midi" : "Soirée"; };
     const groups = [];
@@ -157,6 +179,8 @@ function periods({ hours }, ensemble) {
             el("span", rain >= 0.1 ? `Pluie ${num(rain, 1)} mm` : "Sec selon AROME", rain >= 0.1 ? "wet" : "dry"));
         if (chances.length) card.append(el("span", `Risque de pluie : ${Math.round(Math.max(...chances) * 100)} %`, "chance"));
         card.append(el("span", `Rafales ${num(Math.max(...list.map(h => h.gust)))} km/h`));
+        const mine = own ? own.rows.filter(row => row.t >= from && row.t < to) : [];
+        if (mine.length) card.append(ownPeriod(mine, to));
         return card;
     }));
 }
@@ -299,7 +323,7 @@ function risks(ensemble, own) {
 async function init() {
     const status = document.getElementById("status"), [arome, ensemble, own] = await Promise.all([loadArome(), loadEnsemble(), loadOwn()]);
     document.getElementById("period").textContent = `De ${hourText(start)} aujourd'hui à ${hourText(end)} demain, à Seysses.`;
-    if (arome) { periods(arome, ensemble); hourStrip(arome.hours); cards(arome, ensemble, own); meteogram(arome, ensemble, own); }
+    if (arome) { periods(arome, ensemble, own); hourStrip(arome.hours, own); cards(arome, ensemble, own); meteogram(arome, ensemble, own); }
     risks(ensemble, own);
     // Heure UTC d'un réseau : « 09Z »
     const zulu = t => `${new Date(t).toISOString().slice(11, 13)}Z`;
