@@ -383,7 +383,7 @@ async function loadEnsemble(rows) {
 
 const MODEL_MARKS = { arome: "M0 -5 L4.2 0 L0 5 L-4.2 0 Z", arpege: "M0 -4.5 L4.4 3.6 L-4.4 3.6 Z" };
 // Boîtes à moustaches des scénarios toutes les 3 h, une par source : boîte du 1er au 3e quartile, trait à la médiane,
-// moustaches jusqu'aux scénarios extrêmes. Observations en courbe blanche, heure par heure ; AROME (losange) et ARPEGE (triangle) à droite.
+// moustaches jusqu'aux scénarios extrêmes. Observations en courbe blanche, toutes les 5 min ; AROME (losange) et ARPEGE (triangle) à droite.
 // sources : voir scenarioChart
 function boxChart(variable, rows, sources) {
     const quantile = (sorted, q) => { const at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
@@ -397,7 +397,8 @@ function boxChart(variable, rows, sources) {
         }) };
     });
     const width = 420, height = 270, margin = { top: 14, right: 8, bottom: 28, left: 40 };
-    const seen = rows.map((row, i) => [(i - slots[0].i) / 3, row.obs ? row.obs[variable.key] : null]).filter(([at, value]) => Number.isFinite(value) && at >= -0.5 && at <= slots.length - 0.5);
+    const start = new Date(rows[0].heure.replace(" ", "T")).getTime();
+    const seen = (rows.obs5 || []).map(o => [((o.t - start) / 3600000 - slots[0].i) / 3, o[variable.key]]).filter(([at, value]) => Number.isFinite(value) && at >= Math.max(-0.5, -slots[0].i / 3) && at <= slots.length - 0.5);
     const values = [...slots.flatMap(slot => [...slot.boxes.flat(), ...slot.models.map(([, value]) => value)]), ...seen.map(([, value]) => value)];
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
     const step = (width - margin.left - margin.right) / slots.length, box = Math.min(step * 0.21, 13);
@@ -429,8 +430,7 @@ function boxChart(variable, rows, sources) {
         svg.append(svgEl("text", { x, y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${Number(rows[slot.i].heure.slice(11, 13))} h`));
     });
     const track = seen.map(([at, value]) => [margin.left + (at + 0.5) * step, py(value)]);
-    [["#252b33", 5], ["#fff", 2.2]].forEach(([stroke, width]) => svg.append(svgEl("polyline", { points: track.map(point => point.join(",")).join(" "), fill: "none", stroke, "stroke-width": width, "stroke-linejoin": "round" })));
-    track.forEach(([cx, cy]) => svg.append(svgEl("circle", { cx, cy, r: 2.2, fill: "#fff" })));
+    [["#252b33", 4], ["#fff", 1.8]].forEach(([stroke, width]) => svg.append(svgEl("polyline", { points: track.map(point => point.join(",")).join(" "), fill: "none", stroke, "stroke-width": width, "stroke-linejoin": "round" })));
     const card = el("article", undefined, "chart"), legend = el("div", undefined, "legend");
     [...sources.map(source => [source.name === ENSEMBLE.label ? source.name : "V1.1", source.color]), ...models.map(model => [model.label, model.color, model.key === "arome" ? "◆" : "▲"]), ...(seen.length ? [["Observations", "#fff"]] : [])].forEach(([name, color, glyph]) => {
         const item = el("span", name, glyph ? undefined : "legend-item");
@@ -453,7 +453,8 @@ function boxChart(variable, rows, sources) {
 const RISKS = { Temperature: [["gel (0 °C ou moins)", members => Math.min(...members) <= 0], ["plus de 30 °C", members => Math.max(...members) >= 30], ["plus de 35 °C", members => Math.max(...members) >= 35]] };
 function scenarioChart(variable, rows, source, all) {
     const width = 420, height = 250, margin = { top: 14, right: 12, bottom: 28, left: 46 };
-    const seen = rows.map((row, i) => [i, row.obs ? row.obs[variable.key] : null]).filter(([, value]) => Number.isFinite(value));
+    const t0 = new Date(rows[0].heure.replace(" ", "T")).getTime();
+    const seen = (rows.obs5 || []).map(o => [(o.t - t0) / 3600000 - 0.5, o[variable.key]]).filter(([i, value]) => Number.isFinite(value) && i >= -0.5 && i <= rows.length - 0.5);
     const curve = model => model.rows.map((row, i) => [i, row[variable.key]]).filter(([, value]) => Number.isFinite(value));
     const values = [...all.flatMap(item => [...item.points.flatMap(point => point.members), ...item.others.flatMap(model => curve(model).map(([, value]) => value))]), ...seen.map(([, value]) => value)];
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
@@ -469,7 +470,7 @@ function scenarioChart(variable, rows, source, all) {
     line(source.main, { stroke: "#252b33", "stroke-width": 5 });
     line(source.main, { stroke: source.color, "stroke-width": 3 });
     source.others.forEach(model => { line(curve(model), { stroke: "#252b33", "stroke-width": 4 }); line(curve(model), { stroke: model.color, "stroke-width": 2.2, "stroke-dasharray": model.dash }); });
-    if (seen.length) { line(seen, { stroke: "#252b33", "stroke-width": 4.5 }); line(seen, { stroke: "#fff", "stroke-width": 2.5 }); }
+    if (seen.length) { line(seen, { stroke: "#252b33", "stroke-width": 4 }); line(seen, { stroke: "#fff", "stroke-width": 1.8 }); }
     const card = el("article", undefined, "chart");
     const legend = el("div", undefined, "legend");
     [[source.title, source.color], ...source.others.map(model => [model.label, model.color]), ...(seen.length ? [["Observations", "#fff"]] : [])].forEach(([name, color]) => {
