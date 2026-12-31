@@ -32,4 +32,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q pandas
-      - run: python -u scripts/arome_pi.py; cd data/modeles/arome-pi; tar cz $(find . -name "*.csv" -o -name index.json) | base64 -w0 | sed "s/^/TAR /"; echo
+      - run: python -u scripts/essai_pi.py
