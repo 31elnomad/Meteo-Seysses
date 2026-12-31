@@ -17,10 +17,14 @@ const VARIABLES = [
     { key: "WindStrength", label: "Vent moyen", unit: "km/h", digits: 1 },
     { key: "GustStrength", label: "Rafales (maximum horaire)", unit: "km/h", digits: 1 },
     { key: "WindAngle", label: "Direction du vent", unit: "°", digits: 0, angle: true },
-    { key: "Rain", label: "Pluie horaire", unit: "mm", digits: 1, bars: true }
+    { key: "Rain", label: "Pluie horaire", unit: "mm", digits: 1, bars: true },
+    { key: "CloudCover", label: "Couverture nuageuse", unit: "%", digits: 0, cloud: true } // AROME et ARPEGE seulement
 ];
+// de ciel clair (bleu nuit) à ciel couvert (blanc)
+const cloudColor = value => { const mix = (a, b) => Math.round(a + (b - a) * Math.min(100, Math.max(0, value)) / 100); return `rgb(${mix(38, 245)}, ${mix(84, 247)}, ${mix(140, 250)})`; };
 // Pluie cumulée depuis l'émission, calculée à partir de la pluie horaire (addRainTotals)
 const RAIN_TOTAL = { key: "RainTotal", label: "Pluie cumulée depuis l'émission", unit: "mm", digits: 1, zero: true };
+const CLOUD_SCALE = [[0, "Clair"], [50, "50 %"], [100, "Couvert"]].map(([value, label]) => [value, cloudColor(value), label]);
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 const MIN_WIND_VECTOR = 2;
 const compass = degrees => COMPASS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
@@ -67,7 +71,7 @@ function parseCsv(text) {
     const headers = head.split(",");
     return lines.map(line => {
         const values = line.split(",");
-        return Object.fromEntries(headers.map((h, i) => [h, isNaN(Number(values[i])) ? values[i] : Number(values[i])]));
+        return Object.fromEntries(headers.map((h, i) => [h, values[i] === "" || isNaN(Number(values[i])) ? values[i] : Number(values[i])]));
     });
 }
 
@@ -789,7 +793,7 @@ function showSeries(rows, redraw) {
         return control;
     };
     seriesEl.replaceChildren(
-        item("Prévi V1.1", FORECAST_COLOR), item("Observations", "#fff"),
+        ...(chosen().cloud ? [] : [item("Prévi V1.1", FORECAST_COLOR), item("Observations", "#fff")]),
         ...(rows.margins && rows.margins[chosen().key] ? [toggle("marge", scenarioKnown(rows) ? "Scénarios V1.1" : "Marge d'erreur (8 cas sur 10)", FORECAST_COLOR)] : []),
         ...(rows.ensemble && rows.ensemble.bands[chosen().key] ? [toggle(ENSEMBLE.key, `PE-AROME ${rows.ensemble.run}`, ENSEMBLE.color)] : []),
         ...rows.models.map(model => toggle(model.key, `${model.label} ${runText(model.rows[0].passage)}`, model.color)));
@@ -824,7 +828,7 @@ function runStrip(variable, { runs, start, end, observed, obs5 }) {
                 legend.append(node);
             });
             if (variable.angle) card.querySelector(".note")?.remove(); // expliqué une seule fois, sous la grille
-            if (!variable.angle && !variable.bars) card.append(legend); // sinon, chaque ligne porte déjà le nom de son réseau
+            if (!variable.angle && !variable.bars && !variable.cloud) card.append(legend); // sinon, chaque ligne porte déjà le nom de son réseau
             card.querySelector("h3").style.color = model.color;
             holder.replaceChildren(card);
         };
@@ -833,8 +837,28 @@ function runStrip(variable, { runs, start, end, observed, obs5 }) {
     });
     const box = el("div", undefined, "strip-box");
     box.append(el("h3", `${name} : tous les réseaux, modèle par modèle`), strip,
-        el("p", `${variable.angle ? "La flèche montre où va le vent : → vent d'ouest. " : ""}Entre parenthèses : le nombre de réseaux. Une couleur par réseau, du violet (le plus ancien) au rouge (le plus récent) ; blanc : observations. ${variable.angle || variable.bars ? "" : "Touche un réseau pour le mettre en avant. "}J-1 : parti la veille ; Z : heure UTC.`, "note"));
+        el("p", `${variable.angle ? "La flèche montre où va le vent : → vent d'ouest. " : ""}Entre parenthèses : le nombre de réseaux. Une couleur par réseau, du violet (le plus ancien) au rouge (le plus récent)${variable.cloud ? "" : " ; blanc : observations"}. ${variable.angle || variable.bars || variable.cloud ? "" : "Touche un réseau pour le mettre en avant. "}J-1 : parti la veille ; Z : heure UTC.`, "note"));
     return box;
+}
+
+// Nébulosité prévue par AROME et ARPEGE : total en courbes, puis étages en cases (pas d'observation : la station n'en mesure pas)
+const CLOUD_LEVELS = [["CloudHigh", "hauts"], ["CloudMid", "moyens"], ["CloudLow", "bas"], ["CloudCover", "Total"]];
+function cloudCharts(variable, rows) {
+    const start = localTime(rows[0].heure), end = start + 24 * HOUR;
+    const models = rows.models.filter(model => !hiddenModels.has(model.key) && model.rows.some(row => Number.isFinite(row.CloudCover)));
+    if (!models.length) return [el("p", "La couverture nuageuse n'est pas disponible pour cette prévision.", "note")];
+    const options = { start, end, observed: [], obs5: [] }, points = (model, key) => model.rows.map(row => { const from = localTime(row.heure); return { t: from + HOUR / 2, from, to: from + HOUR, CloudCover: row[key] }; });
+    const lines = dayChart({ ...variable, cloud: false }, models.map(model => ({ ...model, points: points(model, "CloudCover") })), { ...options, range: [0, 100], title: "Couverture nuageuse totale" });
+    const legend = el("div", undefined, "legend");
+    models.forEach(({ label, color }) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
+    lines.append(legend);
+    const levels = models.map(model => {
+        const card = dayChart(variable, CLOUD_LEVELS.map(([key, label]) => ({ label, color: "#e6e6e6", points: points(model, key) })), { ...options, title: `${model.label} : nuages par étage` });
+        card.querySelector("h3").style.color = model.color;
+        return card;
+    });
+    levels[levels.length - 1].append(el("p", "Nuages bas : ciel gris, brouillard. Nuages hauts : voile, souvent peu gênant pour le soleil.", "note"));
+    return [lines, ...levels];
 }
 
 function drawVariable() {
@@ -844,7 +868,7 @@ function drawVariable() {
     const draw = () => {
         const sources = scenarioSources(variable, rows), nowcast = rows.nowcast && variable.bars && nowcastChart(variable, rows, rows.nowcast); // autres variables : les réseaux sont dans la grille
         const strip = rows.runs && runStrip(variable, rows.runs);
-        chartsEl.replaceChildren(...[nowcast, variable.bars && rows.nowcast && nowcastTotals(rows.nowcast), strip].filter(Boolean), ...(!hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
+        chartsEl.replaceChildren(...[nowcast, variable.bars && rows.nowcast && nowcastTotals(rows.nowcast), strip].filter(Boolean), ...(variable.cloud ? cloudCharts(variable, rows) : !hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
             : variable.angle ? [directionChart(rows)]
                 : [chart(variable, rows), ...(variable.bars ? [rainEnsembleChart(rows), rainTotalChart(rows)].filter(Boolean) : []), ...sources.map((source, _, all) => scenarioChart(variable, rows, source, all)),
                     ...(sources.length ? [boxChart(variable, rows, sources)] : [])]));
@@ -852,6 +876,11 @@ function drawVariable() {
     showSeries(rows, draw);
     draw();
     const format = value => !Number.isFinite(value) ? "—" : variable.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(variable.digits);
+    if (variable.cloud) {
+        tableEl.replaceChildren(dataTable(["Heure", ...rows.models.map(model => model.label)],
+            rows.map((row, i) => [`${row.heure.slice(8, 10)}/${row.heure.slice(5, 7)} ${Number(row.heure.slice(11, 13))} h`, ...rows.models.map(model => format(model.rows[i].CloudCover))])));
+        return;
+    }
     tableEl.replaceChildren(dataTable(["Heure", "V1.1", ...rows.models.map(model => model.label), "Observé"],
         rows.map((row, i) => [`${row.heure.slice(8, 10)}/${row.heure.slice(5, 7)} ${Number(row.heure.slice(11, 13))} h`, format(row[variable.key]),
             ...rows.models.map(model => format(model.rows[i][variable.key])), format(row.obs ? row.obs[variable.key] : null)])));
@@ -998,8 +1027,8 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
             ...known.map(source => ({ label: source.label.replace("AROME-PI", "PI").replace("PE-AROME", "PE-AR."), color: source.color, angles: every(source).map(p => ({ at: slot(p), angle: p.WindAngle, title: `${new Date(p.t).getHours()} h`, opacity: focus && focus !== source.label ? 0.25 : 1 })) }))],
         24, (small ? [0, 6, 12, 18] : [0, 3, 6, 9, 12, 15, 18, 21]).map(hour => [hour, clock(hour)]), small);
     }
-    const width = small ? 230 : 420, bars = variable.bars, line = 14, margin = { top: small ? 8 : 14, right: small ? 6 : 12, bottom: 28, left: bars ? (small ? 50 : 66) : small ? 32 : 40 };
-    const height = bars ? margin.top + (known.length + 1) * line + 4 + margin.bottom : small ? 210 : 290;
+    const width = small ? 230 : 420, bars = variable.bars || variable.cloud, line = 14, margin = { top: small ? 8 : 14, right: small ? 6 : 12, bottom: 28, left: bars ? (small ? 50 : 66) : small ? 32 : 40 };
+    const height = bars ? margin.top + (known.length + (variable.cloud ? 0 : 1)) * line + 4 + margin.bottom : small ? 210 : 290;
     const px = t => margin.left + (t - start) / (end - start) * (width - margin.left - margin.right);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title });
     const grid = () => { for (let hour = 0; hour <= 24; hour += small ? 6 : 3) {
@@ -1017,18 +1046,18 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
             cells.forEach(({ from, to, value }) => {
                 const left = px(Math.max(from, start)), wide = px(Math.min(to, end)) - left, rate = value / ((to - from) / HOUR);
                 if (wide <= 0) return;
-                const cell = svgEl("rect", { x: left, width: wide, y: y + 1, height: line - 2, fill: shade(rate) || "#3a434d" });
-                cell.append(svgEl("title", {}, `${label}, avant ${new Date(to).getHours()} h ${String(new Date(to).getMinutes()).padStart(2, "0")} : ${value.toFixed(1).replace(".", ",")} mm`));
+                const cell = svgEl("rect", { x: left, width: wide, y: y + 1, height: line - 2, fill: variable.cloud ? cloudColor(value) : shade(rate) || "#3a434d" });
+                cell.append(svgEl("title", {}, variable.cloud ? `${label}, ${new Date(from).getHours()} h : ${Math.round(value)} % de nuages` : `${label}, avant ${new Date(to).getHours()} h ${String(new Date(to).getMinutes()).padStart(2, "0")} : ${value.toFixed(1).replace(".", ",")} mm`));
                 group.append(cell);
             });
             svg.append(group);
         };
-        row(margin.top, "Observé", "#fff", hours);
-        known.forEach((source, i) => row(margin.top + 4 + (i + 1) * line, source.label, source.color, source.points.map(p => ({ from: p.from, to: p.to, value: p.Rain })), focus && focus !== source.label));
+        if (!variable.cloud) row(margin.top, "Observé", "#fff", hours);
+        known.forEach((source, i) => row(margin.top + 4 + (i + (variable.cloud ? 0 : 1)) * line, source.label, source.color, source.points.map(p => ({ from: p.from, to: p.to, value: p[variable.key] })), focus && focus !== source.label));
         grid();
         const legend = el("div", undefined, "legend");
-        scale.forEach(([, color, label]) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
-        card.append(el("h3", `${title} (mm/h)`), svg, legend);
+        (variable.cloud ? CLOUD_SCALE : scale).forEach(([, color, label]) => { const item = el("span", label, "legend-item"); item.style.setProperty("--c", color); legend.append(item); });
+        card.append(el("h3", variable.cloud ? `${title} (%)` : `${title} (mm/h)`), svg, legend);
         return card;
     }
     const seen = obs5.filter(o => inside(o) && Number.isFinite(o[variable.key]));
@@ -1083,7 +1112,7 @@ async function showDay(day, index) {
             if (sources.some(({ key }) => key === "pi")) notes.push("AROME-PI : à chaque instant, le réseau le plus récent ; il est donc avantagé.");
             // erreur sur les heures communes, pour les prévisions horaires seulement
             const hourly = sources.filter(({ key }) => ["v11", "arome", "arpege"].includes(key));
-            if (!variable.angle && !variable.bars && hourly.length > 1) {
+            if (!variable.angle && !variable.bars && !variable.cloud && hourly.length > 1) {
                 const maps = hourly.map(source => new Map(source.points.map(p => [p.from, p[variable.key]])));
                 const common = observed.map(o => [o.from, o[variable.key]]).filter(([t, value]) => Number.isFinite(value) && maps.every(map => Number.isFinite(map.get(t))));
                 if (common.length) notes.push(`Erreur moyenne sur ${common.length} h : ${hourly.map(({ label }, i) => `${label} ${(common.reduce((sum, [t, value]) => sum + Math.abs(maps[i].get(t) - value), 0) / common.length).toFixed(1).replace(".", ",")}`).join(" · ")} ${variable.unit}.`);
