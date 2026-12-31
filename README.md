@@ -15,7 +15,7 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`.
 | Automatisme | Lance | Écrit |
 |---|---|---|
 | `cron.yml` | `main.py`, `scripts/bilans.py` | `data/AAAA/MM/*.csv`, `data/journaliers.csv` |
-| `prevision.yml` | `scripts/forecast.py`, `modeles.py`, `archive_modeles.py` | `data/previsions/`, `data/modeles/` |
+| `prevision.yml` | `scripts/forecast.py`, `modeles.py`, `archive_modeles.py`, `controle.py` | `data/previsions/`, `data/modeles/`, `data/controle.json` |
 | `ensembles.yml` | `scripts/ensembles.py` | `data/modeles/pe-arome/` |
 | `arome-pi.yml` | `scripts/arome_pi.py` | `data/modeles/arome-pi/` |
 
@@ -24,11 +24,11 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`.
 | Accueil | `index.html` |
 | Résumé des prévisions | `pages/resume.html`, `resume.js` |
 | Détail des prévisions | `pages/prevision.html`, `prevision-horaire.js`, `prevision.js` |
-| Observations | `pages/graphiques.html`, `graphiques.js` |
+| Observations | `pages/graphiques.html`, `graphiques.js`, `controle.js` (capteurs) |
 | Scores | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
 | Méthode | `pages/methode.html` |
 | Heure de Paris, commune à toutes les pages | `pages/heure.js` |
-| Bandeau « Données en retard » (toutes les pages de données) | `pages/alerte.js` |
+| Bandeaux « Données en retard » et « Capteur à vérifier » (toutes les pages de données) | `pages/alerte.js` |
 
 Les tests (`tests/`) se lancent tout seuls à chaque pull request (`tests.yml`) : une croix rouge veut dire qu'il ne faut pas merger.
 

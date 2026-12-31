@@ -1,0 +1,62 @@
+{
+ "jour": "2026-12-30",
+ "capteurs": [
+  {
+   "cle": "T",
+   "nom": "Température",
+   "unite": "°C",
+   "etat": "ok",
+   "ecart": -0.46,
+   "correlation": 0.91
+  },
+  {
+   "cle": "H",
+   "nom": "Humidité",
+   "unite": "%",
+   "etat": "ok",
+   "ecart": 1.79,
+   "correlation": 0.77
+  },
+  {
+   "cle": "P",
+   "nom": "Pression",
+   "unite": "hPa",
+   "etat": "ok",
+   "ecart": -0.47,
+   "correlation": 1.0
+  },
+  {
+   "cle": "W",
+   "nom": "Vent moyen",
+   "unite": "km/h",
+   "etat": "accord",
+   "depuis": "2026-10-29",
+   "ecart": 0.38,
+   "correlation": -0.25,
+   "texte": "Vent moyen : ne suit plus AROME depuis le 29/10/2026"
+  },
+  {
+   "cle": "G",
+   "nom": "Rafales",
+   "unite": "km/h",
+   "etat": "ok",
+   "ecart": 0.7,
+   "correlation": 0.55
+  },
+  {
+   "cle": "D",
+   "nom": "Direction du vent",
+   "unite": "°",
+   "etat": "ok",
+   "ecart": 17.89
+  },
+  {
+   "cle": "R",
+   "nom": "Pluie",
+   "unite": "mm",
+   "etat": "ok",
+   "station": 32.3,
+   "modele": 46.4
+  }
+ ]
+}
