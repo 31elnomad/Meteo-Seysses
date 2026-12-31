@@ -218,6 +218,66 @@ function recentTable(rows) {
     );
 }
 
+const PERIOD_MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const periodLabel = name => name === "total" ? "Total (toutes les prévisions)" : name.length === 4 ? `Année ${name}` : `${PERIOD_MONTHS[Number(name.slice(5)) - 1]} ${name.slice(0, 4)}`;
+
+function showSummary(box, scores) {
+    const hourly = el("div", undefined, "summaries");
+    Object.entries(NAMES).forEach(([column, [label, unit]]) => {
+        const all = (scores.horaire[column] || []).find(g => g.groupe === "0–24 h");
+        if (all) hourly.append(summaryCard(label.replace(" (maximum horaire)", ""), unit, all, digitsOf(column)));
+    });
+    const daily = Object.entries(scores.journalier);
+    const extremes = el("div", undefined, "summaries");
+    daily.forEach(([key, entry]) => extremes.append(summaryCard(DAILY[key][0], DAILY[key][1], entry, DAILY[key][1] === "km/h" ? 1 : 2)));
+    box.replaceChildren(
+        el("p", "Gain du modèle sur la persistance, puis erreur (RMSE) du modèle contre celle de la persistance. Vert : le modèle fait mieux ; rouge : il fait moins bien.", "note"),
+        el("h3", "Heure par heure, de 0 à 24 h"), hourly);
+    if (daily.length) box.append(el("h3", "Sur l'ensemble des 24 h"), extremes, el("p", "Ici, la persistance reprend les 24 h précédant l'émission.", "note"));
+}
+
+function showDaily(box, scores) {
+    const daily = Object.entries(scores.journalier);
+    box.replaceChildren();
+    if (daily.length) {
+        box.append(el("p", "RMSE sur une valeur par prévision terminée.", "note"));
+        const compact = table(COMPACT_HEADERS, daily.map(([key, entry]) => compactRow(`${DAILY[key][0].replace("Température minimale 24 h", "Tmin").replace("Température maximale 24 h", "Tmax").replace(" cumulée", "").replace(" maximale", " max").replace(" 24 h", "")} (${DAILY[key][1]})`, entry, DAILY[key][1] === "km/h" ? 1 : 2)));
+        compact.classList.add("wrap-first");
+        box.append(compact);
+        const rain = scores.journalier.pluie;
+        if (rain && rain.detection_1mm) {
+            box.append(el("h3", "Pluie ≥ 1 mm sur 24 h"), table(EVENT_HEADERS, eventRows([{ groupe: "24 h", ...rain.detection_1mm }])));
+        }
+        box.append(details("Tous les scores (nombre de cas, MAE, corrélation…)", el("p", "Format : modèle / persistance.", "note"),
+            table(ERROR_HEADERS, daily.map(([key, entry]) => errorRow(`${DAILY[key][0]} (${DAILY[key][1]})`, entry))),
+            ...(rain && rain.detection_1mm ? [table(DETECTION_HEADERS, detectionRows([{ groupe: "24 h", ...rain.detection_1mm }]))] : [])));
+    } else {
+        box.append(el("p", "Pas encore assez de prévisions entièrement observées.", "note"));
+    }
+}
+
+// Scores d'une période, avec les erreurs par échéance ; sans fichier de périodes, on garde le total
+async function loadPeriods(scores, stats) {
+    const cache = { total: Promise.resolve({ ...scores, variables: stats ? stats.variables : {} }) };
+    let names = ["total"];
+    try {
+        const response = await fetch(`${ROOT}/periodes/index.json`, { cache: "no-cache" });
+        if (response.ok) names = await response.json();
+    } catch { /* fichier absent : total seul */ }
+    const years = names.filter(name => /^\d{4}$/.test(name)).sort().reverse();
+    const months = names.filter(name => /^\d{4}-\d{2}$/.test(name)).sort().reverse();
+    return {
+        years, months,
+        load: name => {
+            cache[name] ??= fetch(`${ROOT}/periodes/${name}.json`, { cache: "no-cache" }).then(response => {
+                if (!response.ok) throw new Error("Période indisponible.");
+                return response.json();
+            });
+            return cache[name].catch(error => { delete cache[name]; throw error; });
+        }
+    };
+}
+
 async function init() {
     const [scoresResponse, statsResponse] = await Promise.all([
         fetch(`${ROOT}/scores.json`, { cache: "no-cache" }), fetch(`${ROOT}/stats.json`, { cache: "no-cache" })
@@ -229,52 +289,53 @@ async function init() {
     const count = value => value.toLocaleString("fr-FR");
     statusEl.textContent = `${count(scores.forecasts)} prévisions terminées sur ${count(scores.archived ?? scores.forecasts)} archivées. Mis à jour le ${date.split("-").reverse().join("/")} à ${hour}.`;
 
-    // 1. Résumé
-    const hourly = el("div", undefined, "summaries");
-    Object.entries(NAMES).forEach(([column, [label, unit]]) => {
-        const all = (scores.horaire[column] || []).find(g => g.groupe === "0–24 h");
-        if (all) hourly.append(summaryCard(label.replace(" (maximum horaire)", ""), unit, all, digitsOf(column)));
-    });
-    const daily = Object.entries(scores.journalier);
-    const extremes = el("div", undefined, "summaries");
-    daily.forEach(([key, entry]) => extremes.append(summaryCard(DAILY[key][0], DAILY[key][1], entry, DAILY[key][1] === "km/h" ? 1 : 2)));
-    summaryEl.append(el("h2", "En bref"),
-        el("p", "Gain du modèle sur la persistance, puis erreur (RMSE) du modèle contre celle de la persistance. Vert : le modèle fait mieux ; rouge : il fait moins bien.", "note"),
-        el("h3", "Heure par heure, de 0 à 24 h"), hourly);
-    if (daily.length) summaryEl.append(el("h3", "Sur l'ensemble des 24 h"), extremes, el("p", "Ici, la persistance reprend les 24 h précédant l'émission.", "note"));
-
-    // 2. Détail d'une variable
-    content.append(el("h2", "Détail par variable"));
-    const pickers = el("div", undefined, "pickers");
-    const label = el("label", "Variable ");
-    const select = el("select");
-    Object.entries(NAMES).forEach(([column, [name]]) => select.append(new Option(name, column)));
-    label.append(select);
-    pickers.append(label);
-    const box = el("div");
-    content.append(pickers, box);
-    select.addEventListener("change", () => showVariable(box, select.value, scores, stats));
-    showVariable(box, select.value, scores, stats);
-
-    // 3. Prévisions de 24 h
-    content.append(el("h2", "Extrêmes et cumul sur 24 h"));
-    if (daily.length) {
-        content.append(el("p", "RMSE sur une valeur par prévision terminée.", "note"));
-        const compact = table(COMPACT_HEADERS, daily.map(([key, entry]) => compactRow(`${DAILY[key][0].replace("Température minimale 24 h", "Tmin").replace("Température maximale 24 h", "Tmax").replace(" cumulée", "").replace(" maximale", " max").replace(" 24 h", "")} (${DAILY[key][1]})`, entry, DAILY[key][1] === "km/h" ? 1 : 2)));
-        compact.classList.add("wrap-first");
-        content.append(compact);
-        const rain = scores.journalier.pluie;
-        if (rain && rain.detection_1mm) {
-            content.append(el("h3", "Pluie ≥ 1 mm sur 24 h"), table(EVENT_HEADERS, eventRows([{ groupe: "24 h", ...rain.detection_1mm }])));
-        }
-        content.append(details("Tous les scores (nombre de cas, MAE, corrélation…)", el("p", "Format : modèle / persistance.", "note"),
-            table(ERROR_HEADERS, daily.map(([key, entry]) => errorRow(`${DAILY[key][0]} (${DAILY[key][1]})`, entry))),
-            ...(rain && rain.detection_1mm ? [table(DETECTION_HEADERS, detectionRows([{ groupe: "24 h", ...rain.detection_1mm }]))] : [])));
-    } else {
-        content.append(el("p", "Pas encore assez de prévisions entièrement observées.", "note"));
+    // 1. Période, résumé, détail d'une variable et prévisions de 24 h
+    const periods = await loadPeriods(scores, stats);
+    const picker = (text, select) => {
+        const label = el("label", text);
+        label.append(select);
+        const box = el("div", undefined, "pickers");
+        box.append(label);
+        return box;
+    };
+    const period = el("select");
+    period.append(new Option(periodLabel("total"), "total"), ...periods.years.map(name => new Option(periodLabel(name), name)));
+    if (periods.months.length) {
+        const group = el("optgroup");
+        group.label = "Par mois";
+        group.append(...periods.months.map(name => new Option(periodLabel(name), name)));
+        period.append(group);
     }
+    const periodNote = el("p", undefined, "note");
+    const summaryBox = el("div");
+    summaryEl.append(el("h2", "En bref"), picker("Période ", period), periodNote, summaryBox);
 
-    // 4. Dernières prévisions
+    const variable = el("select");
+    Object.entries(NAMES).forEach(([column, [name]]) => variable.append(new Option(name, column)));
+    const variableTitle = el("h2"), variableBox = el("div"), dailyTitle = el("h2"), dailyBox = el("div");
+    content.append(variableTitle, picker("Variable ", variable), variableBox, dailyTitle, dailyBox);
+
+    let current;
+    let request = 0;
+    const showPeriod = async () => {
+        const mine = ++request;
+        let data;
+        try { data = await periods.load(period.value); } catch (error) { if (mine === request) periodNote.textContent = error.message; return; }
+        if (mine !== request) return;
+        current = data;
+        const suffix = period.value === "total" ? "" : ` — ${period.value.length === 4 ? period.value : periodLabel(period.value)}`;
+        periodNote.textContent = `${count(data.forecasts)} prévision${data.forecasts > 1 ? "s" : ""} terminée${data.forecasts > 1 ? "s" : ""}, selon leur date d'émission.`;
+        variableTitle.textContent = `Détail par variable${suffix}`;
+        dailyTitle.textContent = `Extrêmes et cumul sur 24 h${suffix}`;
+        showSummary(summaryBox, data);
+        showVariable(variableBox, variable.value, data, data);
+        showDaily(dailyBox, data);
+    };
+    period.addEventListener("change", showPeriod);
+    variable.addEventListener("change", () => showVariable(variableBox, variable.value, current, current));
+    await showPeriod();
+
+    // 2. Dernières prévisions
     content.append(el("h2", "Dernières prévisions terminées"));
     const recent = [...(scores.detail || [])].reverse();
     if (!recent.length) {
