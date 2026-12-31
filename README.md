@@ -24,7 +24,8 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`.
 | Accueil | `index.html` |
 | Résumé des prévisions | `pages/resume.html`, `resume.js` |
 | Détail des prévisions | `pages/prevision.html`, `prevision-horaire.js`, `prevision.js` |
-| Observations | `pages/graphiques.html`, `graphiques.js`, `controle.js` (état des capteurs) |
+| Observations, relevés | `pages/graphiques.html`, `graphiques.js` |
+| Observations, capteurs | `pages/capteurs.html`, `controle.js` |
 | Scores | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
 | Méthode | `pages/methode.html` |
 | Heure de Paris, commune à toutes les pages | `pages/heure.js` |

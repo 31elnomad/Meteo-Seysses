@@ -70,6 +70,14 @@ class Controle(unittest.TestCase):
         found = controle.merge(old, new, pd.Timestamp("2026-05-01"))
         self.assertEqual(found, [old[0], {**old[1], "fin": "2026-06-02"}, new[1]])
 
+    def test_suivi_mensuel(self):
+        station, models = weather()
+        found = controle.follow(station, models, LAST, {"T": [["2025-12", 9, 9, 9], ["2026-05", 9, 9, 9]]})
+        self.assertEqual(found["T"][0], ["2025-12", 9, 9, 9])  # mois ancien gardé
+        month = {row[0]: row for row in found["T"]}["2026-05"]  # mois récent recalculé
+        self.assertLess(abs(month[1]), 0.3)
+        self.assertGreater(month[3], 0.9)
+
     def test_capteur_bloque(self):
         def change(table, after):
             table.loc[after, "P"] = 1015.0

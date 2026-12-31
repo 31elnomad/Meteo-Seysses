@@ -13,7 +13,7 @@ Le passé des modèles (jusqu'à fin 2026) est dans data/modeles/historique/ ; l
 dont on garde les trois premières heures.
 
 data/controle.json contient l'état des capteurs (« capteurs ») et tous les épisodes d'alerte depuis avril 2024 (« alertes »),
-que la page Observations signale sur ses graphiques.
+que la page Observations signale sur ses graphiques, et l'écart avec les modèles mois par mois (« mois »).
 
 Usage : python scripts/controle.py [--force : refait la journée] [--tout : rejoue tout le passé]
 """
@@ -175,7 +175,7 @@ def merge(old, new, start):
 def status(key, alerts, latest, episodes, last):
     """État d'un paramètre à la fin de la journée `last`, et depuis quand il dure."""
     name, unit, *_ = SENSORS[key]
-    result = {"cle": key, "nom": name, "unite": unit, "etat": "inconnu"}
+    result = {"cle": key, "nom": name, "unite": unit, "minimum": SENSORS[key][3], "etat": "inconnu"}
     if latest is None or latest[0] < last - 3 * DAY:
         return result  # pas assez de mesures récentes
     day, figures = latest
@@ -205,6 +205,27 @@ def sentence(sensor):
     return f"{sensor['nom']} : {number(abs(sensor['ecart']))} {sensor['unite']} {more} que d'habitude, par rapport à AROME ({since})"
 
 
+def monthly(tables, key):
+    """Suivi mois par mois : [mois, écart station − AROME, écart station − ARPEGE, corrélation avec AROME].
+
+    Pluie : différence des cumuls ; direction : angle moyen entre la girouette et le modèle. Mois de moins de 10 jours ignorés."""
+    rows = {}
+    for i, table in enumerate(tables):
+        for month, part in table.groupby(table.index.to_period("M")):
+            values = part["turn"].dropna() if key == "D" else part[[key, f"{key}_m"]].dropna()
+            if len(values) < (100 if key == "D" else 240):
+                continue
+            row = rows.setdefault(str(month), [str(month), None, None, None])
+            if key == "D":
+                row[1 + i] = round(float(np.degrees(np.angle(values.mean()))))
+                continue
+            gap = values[key] - values[f"{key}_m"]
+            row[1 + i] = round(float(gap.sum() if key == "R" else gap.mean()), 2)
+            if i == 0 and key != "R":
+                row[3] = round(correlation(*values.to_numpy(dtype=float).T), 2)
+    return [rows[month] for month in sorted(rows) if month >= "2024-01"]  # décembre 2023 est incomplet
+
+
 def check(hourly, models, last, shown=SHOWN, old=()):
     """État de tous les paramètres à la fin de la journée `last`, et épisodes d'alerte connus."""
     tables = [pair(hourly, model) for model in models]
@@ -214,18 +235,34 @@ def check(hourly, models, last, shown=SHOWN, old=()):
     return [status(key, alerts, latest, episodes, last) for key, (alerts, latest) in scans.items()], episodes
 
 
+def follow(hourly, models, last, old):
+    """Suivi mensuel de tous les paramètres ; les mois d'avant les données chargées viennent du fichier."""
+    tables = [pair(hourly.loc[:last + DAY - pd.Timedelta(hours=1)], model) for model in models]
+    whole = str((tables[0].index[0] + 31 * DAY).to_period("M"))  # premier mois sûrement complet dans les données chargées
+    result = {}
+    for key in SENSORS:
+        kept = [row for row in old.get(key, []) if row[0] < whole]
+        result[key] = kept + [row for row in monthly(tables, key) if not kept or row[0] >= whole]
+    return result
+
+
 def main():
     """Contrôle la dernière journée terminée, si ce n'est pas déjà fait."""
     last = pd.Timestamp(datetime.now(ZoneInfo("Europe/Paris")).date()) - DAY
     known = json.loads(OUT.read_text()) if OUT.exists() else {}
-    everything = "--tout" in sys.argv or "alertes" not in known
+    everything = "--tout" in sys.argv or "mois" not in known
     if known.get("jour") == f"{last:%Y-%m-%d}" and not everything and "--force" not in sys.argv:
         print("Contrôle déjà fait pour cette journée")
         return
     shown = (last - START).days + 1 if everything else SHOWN
     models = [load_model(name, last - (shown + PAST + MONTH) * DAY) for name in MODELS]
-    sensors, episodes = check(fc.load_hourly(), models, last, shown, () if everything else known["alertes"])
-    OUT.write_text(json.dumps({"jour": f"{last:%Y-%m-%d}", "capteurs": sensors, "alertes": episodes}, ensure_ascii=False, indent=1) + "\n")
+    hourly = fc.load_hourly()
+    sensors, episodes = check(hourly, models, last, shown, () if everything else known["alertes"])
+    months = follow(hourly, models, last, {} if everything else known["mois"])
+    # une ligne par capteur, par alerte et par paramètre : fichier court et lisible
+    line = lambda items: "[\n" + ",\n".join(json.dumps(item, ensure_ascii=False) for item in items) + "\n]"
+    track = ",\n".join(f"{json.dumps(key)}: {json.dumps(rows)}" for key, rows in months.items())
+    OUT.write_text(f'{{"jour": "{last:%Y-%m-%d}",\n"capteurs": {line(sensors)},\n"alertes": {line(episodes)},\n"mois": {{\n{track}\n}}}}\n')
     for line in (*sensors, *episodes):
         print(line)
 

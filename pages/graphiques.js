@@ -1549,8 +1549,8 @@ function markAlerts(card, sensors, dates, period) {
     const note = document.createElement("p"), link = document.createElement("a");
     note.className = "chart-note";
     note.style.color = "#ffb066";
-    link.href = "./methode.html#controle-capteurs";
-    link.textContent = "Explication";
+    link.href = "./capteurs.html";
+    link.textContent = "Voir les capteurs";
     link.style.color = "#8ecbff";
     link.addEventListener("click", event => event.stopPropagation()); // ne pas agrandir le graphique
     note.append(document.createTextNode(`⚠️ ${[...notes].map(([title, details]) => `${title} ${details.join(", ")}`).join(" ; ")}. `), link);

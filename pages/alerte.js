@@ -1,7 +1,7 @@
 // Bandeaux affichés sous le menu : données en retard, et capteurs qui ne suivent plus AROME (scripts/controle.py).
 // Rien ne s'affiche si tout va bien.
 (() => {
-    const DATA = new URL("../data/", document.currentScript.src).href, SENSORS_PAGE = new URL("graphiques.html#capteurs", document.currentScript.src).href, HOUR = 3600000;
+    const DATA = new URL("../data/", document.currentScript.src).href, SENSORS_PAGE = new URL("capteurs.html", document.currentScript.src).href, HOUR = 3600000;
     // Télécharge un fichier du dossier data ; erreur s'il n'existe pas
     const get = async path => { const response = await fetch(DATA + path, { cache: "no-cache" }); if (!response.ok) throw new Error(path); return response; };
     // Découpe un instant en année, mois, jour, heure et minute, à l'heure de Paris
@@ -71,6 +71,7 @@
             link.href = SENSORS_PAGE;
             link.textContent = "Voir le contrôle des capteurs";
             link.style.color = "#8ecbff";
+            if (location.pathname.endsWith("/capteurs.html")) return; // la page le dit déjà
             show("alerte-capteurs", found.length > 1 ? "⚠️ Capteurs à vérifier" : "⚠️ Capteur à vérifier", found.length ? [...found.map(sensor => sensor.texte), link] : []);
         } catch { /* pas encore de contrôle, ou réseau coupé */ }
     }
