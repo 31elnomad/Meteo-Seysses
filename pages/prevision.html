@@ -51,10 +51,6 @@
     th, td { border: 1px solid #3b4652; padding: 6px 10px; }
     th { background: #252b33; }
     p { color: #b7c0ca; line-height: 1.6; }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr; max-width: 420px; margin: 0 auto 16px; border: 1px solid #3b4652; border-radius: 8px; overflow: hidden; }
-    .tabs a { padding: 12px 4px; background: #252b33; color: #cbd5df; text-decoration: none; }
-    .tabs a + a { border-left: 1px solid #3b4652; }
-    .tabs a[aria-current="page"] { background: #3a434d; color: #8ecbff; font-weight: 600; }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } }
   </style>
 </head>
@@ -68,7 +64,6 @@
   </nav>
   <main>
     <h1>Prévision météo</h1>
-    <div class="tabs" role="navigation" aria-label="Durée de la prévision"><a href="./prevision.html" aria-current="page">24 heures</a><a href="./prevision-3-jours.html">3 jours</a></div>
     <section id="hourly">
       <div id="forecast-active" class="buttons row" role="group" aria-label="Prévisions en cours"></div>
       <p id="forecast-state" class="note" aria-live="polite"></p>
