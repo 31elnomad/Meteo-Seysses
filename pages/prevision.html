@@ -41,6 +41,8 @@
     .legend-item.pe-arome::before { width: 22px; height: 12px; background: linear-gradient(90deg, #c792ff26, #c792ffd9, #c792ff26); }
     .legend button { background: none; border: 1px solid #3b4652; border-radius: 6px; color: inherit; font: inherit; padding: 6px 8px; cursor: pointer; }
     .legend button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+    #day-models button[aria-pressed="false"], #day-legend button[aria-pressed="false"] { text-decoration: none; opacity: .75; }
+    #day-models button[aria-pressed="true"] { border-color: #8ecbff; background: #3a434d; }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 12px; }
     #result { overflow-x: auto; }
     .chart { min-width: 0; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
@@ -78,11 +80,13 @@
       <details><summary>Archives : revoir une ancienne prévision</summary>
         <div class="pickers"><div id="forecast-picker" class="pickers"></div><button type="button" id="forecast-archive">Afficher</button></div>
       </details>
-      <details id="day-box"><summary>Journée par journée : toutes les émissions</summary>
-        <p class="note">Pour la journée choisie (0 h → 24 h), chaque couleur est une prévision émise toutes les 3 h, la veille ou le jour même ; trait blanc : observations. La variable est celle du menu.</p>
+      <details id="day-box"><summary>Journée par journée : tous les réseaux et modèles</summary>
+        <p class="note">Choisis une journée (0 h → 24 h), puis un modèle pour voir tous ses réseaux. Entre parenthèses : le nombre de réseaux disponibles. Trait blanc : observations. J-1 : parti la veille, J-2 : l'avant-veille ; Z : heure UTC. La variable est celle du menu.</p>
         <div id="day-picker" class="pickers"></div>
+        <div id="day-models" class="legend"></div>
         <div id="day-charts" class="charts"></div>
         <div id="day-legend" class="legend"></div>
+        <p id="day-note" class="note"></p>
       </details>
     </section>
     <details><summary>Ancienne prévision du lendemain, par jour</summary>
@@ -94,7 +98,7 @@
     </details>
     <p class="note">Fiabilité des prévisions passées : voir la page <a href="./scores-v1-1.html" style="color:#8ecbff">Scores</a>.</p>
   </main>
-  <script src="./prevision-horaire.js?v=36"></script>
+  <script src="./prevision-horaire.js?v=37"></script>
   <script src="./prevision.js?v=1"></script>
 </body>
 </html>
