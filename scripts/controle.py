@@ -5,6 +5,8 @@ Deux tests par paramètre, sur des journées terminées :
     (capteur déplacé, déréglé d'un coup) ;
   - accord : sur 30 jours, la station et le modèle ne varient plus ensemble (capteur bloqué ou qui dérive).
 La pluie est jugée sur son cumul de 30 jours, la direction sur sa rotation moyenne.
+Trois contrôles plus fins s'y ajoutent : la température de l'après-midi et celle de la nuit (un abri mal protégé chauffe au
+soleil), et le vent faible (un anémomètre déréglé ne descend plus à 0 ou 1 km/h, même par temps calme).
 
 Une alerte n'est levée que si AROME et ARPEGE la confirment tous les deux : sinon, c'est peut-être le modèle qui se trompe.
 Les seuils sont réglés sur les relevés de 2024 à 2026 : aucun déclenchement pour la température, l'humidité et la pression.
@@ -36,12 +38,28 @@ START = pd.Timestamp("2024-04-01")  # premier jour jugé : AROME commence fin 20
 HOLD = 5  # une alerte reste affichée 5 jours après le dernier déclenchement, pour ne pas clignoter
 # colonne : (nom, unité, écart de rupture, corrélation minimale)
 SENSORS = {
-    "T": ("Température", "°C", 1.2, 0.8), "H": ("Humidité", "%", 6, 0.5), "P": ("Pression", "hPa", 1.3, 0.95),
-    "W": ("Vent moyen", "km/h", 2.5, 0.2), "G": ("Rafales", "km/h", 6, 0.35),
+    "T": ("Température", "°C", 1.2, 0.8), "A": ("Temp. après-midi", "°C", 0.95, None), "N": ("Temp. nuit", "°C", 0.8, None), "H": ("Humidité", "%", 6, 0.5), "P": ("Pression", "hPa", 1.3, 0.95),
+    "W": ("Vent moyen", "km/h", 2.5, 0.2), "C": ("Vent faible", "%", None, None), "G": ("Rafales", "km/h", 6, 0.35),
     "D": ("Direction du vent", "°", 60, None), "R": ("Pluie", "mm", None, None),
 }
 NAMES = {"Temperature": "T", "Humidity": "H", "Pressure": "P", "WindStrength": "W", "GustStrength": "G", "Rain": "R", "WindAngle": "D"}
+HOURS = {"A": (13, 18), "N": (0, 6)}  # heures de l'après-midi et de la nuit
+FLOOR, CALM = 1, 15  # vent faible : moins de 1 % de relevés à 0 ou 1 km/h, alors que les modèles voient au moins 15 h calmes
 DAY = pd.Timedelta(days=1)
+
+
+def low_wind(first):
+    """Pour chaque heure depuis `first` : nombre de relevés de vent, et nombre à 0 ou 1 km/h."""
+    parts = []
+    for path in sorted(fc.DATA.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv")):
+        if path.stem >= f"{first:%Y-%m-%d}":
+            table = pd.read_csv(path).rename(columns=fc.LEGACY)
+            if {"heure", "WindStrength"} <= set(table.columns):
+                parts.append(table[["heure", "WindStrength"]])
+    table = pd.concat(parts)
+    wind = pd.to_numeric(table["WindStrength"], errors="coerce")
+    hour = pd.to_datetime(table["heure"].astype(str).str.slice(0, 19), errors="coerce").dt.floor("h")
+    return pd.DataFrame({"seen": wind.notna(), "low": wind <= 1}).groupby(hour).sum()
 
 
 def load_model(name, first):
@@ -60,7 +78,7 @@ def load_model(name, first):
 
 def pair(hourly, model):
     """Station et modèle côte à côte ; `turn` est la rotation de la girouette (nombre complexe), si le vent est suffisant."""
-    table = hourly[["T", "H", "P", "W", "G", "R", "U", "V"]].join(model.add_suffix("_m"), how="inner")
+    table = hourly[["T", "H", "P", "W", "G", "R", "U", "V", "seen", "low"]].join(model.add_suffix("_m"), how="inner")
     angle = np.degrees(np.arctan2(table["U"], table["V"])) - table["D_m"]
     enough = (table["W_m"] >= 8) & (np.hypot(table["U"], table["V"]) >= fc.MIN_WIND_VECTOR)
     table["turn"] = pd.Series(np.exp(1j * np.radians(angle.to_numpy(dtype=float))), index=table.index).where(enough)
@@ -72,6 +90,13 @@ def correlation(x, y):
     return 0.0 if np.std(x) < 1e-9 or np.std(y) < 1e-9 else float(np.corrcoef(x, y)[0, 1])
 
 
+def warmth(table, key):
+    """Écart de température avec le modèle, seulement l'après-midi ou la nuit."""
+    start, stop = HOURS[key]
+    part = table[(table.index.hour >= start) & (table.index.hour < stop)]
+    return (part["T"] - part["T_m"]).dropna()
+
+
 def measure(table, key, day):
     """Chiffres d'un paramètre à la fin de `day` contre un modèle ; None s'il manque trop de données."""
     end = day + DAY - pd.Timedelta(hours=1)
@@ -81,6 +106,12 @@ def measure(table, key, day):
     if key == "R":
         both = month[["R", "R_m"]].dropna()
         return {"station": both["R"].sum(), "modele": both["R_m"].sum()} if len(both) >= 600 else None
+    if key == "C":
+        seen = month["seen"].sum()
+        return {"part": 100 * month["low"].sum() / seen, "calme": int((month["W_m"] < 5).sum())} if seen >= 5000 else None
+    if key in HOURS:
+        now, before = warmth(recent, key), warmth(past, key)
+        return {"ecart": float(now.mean() - before.mean())} if len(now) >= 40 and len(before) >= 200 else None
     if key == "D":
         now, before = recent["turn"].dropna(), past["turn"].dropna()
         if len(now) < 50 or len(before) < 200:
@@ -96,13 +127,15 @@ def measure(table, key, day):
 
 
 def judge(key, found):
-    """Alerte d'une journée (« rupture », « accord » ou None) d'après les chiffres des deux modèles."""
+    """Alerte d'une journée (« rupture », « accord », « plancher » ou None) d'après les chiffres des deux modèles."""
     _, _, step, agreement = SENSORS[key]
     if key == "R":
         station, models = found[0]["station"], [f["modele"] for f in found]
         if min(models) >= 20 and station < 0.25 * min(models) or station >= 20 and station > 3 * max(models):
             return "rupture"
         return None
+    if key == "C":
+        return "plancher" if found[0]["part"] < FLOOR and min(f["calme"] for f in found) >= CALM else None
     gaps = [f["ecart"] for f in found]
     if min(map(abs, gaps)) >= step and len({gap > 0 for gap in gaps}) == 1:
         return "rupture"
@@ -132,6 +165,9 @@ def break_day(table, key, first):
     if key == "D":
         usual = np.conj(past["turn"].dropna().mean())
         daily = (near["turn"].dropna() * usual).groupby(lambda t: t.normalize()).mean().map(lambda z: float(np.degrees(np.angle(z))))
+    elif key in HOURS:
+        gap = warmth(near, key) - warmth(past, key).mean()
+        daily = gap.groupby(gap.index.normalize()).mean()
     else:
         x, y = past[[f"{key}_m", key]].dropna().to_numpy(dtype=float).T
         slope = np.cov(x, y)[0, 1] / max(x.var(), 1e-9)
@@ -147,7 +183,7 @@ def break_day(table, key, first):
 def group(tables, key, alerts):
     """Alertes regroupées en épisodes : de la même sorte, avec moins de HOLD jours d'interruption."""
     episodes = []
-    for kind in ("rupture", "accord"):
+    for kind in ("rupture", "accord", "plancher"):
         for day in sorted(day for day, (found, _) in alerts.items() if found == kind):
             if episodes and episodes[-1]["etat"] == kind and day <= episodes[-1]["fin"] + HOLD * DAY:
                 episodes[-1]["fin"] = day
@@ -197,31 +233,38 @@ def sentence(sensor):
     since = f"depuis le {day:%d/%m/%Y}"
     if sensor["cle"] == "R":
         return f"Pluie : {number(sensor['station'], 0)} mm mesurés en 30 jours, contre {number(sensor['modele'], 0)} mm pour AROME ({since})"
+    if sensor["cle"] == "C":
+        return f"Vent : ne descend plus à 0 ou 1 km/h, même par temps calme, {since}"
     if sensor["etat"] == "accord":
         return f"{sensor['nom']} : ne suit plus AROME {since}"
     if sensor["cle"] == "D":
         return f"Direction du vent : décalée d'environ {number(abs(sensor['ecart']), 0)}° par rapport à AROME {since}"
     more = "de plus" if sensor["ecart"] > 0 else "de moins"
-    return f"{sensor['nom']} : {number(abs(sensor['ecart']))} {sensor['unite']} {more} que d'habitude, par rapport à AROME ({since})"
+    name = {"A": "Température de l'après-midi", "N": "Température de la nuit"}.get(sensor["cle"], sensor["nom"])
+    return f"{name} : {number(abs(sensor['ecart']))} {sensor['unite']} {more} que d'habitude, par rapport à AROME ({since})"
 
 
 def monthly(tables, key):
     """Suivi mois par mois : [mois, écart station − AROME, écart station − ARPEGE, corrélation avec AROME].
 
-    Pluie : différence des cumuls ; direction : angle moyen entre la girouette et le modèle. Mois de moins de 10 jours ignorés."""
+    Pluie : différence des cumuls ; vent faible : part des relevés à 0 ou 1 km/h, sans modèle ; direction : angle moyen entre la girouette et le modèle. Mois de moins de 10 jours ignorés."""
     rows = {}
     for i, table in enumerate(tables):
         for month, part in table.groupby(table.index.to_period("M")):
-            values = part["turn"].dropna() if key == "D" else part[[key, f"{key}_m"]].dropna()
-            if len(values) < (100 if key == "D" else 240):
+            if key == "C":
+                if i == 0 and part["seen"].sum() >= 3000:  # vent faible : part des relevés à 0 ou 1 km/h
+                    rows[str(month)] = [str(month), round(float(100 * part["low"].sum() / part["seen"].sum()), 1), None, None]
+                continue
+            values = part["turn"].dropna() if key == "D" else warmth(part, key) if key in HOURS else part[[key, f"{key}_m"]].dropna()
+            if len(values) < (100 if key == "D" else 60 if key in HOURS else 240):
                 continue
             row = rows.setdefault(str(month), [str(month), None, None, None])
             if key == "D":
                 row[1 + i] = round(float(np.degrees(np.angle(values.mean()))))
                 continue
-            gap = values[key] - values[f"{key}_m"]
+            gap = values if key in HOURS else values[key] - values[f"{key}_m"]
             row[1 + i] = round(float(gap.sum() if key == "R" else gap.mean()), 2)
-            if i == 0 and key != "R":
+            if i == 0 and key != "R" and key not in HOURS:
                 row[3] = round(correlation(*values.to_numpy(dtype=float).T), 2)
     return [rows[month] for month in sorted(rows) if month >= "2024-01"]  # décembre 2023 est incomplet
 
@@ -250,13 +293,14 @@ def main():
     """Contrôle la dernière journée terminée, si ce n'est pas déjà fait."""
     last = pd.Timestamp(datetime.now(ZoneInfo("Europe/Paris")).date()) - DAY
     known = json.loads(OUT.read_text()) if OUT.exists() else {}
-    everything = "--tout" in sys.argv or "mois" not in known
+    everything = "--tout" in sys.argv or set(known.get("mois", [])) != set(SENSORS)
     if known.get("jour") == f"{last:%Y-%m-%d}" and not everything and "--force" not in sys.argv:
         print("Contrôle déjà fait pour cette journée")
         return
     shown = (last - START).days + 1 if everything else SHOWN
-    models = [load_model(name, last - (shown + PAST + MONTH) * DAY) for name in MODELS]
-    hourly = fc.load_hourly()
+    first = last - (shown + PAST + MONTH) * DAY
+    models = [load_model(name, first) for name in MODELS]
+    hourly = fc.load_hourly().join(low_wind(first))
     sensors, episodes = check(hourly, models, last, shown, () if everything else known["alertes"])
     months = follow(hourly, models, last, {} if everything else known["mois"])
     # une ligne par capteur, par alerte et par paramètre : fichier court et lisible

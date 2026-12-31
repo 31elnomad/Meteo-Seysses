@@ -63,13 +63,15 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `modeles/pe-arome/`, `modeles/arome-pi/` | Un fichier par réseau, nommé par son heure de départ (UTC, « Z ») |
 | `modeles/historique/` | AROME et ARPEGE heure par heure, de fin 2023 à novembre 2026, pour le contrôle des capteurs |
 | `controle.json` | État des capteurs, alertes et suivi mensuel |
+| `journal.json` | Interventions sur la station (piles, abri…), écrites à la main |
 
 Unités : °C, %, hPa, km/h et mm. Les directions sont en lettres dans les relevés (N, NNE…) et en degrés dans les prévisions. Certains anciens fichiers de relevés ont des noms de colonnes en français : les scripts et les pages lisent les deux.
 
 ## Fiabilité des mesures
 
 - **Vent** : l'anémomètre est bas et abrité, il mesure donc moins qu'AROME. Depuis l'été 2025, il mesure aussi trop de vent par temps calme, et depuis fin octobre 2026 le vent moyen ne suit plus AROME. Les scores de vent sont à lire avec prudence. L'état du jour est sur la page [Capteurs](https://31elnomad.github.io/Meteo-Seysses/pages/capteurs.html).
-- **Température, humidité, pression** : aucune rupture détectée depuis avril 2024.
+- **Température** : l'abri a été changé en 2026. Les après-midi ensoleillés de mars à début juin 2026 sont environ 0,5 à 1 °C trop chauds par rapport aux autres années.
+- **Humidité, pression** : aucune rupture détectée depuis avril 2024.
 
 ## Lire le code
 

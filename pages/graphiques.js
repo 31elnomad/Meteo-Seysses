@@ -383,7 +383,7 @@ function temperatureCard(points, period, dates) {
         headers: ["", "Température (°C)", ...(daily ? [] : ["Minimum (°C)", "Maximum (°C)"]), ...choices.map(line => `${line.label} (°C)`)],
         rows: points.map(point => [point.label, ...["Temperature", ...(daily ? [] : ["TemperatureMin", "TemperatureMax"]), ...choices.map(line => line.key)].map(key => formatCell(point.values[key]))])
     };
-    const card = makeEnlargeable(markAlerts(createChart(series, points, period), ["T"], dates, period), table);
+    const card = makeEnlargeable(markAlerts(createChart(series, points, period), SERIES_SENSORS.Temperature, dates, period), table);
     const buttons = document.createElement("div");
     buttons.className = "extras";
     choices.forEach(({ group, label }) => {
@@ -1507,8 +1507,8 @@ const loadAlerts = () => alertsPromise ||= fetch(`${DATA_ROOT}/controle.json`, {
     return alertes.map(alert => Date.parse(jour) - Date.parse(alert.fin) <= 5 * 86400000 ? { ...alert, ongoing: true, fin: PARIS.day(Date.now()) } : alert);
 }).catch(() => []);
 const ALERT_COLOR = "#ff8c1a";
-const SENSOR_NAMES = { T: "Température", H: "Humidité", P: "Pression", W: "Vent moyen", G: "Rafales", D: "Direction du vent", R: "Pluie" };
-const SERIES_SENSORS = { Temperature: ["T"], Humidity: ["H"], Pressure: ["P"], WindStrength: ["W", "G"] };
+const SENSOR_NAMES = { T: "Température", A: "Température de l'après-midi", N: "Température de la nuit", C: "Vent faible", H: "Humidité", P: "Pression", W: "Vent moyen", G: "Rafales", D: "Direction du vent", R: "Pluie" };
+const SERIES_SENSORS = { Temperature: ["T", "A", "N"], Humidity: ["H"], Pressure: ["P"], WindStrength: ["W", "C", "G"] };
 
 // Ajoute à un graphique les alertes de ses capteurs : trait pointillé au jour estimé de la rupture,
 // bande orange pendant l'alerte, et une phrase dessous. `dates` : jours affichés ; `period` : comme pour le graphique
@@ -1531,7 +1531,7 @@ function markAlerts(card, sensors, dates, period) {
     const notes = new Map(); // une phrase par capteur et par sorte d'alerte
     found.forEach(alert => {
         const when = alert.ongoing ? `depuis le ${full(alert.debut)}` : `du ${full(alert.debut)} au ${full(alert.fin)}`;
-        const title = `${SENSOR_NAMES[alert.cle]} : ${alert.etat === "rupture" ? "rupture" : "ne suit pas AROME"}`;
+        const title = `${SENSOR_NAMES[alert.cle]} : ${{ rupture: "rupture", accord: "ne suit pas AROME", plancher: "ne descend pas à 0 ou 1 km/h" }[alert.etat]}`;
         const detail = alert.rupture ? `vers le ${full(alert.rupture)} (signalée ${when})` : when;
         notes.set(title, [...(notes.get(title) || []), detail]);
         const text = `${title} ${detail}`;
