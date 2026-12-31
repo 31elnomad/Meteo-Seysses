@@ -1,6 +1,9 @@
 [
-{"date": "2024", "texte": "Changement des piles (date à préciser)"},
-{"date": "2025", "texte": "Protection de l'anémomètre décollée, puis retirée (date à préciser)"},
-{"date": "2026", "texte": "Changement de l'abri du thermomètre (date à préciser)"},
-{"date": "2026-11", "texte": "Début du mois : mur du voisin rehaussé, à l'est et au sud-est de la station (vent d'autan)"}
+{"date": "2024-04-12", "texte": "Piles de l'anémomètre : changement supposé (trou de 2 h dans ses relevés)", "suppose": true, "controles": ["W", "C", "G", "D"]},
+{"date": "2024-10-13", "texte": "Piles de l'anémomètre : changement supposé (trou de 4 h dans ses relevés)", "suppose": true, "controles": ["W", "C", "G", "D"]},
+{"date": "2025", "texte": "Protection de l'anémomètre décollée, puis retirée (date à préciser)", "controles": ["W", "C", "G", "D"]},
+{"date": "2026", "texte": "Changement de l'abri du thermomètre (date à préciser)", "controles": ["T", "A", "N", "H", "S"]},
+{"date": "2026-04-20", "texte": "Piles de l'anémomètre : changement supposé (deux semaines de pertes qui s'arrêtent)", "suppose": true, "controles": ["W", "C", "G", "D"]},
+{"date": "2026-10-26", "texte": "Piles du pluviomètre : changement supposé (pertes qui s'arrêtent, pile à 98 % fin décembre)", "suppose": true, "controles": ["R"]},
+{"date": "2026-11", "texte": "Début du mois : mur du voisin rehaussé, à l'est et au sud-est de la station (vent d'autan)", "controles": ["W", "C", "G", "D"]}
 ]

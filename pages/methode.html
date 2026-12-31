@@ -113,15 +113,20 @@
       <tr><td>Pluie</td><td>moins de ¼ ou plus de 3 fois</td><td>—</td></tr>
     </table>
 
-    <h3>3. Deux contrôles plus fins</h3>
+    <h3>3. Des contrôles plus fins</h3>
     <p><strong>Après-midi et nuit.</strong> Un abri mal protégé chauffe au soleil quelques heures par jour : en moyenne sur 24 h, on ne le voit presque pas. La température est donc aussi contrôlée séparément de 13 à 18 h et de 0 à 6 h, avec le même test de rupture. Depuis avril 2024, celui de l'après-midi ne s'est déclenché que fin mars et fin juin 2026, l'année du changement d'abri.</p>
     <p><strong>Vent faible.</strong> Un anémomètre à ultrasons déréglé indique du vent même quand il n'y en a pas. L'alerte part si moins de 1 % des relevés de 30 jours sont à 0 ou 1 km/h, alors qu'AROME et ARPEGE voient chacun au moins 15 heures sous 5 km/h.</p>
+
+    <p><strong>Air saturé.</strong> Un capteur d'humidité qui vieillit peut ne plus monter assez haut. On regarde ce qu'il mesure aux heures où AROME puis ARPEGE prévoient au moins 95 %. Ici, il affiche 90 à 95 %, sans baisse depuis 2024 : c'est normal pour ce type de capteur. L'alerte part sous 85 % en moyenne sur 60 jours, avec au moins 40 heures saturées ; l'été, il y en a souvent trop peu pour juger.</p>
+
+    <h3>Piles et signal</h3>
+    <p>Une fois par jour, la pile et la qualité du signal de chaque module sont enregistrées dans <code>data/modules.csv</code>. Une pile à 15 % ou moins est signalée dans le bandeau. Une remontée d'au moins 20 points d'un jour à l'autre est lue comme un changement de pile, et ajoutée automatiquement à la frise.</p>
 
     <h3>Vent par direction</h3>
     <p>La page Capteurs compare aussi le vent moyen et les rafales à AROME pour huit directions, sur la période choisie. Les heures sont rangées selon la direction prévue par AROME, qui ne dépend pas de la station, et celles à moins de 5 km/h sont écartées. Une direction où la station mesure une part bien plus faible du vent d'AROME indique un obstacle de ce côté. Il faut au moins 10 heures pour afficher une valeur.</p>
 
     <h3>Le journal de la station</h3>
-    <p>La frise de la page Capteurs montre aussi les interventions (piles, abri, nettoyage), pour les rapprocher des alertes. Elles sont écrites à la main dans <code>data/journal.json</code>, avec une date précise, un mois ou seulement une année ; une date incertaine s'affiche comme une barre sur toute la période.</p>
+    <p>La frise de la page Capteurs montre aussi les interventions (piles, abri, nettoyage), pour les rapprocher des alertes. Elles sont écrites à la main dans <code>data/journal.json</code>, avec une date précise, un mois ou seulement une année ; une date incertaine s'affiche comme une barre sur toute la période. Un jour précis trace un trait à travers les contrôles concernés. Un rond vide marque une intervention seulement supposée : avant janvier 2027, les changements de pile sont déduits des trous dans les relevés d'un seul module, un indice et non une preuve.</p>
 
     <h3>Éviter les fausses alertes</h3>
     <ul>

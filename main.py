@@ -10,7 +10,7 @@ import re
 import sys
 import unicodedata
 from datetime import date, datetime, timedelta
-from scripts.getdata_2 import get_measures_between
+from scripts.getdata_2 import get_measures_between, get_station_data, module_states
 from zoneinfo import ZoneInfo
 import pandas as pd
 import numpy as np
@@ -86,6 +86,17 @@ def clean(name):
     s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     return re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_")
 
+def save_modules(today):
+    """Ajoute à data/modules.csv, une fois par jour, la pile et le signal de chaque module."""
+    path = os.path.join("data", "modules.csv")
+    lines = open(path, encoding="utf-8").read().splitlines() if os.path.exists(path) else ["date,module,pile,signal"]
+    if lines[-1].startswith(f"{today},"):
+        return
+    rows = [f"{today},{name},{battery},{signal}" for name, battery, signal in module_states(get_station_data())]
+    if rows:
+        with open(path, "w", encoding="utf-8") as file:
+            file.write("\n".join(lines + rows) + "\n")
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if not args:
@@ -97,3 +108,7 @@ if __name__ == "__main__":
         days = [d0 + timedelta(days=i) for i in range((d1 - d0).days + 1)]
     for d in days:
         save_day(d)
+    try:
+        save_modules(datetime.now(PARIS).date())
+    except Exception as error:                 # les relevés comptent plus : on réessaie au prochain lancement
+        print(f"Piles et signal non enregistrés : {error!r}")

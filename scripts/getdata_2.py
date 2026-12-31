@@ -88,6 +88,19 @@ def get_station_data():
     return _stations
 
 
+MODULES = {"NAMain": "Base", "NAModule1": "Thermomètre", "NAModule2": "Anémomètre", "NAModule3": "Pluviomètre"}
+
+
+def module_states(stations):
+    """Pile (%) et signal de chaque module : [(nom, pile ou "", signal ou "")]. Signal radio : 60 excellent, 90 faible."""
+    rows = []
+    for device in stations["body"]["devices"]:
+        for module in (device, *device.get("modules", [])):
+            if module.get("type") in MODULES:
+                rows.append((MODULES[module["type"]], module.get("battery_percent", ""), module.get("rf_status", module.get("wifi_status", ""))))
+    return rows
+
+
 def to_ts(d):
     """'2026-11-18' ou '2026-11-18 14:30' (heure de Paris) -> secondes UTC."""
     if isinstance(d, str):

@@ -26,6 +26,7 @@
     .sensor strong { font-size: 15px; }
     .sensor .state { text-align: right; }
     .sensor .figures { grid-column: 1 / -1; font-size: 13px; color: #b7c0ca; }
+    .sensor .battery { grid-column: 1 / -1; }
     .bad { color: #ffb066; }
     .good { color: #7fd18b; }
     svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
@@ -65,12 +66,17 @@
       <h2>État actuel</h2>
       <div id="sensors" class="box"></div>
       <p class="note">Écart : changement sur les 14 derniers jours par rapport à d'habitude, contre AROME. Accord : corrélation sur 30 jours, 1 = parfait, 0 = aucun lien.</p>
+      <div id="modules-box" hidden>
+        <h2>Piles et signal</h2>
+        <div id="modules" class="box"></div>
+        <p id="modules-date" class="note"></p>
+      </div>
       <h2>Alertes depuis avril 2024</h2>
       <div class="box">
         <div id="timeline"></div>
         <div class="legend"><span style="--c:#ff8c1a">Alerte active</span><span style="--c:#ffd9a8;--s:dotted">Jour estimé de la rupture</span><span style="--c:#8ecbff">Intervention</span></div>
         <p class="note">Touche une alerte pour voir les relevés de ce mois.</p>
-        <div id="journal-box" hidden><h3>Journal de la station</h3><ol id="journal"></ol></div>
+        <div id="journal-box" hidden><h3>Journal de la station</h3><p class="note" style="text-align:left">Rond plein : intervention connue. Rond vide : supposée. Les changements de pile s'ajoutent tout seuls depuis janvier 2027.</p><ol id="journal"></ol></div>
         <details><summary>Liste des alertes</summary><ul id="episodes"></ul></details>
       </div>
       <h2>Station contre modèles, mois par mois</h2>
@@ -83,7 +89,7 @@
     </div>
   </main>
   <script src="./heure.js?v=1"></script>
-  <script src="./controle.js?v=4"></script>
-  <script src="./alerte.js?v=3"></script>
+  <script src="./controle.js?v=6"></script>
+  <script src="./alerte.js?v=4"></script>
 </body>
 </html>

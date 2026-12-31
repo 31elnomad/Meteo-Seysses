@@ -41,7 +41,7 @@ class Controle(unittest.TestCase):
         return {s["cle"]: s for s in controle.check(station, models, LAST, shown=20)[0]}
 
     def alerts(self, **options):
-        return {key: s["etat"] for key, s in self.states(**options).items() if s["etat"] != "ok"}
+        return {key: s["etat"] for key, s in self.states(**options).items() if s["etat"] != "ok" and key != "S"}  # pas d'air saturé dans ce temps inventé
 
     def test_station_saine(self):
         self.assertEqual(self.alerts(), {})
@@ -80,6 +80,16 @@ class Controle(unittest.TestCase):
         def change(table, after):
             table.loc[after, "low"] = 0
         self.assertEqual(self.alerts(change=change, start=LAST - pd.Timedelta(days=40)), {"C": "plancher"})
+
+    def test_humidite_qui_plafonne(self):
+        station, models = weather()
+        for model in models:
+            model.loc[model.index.hour < 6, "H"] = 99.0  # nuits saturées
+        station.loc[station.index.hour < 6, "H"] = 93.0
+        state = lambda: {s["cle"]: s["etat"] for s in controle.check(station, models, LAST, shown=5)[0]}["S"]
+        self.assertEqual(state(), "ok")
+        station.loc[station.index.hour < 6, "H"] = 82.0
+        self.assertEqual(state(), "plafond")
 
     def test_vent_par_direction(self):
         station, models = weather()
