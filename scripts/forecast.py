@@ -329,8 +329,9 @@ def add_references(allf, hourly):
 
 
 def diagnostics(allf, hourly):
-    """Références, erreur selon l'heure de la journée et part de l'erreur due à un biais régulier."""
-    result = {"references": {}, "heures": {}, "biais_regulier": {}}
+    """Références, erreur selon l'heure de la journée et le réseau (heure d'émission), part de l'erreur due à un biais régulier."""
+    result = {"references": {}, "heures": {}, "reseaux": {}, "biais_regulier": {}}
+    issue_hours = allf["emission"].dt.hour.to_numpy()
     hours = allf["heure"].dt.hour.to_numpy()
     months = allf["emission"].dt.year.to_numpy() * 100 + allf["emission"].dt.month.to_numpy()
     for column in SCORED:
@@ -344,6 +345,14 @@ def diagnostics(allf, hourly):
         if ok.sum() >= 3:
             result["references"][column] = {"n": int(ok.sum()), **{name: round(float(np.sqrt((diff(v[ok] - obs[ok]) ** 2).mean())), 3)
                                                                     for name, v in sources.items()}}
+        runs = []
+        for hour in np.unique(issue_hours):
+            sel = ok & (issue_hours == hour)
+            if sel.sum() >= POINTS:
+                runs.append({"reseau": f"{hour:02d}", "n": int(allf.loc[sel, "emission"].nunique()),
+                             "biais": round(float(diff(pred[sel] - obs[sel]).mean()), 3),
+                             **{name: round(float(np.sqrt((diff(v[sel] - obs[sel]) ** 2).mean())), 3) for name, v in sources.items()}})
+        result["reseaux"][column] = runs
         ok = ~np.isnan(obs) & ~np.isnan(pred)
         error = np.asarray(diff(pred[ok] - obs[ok]), dtype=float)
         if len(error) < 24:

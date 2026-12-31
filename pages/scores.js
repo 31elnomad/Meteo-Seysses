@@ -226,6 +226,18 @@ function hourChart(column, values) {
     return card;
 }
 
+// Erreur selon le réseau, c'est-à-dire l'heure d'émission de la prévision
+function runScores(column, runs) {
+    const digits = digitsOf(column);
+    const best = Math.min(...runs.map(run => run.modele));
+    return [el("h3", "Selon le réseau (heure de départ)"),
+        el("p", `RMSE en ${NAMES[column][1]} sur les 24 h de chaque prévision. Gain : par rapport à la meilleure des trois références (persistance, veille, normale). En vert : le réseau où l'erreur est la plus faible.`, "note"),
+        table(["Réseau", "Modèle", "Veille", "Gain", "Biais"], runs.map(run => {
+            const reference = Math.min(...[run.persistance, run.veille, run.normale].filter(Number.isFinite));
+            return [`${run.reseau} h`, { text: num(run.modele, digits), better: run.modele === best }, num(run.veille, digits), gainText(reference ? 1 - run.modele / reference : null), signed(run.biais, digits)];
+        }))];
+}
+
 // Comparaison avec AROME et ARPEGE, sur les mêmes prévisions et les mêmes heures
 const SOURCES = [["modele", "Modèle", "Modèle", "#ff8c1a", ""], ["arome", "AROME", "AROME", "#4da3ff", "7 3"],
     ["arpege", "ARPEGE", "ARPEGE", "#40e0b0", "2 3"], ["persistance", "Persistance", "Persis.", "#b7c0ca", ""]];
@@ -301,6 +313,8 @@ function showVariable(box, column, scores, stats) {
     if (stats && stats.variables[column]) box.append(leadChart(label, unit, stats.variables[column].echeances));
     const hours = scores.diagnostic && scores.diagnostic.heures[column];
     if (hours && column !== "WindAngle") box.append(hourChart(column, hours.biais));
+    const runs = scores.diagnostic && scores.diagnostic.reseaux && scores.diagnostic.reseaux[column];
+    if (runs && runs.length) box.append(...runScores(column, runs));
     if (column === "WindAngle") {
         box.append(el("h3", "Direction correcte (écart ≤ 45°)"));
         box.append(table(["", "Modèle", "Persis."], groups.map(g => [g.groupe,
