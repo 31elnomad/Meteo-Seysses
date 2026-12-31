@@ -74,7 +74,7 @@ jobs:
           git pull --rebase
           git push
 
-      - name: Prévision à 3 jours (V1.1 prolongée et ARPEGE, émissions de 6 h et 18 h)
+      - name: Prévision à 3 jours (V1.1 prolongée et ARPEGE, réseaux de 0 h et 12 h)
         if: steps.hour.outputs.run == 'true'
         continue-on-error: true
         timeout-minutes: 7

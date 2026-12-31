@@ -1,11 +1,12 @@
-"""Prévision à 3 jours (0 à 72 h), émise à 6 h et 18 h : la méthode V1.1 prolongée, et ARPEGE.
+"""Prévision à 3 jours (0 à 72 h), réseaux de 0 h et 12 h : la méthode V1.1 prolongée, et ARPEGE.
 
 - data/previsions/longue/AAAA/MM/AAAA-MM-JJ_HH.csv : même régression que scripts/forecast.py, 73 échéances
   (les 25 premières sont celles de la prévision de 24 h déjà publiée) ;
-- data/modeles/arpege3j/AAAA/MM/… : dernier passage d'ARPEGE disponible à l'émission ;
+- data/modeles/arpege3j/AAAA/MM/… : passage d'ARPEGE du même réseau (0 h ou 12 h UTC, soit 1 ou 2 h plus tard à Paris).
+  Il n'est publié que 5 à 6 h après son départ : le lancement de 6 h ou de 18 h l'ajoute ;
 - data/previsions/longue/index.json : émissions disponibles.
 
-Deux émissions par jour suffisent : ARPEGE ne se renouvelle que toutes les 6 h, et le dépôt reste léger.
+Deux réseaux par jour suffisent, et le dépôt reste léger.
 Les émissions récentes manquantes sont rattrapées (3 jours), la plus récente d'abord.
 Usage : python scripts/longue.py [--days N] [--minutes M]
 """
@@ -20,9 +21,23 @@ import forecast as fc
 import modeles
 
 HOURS = 72
-SLOTS = (6, 18)  # heures d'émission (Paris)
+SLOTS = (0, 12)  # réseaux
 OUT = fc.OUT / "longue"
 ARPEGE = modeles.OUT / "arpege3j"
+
+
+def fetch_arpege(issue):
+    """Passage d'ARPEGE du réseau, jusqu'à `issue` + HOURS h, ou None s'il n'est pas encore complet."""
+    run = pd.Timestamp(issue)  # même date et même heure, mais en UTC
+    start = run.tz_localize("UTC").tz_convert("Europe/Paris").tz_localize(None)
+    shift = int((start - issue) / pd.Timedelta(hours=1))
+    table = modeles.download(run, modeles.MODELS["arpege"]["id"])
+    result = modeles.convert(table, start, HOURS + 1 - shift) if table is not None else None
+    if result is not None:
+        result["emission"] = issue.strftime("%Y-%m-%d %H:%M")
+        result["echeance"] += shift
+        result.insert(1, "passage", run.strftime("%Y-%m-%d %H:%M UTC"))
+    return result
 
 
 def main():
@@ -58,7 +73,7 @@ def main():
             print(f"3 jours : {name}")
         if arpege and not (ARPEGE / name).exists():
             try:
-                result = modeles.fetch("arpege", issue, HOURS + 1)
+                result = fetch_arpege(issue)
             except (OSError, ValueError, KeyError) as error:  # panne ou limite d'appels : on réessaiera
                 print(f"ARPEGE : arrêt à {issue} ({error})")
                 arpege = False

@@ -63,8 +63,8 @@
   <main>
     <h1>Prévision à 3 jours</h1>
     <div class="tabs" role="navigation" aria-label="Durée de la prévision"><a href="./prevision.html">24 heures</a><a href="./prevision-3-jours.html" aria-current="page">3 jours</a></div>
-    <p class="note">La méthode V1.1 prolongée jusqu'à 72 h, à partir de tes seules observations, et ARPEGE, le modèle de Météo-France. Émise deux fois par jour, à 6 h et 18 h.</p>
-    <div class="pickers"><label>Émission <select id="issue"></select></label></div>
+    <p class="note">La méthode V1.1 prolongée jusqu'à 72 h, à partir de tes seules observations, et ARPEGE, le modèle de Météo-France. Deux réseaux par jour, 0 h et 12 h. ARPEGE arrive environ 6 h après le début du réseau.</p>
+    <div class="pickers"><label>Réseau <select id="issue"></select></label></div>
     <p id="status" class="note" aria-live="polite">Chargement…</p>
     <h2>Jour par jour</h2>
     <div id="days" class="table-wrap" style="max-height:none"></div>
@@ -83,6 +83,6 @@
     </table></div>
     <p class="note">Pour la pluie, la V1.1 ne fait pas mieux que la normale au-delà du premier jour : elle étale une pluie faible sur toutes les heures. Regarde plutôt ARPEGE. ARPEGE donne en revanche le vent à 10 m en terrain dégagé, bien plus fort que celui de la station.</p>
   </main>
-  <script src="./prevision-3-jours.js?v=1"></script>
+  <script src="./prevision-3-jours.js?v=2"></script>
 </body>
 </html>

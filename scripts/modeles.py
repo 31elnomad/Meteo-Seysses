@@ -90,14 +90,14 @@ def convert(table, issue, points=fc.POINTS):
     return out
 
 
-def fetch(name, issue, points=fc.POINTS):
+def fetch(name, issue):
     """Prévision du dernier passage disponible à l'émission ; à défaut, d'un des deux passages précédents."""
     model = MODELS[name]
     last = (to_utc(issue) - pd.Timedelta(hours=model["delay"])).floor(f"{model['step']}h")
     for back in range(3):
         run = last - pd.Timedelta(hours=back * model["step"])
         table = download(run, model["id"])
-        result = convert(table, issue, points) if table is not None else None
+        result = convert(table, issue) if table is not None else None
         if result is not None:
             result.insert(1, "passage", run.strftime("%Y-%m-%d %H:%M UTC"))
             return result

@@ -51,7 +51,8 @@
 
     function chart(variable, rows, arpege, obs) {
         const width = 420, height = 210, left = 46, right = 8, top = 24, bottom = 24, n = rows.length;
-        const series = [[ARP.color, "5 3", (arpege || []).map(row => row[variable.key])], [V1.color, "", rows.map(row => row[variable.key])],
+        const byHour = Object.fromEntries((arpege || []).map(row => [row.heure, row[variable.key]])); // ARPEGE part 1 ou 2 h après
+        const series = [[ARP.color, "5 3", rows.map(row => byHour[row.heure])], [V1.color, "", rows.map(row => row[variable.key])],
             ["#ffffff", "", rows.map(row => obs[row.heure] ? obs[row.heure][variable.key] : null)]];
         const values = series.flatMap(([, , list]) => list).filter(Number.isFinite);
         const { lo, hi, ticks } = scale(variable.zero ? 0 : Math.min(...values), Math.max(...values));
@@ -116,7 +117,7 @@
         if (mine !== request) return;
         const text = value => `${value.slice(8, 10)}/${value.slice(5, 7)} à ${Number(value.slice(11, 13))} h`;
         byId("status").textContent = `Du ${text(rows[0].heure)} au ${text(rows[rows.length - 1].heure)}. `
-            + (arpege ? `ARPEGE : passage du ${text(arpege[0].passage)} UTC, jusqu'au ${text(arpege[arpege.length - 1].heure)}.` : "ARPEGE n'est pas encore disponible pour cette émission.");
+            + (arpege ? `ARPEGE : passage du ${text(arpege[0].passage)} UTC, jusqu'au ${text(arpege[arpege.length - 1].heure)}.` : "ARPEGE n'est pas encore arrivé pour ce réseau (il l'est vers 6 h pour 0 h, vers 18 h pour 12 h).");
         byId("days").replaceChildren(daysTable(rows, arpege));
         byId("days-note").textContent = "Calculé sur les heures prévues du jour. Un jour en partie couvert indique ses heures.";
         byId("legend").replaceChildren(...[[V1.label, V1.color], ...(arpege ? [[ARP.label, ARP.color]] : []), ["Observations", "#fff"]].map(([label, color]) => {
@@ -135,6 +136,11 @@
         select.append(...files.slice(0, 80).map(path => { const [day, hour] = path.slice(8, -4).split("_"); return new Option(`${dayName(day)}/${day.slice(5, 7)} à ${Number(hour)} h`, path); }));
         const update = () => show(select.value).catch(error => { byId("status").textContent = error.message; });
         select.addEventListener("change", update);
+        // à l'ouverture : le réseau le plus récent où ARPEGE est arrivé, sinon le plus récent
+        for (const path of files.slice(0, 2)) {
+            const found = await fetch(`${ARPEGE}/${path}`, { method: "HEAD", cache: "no-cache" }).then(r => r.ok, () => false);
+            if (found) { select.value = path; break; }
+        }
         await update();
     }
     start().catch(error => { byId("status").textContent = error.message; });
