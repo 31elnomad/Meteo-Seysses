@@ -108,7 +108,7 @@ async function loadObservations(day) {
                     const number = key => row[key] === undefined || row[key] === "" ? null : Number(row[key]);
                     const sector = COMPASS.indexOf(row.WindAngle);
                     fiveCache[day].push({
-                        t: new Date(String(row.heure).slice(0, 19).replace(" ", "T")).getTime(),
+                        t: PARIS.time(String(row.heure)),
                         Temperature: number("Temperature"), Humidity: number("Humidity"), Pressure: number("Pressure"),
                         WindStrength: number("WindStrength"), GustStrength: number("GustStrength"),
                         WindAngle: sector < 0 ? null : sector * 22.5,
@@ -164,7 +164,7 @@ function addFiveMinutes(svg, variable, points, px, py) {
 
 // Relevés toutes les 5 min placés sur l'axe du graphique
 function fivePoints(variable, obs5, toX) {
-    return obs5.map(o => ({ x: toX(variable.bars ? o.t - 1800000 : o.t), value: o[variable.key], speed: o.WindStrength, label: new Date(o.t).toTimeString().slice(0, 5) }))
+    return obs5.map(o => ({ x: toX(variable.bars ? o.t - 1800000 : o.t), value: o[variable.key], speed: o.WindStrength, label: `${String(PARIS.hour(o.t)).padStart(2, "0")}:${PARIS.minute(o.t)}` }))
         .filter(p => p.x !== null && (!variable.angle || Number.isFinite(p.speed)));
 }
 
@@ -187,7 +187,7 @@ function chart(variable, rows) {
     const width = 420;
     const height = 190;
     const margin = { top: 14, right: 12, bottom: 28, left: 46 };
-    const t0 = new Date(rows[0].heure.replace(" ", "T") + ":00").getTime();
+    const t0 = PARIS.time(rows[0].heure);
     // Instant -> position en heures sur l'axe, ou null hors du graphique
     const toX = t => { const i = (t - t0) / 3600000 - 0.5; return i >= -0.5 && i <= rows.length - 0.5 ? i : null; };
     const five = fivePoints(variable, rows.obs5 || [], toX);
@@ -421,18 +421,18 @@ async function loadEnsemble(rows) {
     try {
         ensembleIndex ??= fetch(`${MODELS_ROOT}/pe-arome/index.json`, { cache: "no-cache" }).then(response => response.ok ? response.json() : []).catch(() => []);
         // Heures écoulées entre le départ du réseau et l'émission affichée
-        const age = depart => (new Date(rows[0].heure.replace(" ", "T")) - new Date(depart.replace(" ", "T"))) / 3600000;
+        const age = depart => (PARIS.time(rows[0].heure) - PARIS.time(depart)) / 3600000;
         const run = (await ensembleIndex).filter(([depart]) => age(depart) >= ENSEMBLE.delay && age(depart) <= ENSEMBLE.oldest).pop();
         if (!run) return null;
         const response = await fetch(`${MODELS_ROOT}/pe-arome/${run[1]}`, { cache: "no-cache" });
         if (!response.ok) return null;
         const data = await response.json();
-        const t0 = new Date(rows[0].heure.replace(" ", "T")).getTime();
+        const t0 = PARIS.time(rows[0].heure);
         const bands = {};
         VARIABLES.filter(variable => data[variable.key]).forEach(({ key }) => {
             bands[key] = data.heures.map((heure, i) => {
                 // valeur à l'instant H : début de la case de l'heure H
-                return { x: (new Date(heure.replace(" ", "T")).getTime() - t0) / 3600000 - 0.5, heure, members: data[key][i], ...spread(data[key][i]) };
+                return { x: (PARIS.time(heure) - t0) / 3600000 - 0.5, heure, members: data[key][i], ...spread(data[key][i]) };
             }).filter(point => point.x >= -0.5 && point.x <= rows.length - 0.5);
         });
         return { depart: data.depart, run: run[1].slice(-8, -5), bands };
@@ -446,7 +446,7 @@ async function loadEnsemble(rows) {
 // Réseaux d'AROME-PI sur 24 h. Prévision en cours : des 18 dernières heures à la fin du dernier réseau ; archive : ses 24 h.
 async function loadNowcast(rows) {
     try {
-        const hour = 3600000, issue = new Date(rows[0].heure.replace(" ", "T")).getTime(), live = Date.now() < issue + 24 * hour;
+        const hour = 3600000, issue = PARIS.time(rows[0].heure), live = Date.now() < issue + 24 * hour;
         const from = live ? Date.now() - 24 * hour : issue, to = live ? Date.now() + 6 * hour : issue + 24 * hour;
         // Dossier d'un réseau : « 2026/12 »
         const month = t => new Date(t).toISOString().slice(0, 7).replace("-", "/"); // dossiers rangés en UTC
@@ -461,7 +461,7 @@ async function loadNowcast(rows) {
         const end = live ? all[all.length - 1].t + 6 * hour : to, start = end - 24 * hour;
         const runs = all.filter(run => run.t + 6 * hour > start && run.t < end);
         // Date « AAAA-MM-JJ » d'un instant
-        const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+        const day = PARIS.day;
         const days = [...new Set([day(start), day(end)])];
         const [models] = await Promise.all([loadLatestModels(start, end), ...days.map(loadObservations)]);
         return runs.length ? { runs, models, start, end, obs5: days.flatMap(name => fiveCache[name] || []) } : null;
@@ -473,14 +473,14 @@ async function loadLatestModels(start, end) {
     // Nombre sur deux chiffres : 7 -> « 07 »
     const two = value => String(value).padStart(2, "0"), issues = [];
     for (let t = start - 3 * 3600000; t <= Math.min(end, Date.now()); t += 3600000) { // émissions toutes les 3 h, heure de Paris
-        const d = new Date(t);
-        if (d.getHours() % 3 === 0) issues.push({ t, path: `${d.getFullYear()}/${two(d.getMonth() + 1)}/${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}.csv` });
+        const date = PARIS.day(t), run = PARIS.hour(t);
+        if (run % 3 === 0) issues.push({ t, path: `${date.slice(0, 4)}/${date.slice(5, 7)}/${date}_${two(run)}.csv` });
     }
     const all = [{ key: "v11", label: "V1.1", color: FORECAST_COLOR, root: FORECAST_ROOT }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))];
     const found = await Promise.all(all.map(async model => {
         const files = await Promise.all(issues.map(({ path }) => fetch(`${model.root}/${path}`, { cache: "no-cache" }).then(response => response.ok ? response.text() : null).catch(() => null)));
         const hours = new Map(); // une émission plus récente remplace la précédente à partir de son heure
-        files.forEach(text => text && parseCsv(text).forEach(row => { const from = new Date(row.heure.replace(" ", "T")).getTime(); hours.set(from, { ...row, from, t: from + 1800000 }); }));
+        files.forEach(text => text && parseCsv(text).forEach(row => { const from = PARIS.time(row.heure); hours.set(from, { ...row, from, t: from + 1800000 }); }));
         return { ...model, points: [...hours.values()].filter(p => p.t >= start && p.t <= end).sort((a, b) => a.t - b.t) };
     }));
     return found.filter(model => model.points.length);
@@ -489,7 +489,7 @@ async function loadLatestModels(start, end) {
 // Tous les réseaux d'AROME-PI superposés : le plus récent en gras, les anciens plus pâles
 function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 }) {
     if (!runs.some(run => run.points.some(point => Number.isFinite(point[variable.key])))) return null;
-    const hour = 3600000, two = value => String(value).padStart(2, "0"), clock = t => `${new Date(t).getHours()} h ${two(new Date(t).getMinutes())}`, short = t => `${new Date(t).getHours()} h`;
+    const hour = 3600000, clock = t => `${PARIS.hour(t)} h ${PARIS.minute(t)}`, short = t => `${PARIS.hour(t)} h`;
     const name = variable.label.replace(" (maximum horaire)", "").replace(" horaire", "").toLowerCase(), title = `AROME-PI sur 24 h : ${name}`;
     const last = runs[runs.length - 1], inside = t => t >= start && t <= end;
     // en courbes, la V1.1 est celle de la prévision affichée (« ours ») ; en lignes, son dernier réseau à chaque heure
@@ -546,7 +546,7 @@ function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 })
         return card;
     }
     // V1.1 : moyenne (ou maximum) de l'heure, placée au milieu de l'heure
-    const ours = rows.map(row => ({ t: new Date(row.heure.replace(" ", "T")).getTime() + hour / 2, value: row[variable.key] })).filter(p => inside(p.t) && Number.isFinite(p.value));
+    const ours = rows.map(row => ({ t: PARIS.time(row.heure) + hour / 2, value: row[variable.key] })).filter(p => inside(p.t) && Number.isFinite(p.value));
     const seen = obs5.map(o => ({ t: o.t, value: o[variable.key] })).filter(p => inside(p.t) && Number.isFinite(p.value));
     const curves = runs.map(run => ({ t: run.t, list: run.points.map(p => ({ t: p.t, value: p[variable.key] })).filter(p => inside(p.t) && Number.isFinite(p.value)) })).filter(run => run.list.length);
     const others = models.map(model => ({ ...model, list: model.points.map(p => ({ t: p.t, value: p[variable.key] })).filter(p => Number.isFinite(p.value)) }));
@@ -575,7 +575,7 @@ function nowcastChart(variable, rows, { runs, models: known, start, end, obs5 })
 
 // Pluie cumulée depuis le début de la fenêtre AROME-PI : observations et modèles
 function nowcastTotals({ runs, models, start, end, obs5 }) {
-    const hour = 3600000, french = value => value.toFixed(1).replace(".", ","), short = t => `${new Date(t).getHours()} h`;
+    const hour = 3600000, french = value => value.toFixed(1).replace(".", ","), short = t => `${PARIS.hour(t)} h`;
     // cumul d'une liste { t : fin de la période, value } ; premier point à 0
     const accumulate = (list, from) => { let total = 0; return [{ t: from, value: 0 }, ...list.map(p => ({ t: p.t, value: total += p.value }))]; };
     const quarters = new Map(); // AROME-PI : à chaque quart d'heure, le réseau le plus récent
@@ -618,7 +618,7 @@ function nowcastTotals({ runs, models, start, end, obs5 }) {
         const last = observed.points[observed.points.length - 1];
         // Cumul d'une source à l'heure du dernier relevé, interpolé entre deux points
         const at = points => { const after = points.findIndex(p => p.t >= last.t); if (after < 0) return points[points.length - 1].value; if (!after) return 0; const a = points[after - 1], b = points[after]; return a.value + (b.value - a.value) * (last.t - a.t) / (b.t - a.t); };
-        if (live) notes.push(`À ${short(last.t)} ${String(new Date(last.t).getMinutes()).padStart(2, "0")} : observé ${french(last.value)} mm, ${lines.filter(line => line !== observed).map(line => `${line.label} ${french(at(line.points))}`).join(", ")}.`);
+        if (live) notes.push(`À ${short(last.t)} ${PARIS.minute(last.t)} : observé ${french(last.value)} mm, ${lines.filter(line => line !== observed).map(line => `${line.label} ${french(at(line.points))}`).join(", ")}.`);
     }
     notes.push("Modèles : à chaque heure, le dernier réseau disponible.");
     const missing = Math.round((end - start) / PI.step) - joined.length;
@@ -636,7 +636,7 @@ function boxChart(variable, rows, sources) {
         return { x, source, values: [0, 0.25, 0.5, 0.75, 1].map(q => quantile(sorted, q)) };
     }));
     const models = rows.models.filter(model => !hiddenModels.has(model.key));
-    const start = new Date(rows[0].heure.replace(" ", "T")).getTime();
+    const start = PARIS.time(rows[0].heure);
     const seen = (rows.obs5 || []).map(o => [(o.t - start) / 3600000 - 0.5, o[variable.key]]).filter(([x, value]) => Number.isFinite(value) && x >= -0.5 && x <= rows.length - 0.5);
     const width = 420, height = 300, margin = { top: 14, right: 8, bottom: 28, left: 36 };
     const values = [...boxes.flatMap(box => box.values), ...models.flatMap(model => model.rows.map(row => row[variable.key])), ...seen.map(([, value]) => value)].filter(Number.isFinite);
@@ -659,7 +659,7 @@ function boxChart(variable, rows, sources) {
     boxes.forEach(({ x, source, values: [low, q1, median, q3, high] }) => {
         const at = px(x), half = step * (source.name === ENSEMBLE.label ? 0.24 : 0.23), group = svgEl("g", { stroke: source.color, "stroke-width": 1 });
         const stroke = (x1, y1, x2, y2, attrs = {}) => group.append(svgEl("line", { x1, y1, x2, y2, ...attrs }));
-        const when = new Date(start + (x + (source.name === ENSEMBLE.label ? 0.5 : 0)) * 3600000).getHours();
+        const when = PARIS.hour(start + (x + (source.name === ENSEMBLE.label ? 0.5 : 0)) * 3600000);
         group.append(svgEl("title", {}, `${when} h, ${source.title} : médiane ${text(median)} ${variable.unit}, moitié des scénarios de ${text(q1)} à ${text(q3)}, tous de ${text(low)} à ${text(high)}`));
         stroke(at, py(q3), at, py(high)); stroke(at, py(q1), at, py(low));
         stroke(at - half * 0.6, py(high), at + half * 0.6, py(high)); stroke(at - half * 0.6, py(low), at + half * 0.6, py(low));
@@ -687,7 +687,7 @@ const RISKS = { Temperature: [["gel (0 °C ou moins)", members => Math.min(...me
 // Les 25 scénarios d'une source en traits fins, sur leur dégradé, avec les probabilités de seuils
 function scenarioChart(variable, rows, source, all) {
     const width = 420, height = 250, margin = { top: 14, right: 12, bottom: 28, left: 46 };
-    const t0 = new Date(rows[0].heure.replace(" ", "T")).getTime();
+    const t0 = PARIS.time(rows[0].heure);
     const seen = (rows.obs5 || []).map(o => [(o.t - t0) / 3600000 - 0.5, o[variable.key]]).filter(([i, value]) => Number.isFinite(value) && i >= -0.5 && i <= rows.length - 0.5);
     // Points [heure, valeur] d'un modèle, sans les valeurs manquantes
     const curve = model => model.rows.map((row, i) => [i, row[variable.key]]).filter(([, value]) => Number.isFinite(value));
@@ -777,7 +777,7 @@ function rainEnsembleChart(rows, band, { name: source, color: tint, top, note })
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     [band[0].x - 3, ...band.map(p => p.x)].forEach(x => svg.append(svgEl("line", { x1: px(x), x2: px(x), y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }),
-        svgEl("text", { x: px(x), y: height - 8, "text-anchor": x >= rows.length - 1 ? "end" : "middle", "font-size": 11, fill: "#b7c0ca" }, `${new Date(new Date(rows[0].heure.replace(" ", "T")).getTime() + (x + 0.5) * 3600000).getHours()} h`)));
+        svgEl("text", { x: px(x), y: height - 8, "text-anchor": x >= rows.length - 1 ? "end" : "middle", "font-size": 11, fill: "#b7c0ca" }, `${PARIS.hour(PARIS.time(rows[0].heure) + (x + 0.5) * 3600000)} h`)));
     band.forEach(({ x, members }) => {
         const [low, q1, median, q3, high] = [0, 0.25, 0.5, 0.75, 1].map(q => quantile(members, q)), at = px(x - 1.5), half = step * 1.1;
         const chance = Math.round(members.filter(value => value >= WET).length / count * 100);
@@ -1073,8 +1073,8 @@ const DAY_MODELS = [
     { key: "pe", label: "PE-AROME", color: ENSEMBLE.color },
     { key: "pi", label: "AROME-PI", color: PI.color }
 ];
-// Date « AAAA-MM-JJ HH:MM » -> instant en millisecondes, à l'heure de l'appareil
-const localTime = text => new Date(text.replace(" ", "T")).getTime();
+// Date « AAAA-MM-JJ HH:MM » -> instant en millisecondes
+const localTime = text => PARIS.time(text);
 // Moyenne de directions : entre 350° et 10°, elle vaut 0° et non 180°
 const circularMean = angles => {
     const u = angles.reduce((sum, a) => sum + Math.sin(a * Math.PI / 180), 0), v = angles.reduce((sum, a) => sum + Math.cos(a * Math.PI / 180), 0);
@@ -1091,7 +1091,7 @@ async function loadRuns(start, end, index) {
     const touches = run => run.points.some(p => p.t >= start && p.t <= end);
     // Heure UTC d'un réseau : « 09Z »
     const zulu = t => `${new Date(t).toISOString().slice(11, 13)}Z`;
-    const midnight = new Date(new Date(end - 1).toDateString()).getTime(); // dernier jour de la fenêtre
+    const midnight = PARIS.time(PARIS.day(end - 1)); // dernier jour de la fenêtre
     // « J-1 » ou « J-2 » devant un réseau parti la veille ou l'avant-veille
     const before = t => t < midnight - 24 * HOUR ? "J-2 " : t < midnight ? "J-1 " : "";
     // Ajoute à une ligne horaire ses instants de début, de milieu et de fin
@@ -1105,7 +1105,7 @@ async function loadRuns(start, end, index) {
             const files = await Promise.all(issues.map(({ path }) => safe(text(`${FORECAST_ROOT}/${path}`))));
             issues.forEach(({ t }, i) => {
                 if (!files[i]) return;
-                const run = { t, label: `${before(t)}${new Date(t).getHours()} h`, points: parseCsv(files[i]).map(hourly) };
+                const run = { t, label: `${before(t)}${PARIS.hour(t)} h`, points: parseCsv(files[i]).map(hourly) };
                 found.v11.push(run);
                 if (t === first) compared.v11 = run;
             });
@@ -1167,8 +1167,8 @@ const runColor = (i, count) => {
 async function loadHours(start, end) {
     const list = [];
     for (let from = start; from < end; from += HOUR) {
-        const d = new Date(from), two = value => String(value).padStart(2, "0"), day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-        const o = (await loadObservations(day))[`${day} ${two(d.getHours())}:00`];
+        const day = PARIS.day(from);
+        const o = (await loadObservations(day))[`${day} ${String(PARIS.hour(from)).padStart(2, "0")}:00`];
         if (o) list.push({ ...o, from, to: from + HOUR });
     }
     return list;
@@ -1179,7 +1179,7 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
     const card = el("article", undefined, "chart"), inside = p => p.t >= start && p.t <= end;
     const hours = observed.map(o => ({ from: o.from, to: o.to, value: o[variable.key] })).filter(p => Number.isFinite(p.value));
     // Étiquette de l'axe des heures
-    const clock = at => `${new Date(start + at * HOUR).getHours() || (at === 24 && new Date(start).getHours() === 0 ? 24 : 0)} h`;
+    const clock = at => `${PARIS.hour(start + at * HOUR) || (at === 24 && PARIS.hour(start) === 0 ? 24 : 0)} h`;
     const known = sources.map(source => ({ ...source, points: source.points.filter(p => inside(p) && Number.isFinite(p[variable.key])) })).filter(source => source.points.length);
     if (!known.length) { card.append(el("h3", title), el("p", "Pas de données pour cette variable.", "note")); return card; }
     if (variable.angle) {
@@ -1188,7 +1188,7 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
         // Garde une valeur par heure, pour que les flèches ne se chevauchent pas
         const every = source => source.points.filter((p, i, all) => i === 0 || p.t - all[0].t >= 0 && (p.t - all[0].t) % HOUR === 0); // AROME-PI : une flèche par heure
         return arrowChart(title, [{ label: "Observé", color: "#ffffff", observed: true, angles: hours.map(p => ({ at: (p.from - start) / HOUR, angle: p.value, title: clock((p.from - start) / HOUR) })) },
-            ...known.map(source => ({ label: source.label.replace("AROME-PI", "PI").replace("PE-AROME", "PE-AR."), color: source.color, angles: every(source).map(p => ({ at: slot(p), angle: p.WindAngle, title: `${new Date(p.t).getHours()} h`, opacity: focus && focus !== source.label ? 0.25 : 1 })) }))],
+            ...known.map(source => ({ label: source.label.replace("AROME-PI", "PI").replace("PE-AROME", "PE-AR."), color: source.color, angles: every(source).map(p => ({ at: slot(p), angle: p.WindAngle, title: `${PARIS.hour(p.t)} h`, opacity: focus && focus !== source.label ? 0.25 : 1 })) }))],
         24, (small ? [0, 6, 12, 18] : [0, 3, 6, 9, 12, 15, 18, 21]).map(hour => [hour, clock(hour)]), small);
     }
     const width = small ? 230 : 420, bars = variable.bars || variable.cloud, line = 14, margin = { top: small ? 8 : 14, right: small ? 6 : 12, bottom: 28, left: bars ? (small ? 50 : 66) : small ? 32 : 40 };
@@ -1215,7 +1215,7 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
                 const left = px(Math.max(from, start)), wide = px(Math.min(to, end)) - left, rate = value / ((to - from) / HOUR);
                 if (wide <= 0) return;
                 const cell = svgEl("rect", { x: left, width: wide, y: y + 1, height: line - 2, fill: variable.cloud ? cloudColor(value) : shade(rate) || "#3a434d" });
-                cell.append(svgEl("title", {}, variable.cloud ? `${label}, ${new Date(from).getHours()} h : ${oktaText(value)}` : `${label}, avant ${new Date(to).getHours()} h ${String(new Date(to).getMinutes()).padStart(2, "0")} : ${value.toFixed(1).replace(".", ",")} mm`));
+                cell.append(svgEl("title", {}, variable.cloud ? `${label}, ${PARIS.hour(from)} h : ${oktaText(value)}` : `${label}, avant ${PARIS.hour(to)} h ${PARIS.minute(to)} : ${value.toFixed(1).replace(".", ",")} mm`));
                 group.append(cell);
             });
             svg.append(group);
@@ -1254,7 +1254,7 @@ let dayModel = "tous", dayRequest = 0;
 async function showDay(day, index) {
     const request = ++dayRequest;
     dayChartsEl.replaceChildren(el("p", "Chargement…", "note"));
-    const from = new Date(`${day}T00:00:00`).getTime(), to = from + 24 * HOUR;
+    const from = PARIS.time(day), to = from + 24 * HOUR;
     const [{ runs, start, end, first }, observed] = await Promise.all([loadRuns(from, to, index), loadHours(from, to)]);
     if (request !== dayRequest) return; // une autre journée a été choisie entre-temps
     let focus = null;
@@ -1281,7 +1281,7 @@ async function showDay(day, index) {
         dayLegendEl.replaceChildren(...sources.map(({ label, color }) => button(label, focus ? focus === label : true, color, () => { focus = focus === label ? null : label; })));
         const notes = [];
         if (all) {
-            if (first) notes.push(`V1.1, AROME, ARPEGE et PE-AROME (médiane) : ce qui était disponible à l'émission de ${new Date(first).getHours()} h.`);
+            if (first) notes.push(`V1.1, AROME, ARPEGE et PE-AROME (médiane) : ce qui était disponible à l'émission de ${PARIS.hour(first)} h.`);
             if (sources.some(({ key }) => key === "pi")) notes.push("AROME-PI : à chaque instant, le réseau le plus récent ; il est donc avantagé.");
             // erreur sur les heures communes, pour les prévisions horaires seulement
             const hourly = sources.filter(({ key }) => ["v11", "arome", "arpege"].includes(key));
@@ -1364,7 +1364,7 @@ async function init() {
     // [année, mois, jour, heure] -> chemin du fichier
     const pathOf = ([year, month, day, run]) => `${year}/${month}/${year}-${month}-${day}_${run}.csv`;
     // Une prévision est valable tant que ses 24 h ne sont pas écoulées
-    const valid = ([year, month, day, run]) => Date.now() <= new Date(`${year}-${month}-${day}T${run}:00:00`).getTime() + 24 * 3600000;
+    const valid = ([year, month, day, run]) => Date.now() <= PARIS.time(`${year}-${month}-${day} ${run}:00`) + 24 * 3600000;
     const buttons = new Map();
     // Affiche la prévision choisie
     const show = async key => {

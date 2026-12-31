@@ -208,6 +208,7 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
 
 <div class="footer" id="footer">Chargement…</div>
 
+<script src="./pages/heure.js?v=1"></script>
 <script>
 // ===== Réglages =====
 const LATITUDE  = 43.515;   // position de la station (degrés décimaux)
@@ -216,30 +217,24 @@ const ALTITUDE  = 161;      // m
 const REFRESH_MINUTES = 1;
 
 // Fichier d'un jour : ./data/AAAA/MM/AAAA-MM-JJ.csv
-function csvFileFor(d) {
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return "./data/" + yyyy + "/" + mm + "/" + yyyy + "-" + mm + "-" + dd + ".csv";
+function csvFileFor(day) {
+    return "./data/" + day.slice(0, 4) + "/" + day.slice(5, 7) + "/" + day + ".csv";
 }
 // Fichier du jour
-const csvFileForToday = () => csvFileFor(new Date());
+const csvFileForToday = () => csvFileFor(PARIS.day(Date.now()));
 
 // ===== Cumuls de pluie des jours passés (mis en cache : ces fichiers ne changent plus) =====
 const pastRain = new Map();   // "AAAA-MM-JJ" -> cumul du jour (mm)
 
-// Date -> « AAAA-MM-JJ »
-const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
-                  + "-" + String(d.getDate()).padStart(2, "0");
 // Charge la pluie de chaque jour depuis le 1er janvier, pour les cumuls du mois et de l'année
 async function loadPastRain() {
-    const today = new Date();
+    const today = PARIS.day(Date.now());
     const jobs = [];
     // Du 1er janvier à hier, par lots pour limiter les requêtes simultanées
-    for (let d = new Date(today.getFullYear(), 0, 1); dayKey(d) !== dayKey(today); d.setDate(d.getDate() + 1)) {
-        const key = dayKey(d);
+    for (let t = Date.parse(today.slice(0, 4) + "-01-01"); t < Date.parse(today); t += 86400000) {
+        const key = new Date(t).toISOString().slice(0, 10);
         if (pastRain.has(key)) continue;
-        jobs.push(fetch(csvFileFor(d))
+        jobs.push(fetch(csvFileFor(key))
             .then(r => r.ok ? r.text() : null)
             .then(text => pastRain.set(key, text ? rainTotal(parseCSV(text)) : 0))
             .catch(() => pastRain.set(key, 0)));   // fichier manquant : compté 0
@@ -350,8 +345,8 @@ function apparentTemperatureExtremes(rows) {
 // ===== Lever / coucher du soleil (formule NOAA simplifiée) =====
 function sunTimes(date, lat, lon) {
     const rad = Math.PI / 180;
-    const start = new Date(date.getFullYear(), 0, 0);
-    const doy = Math.floor((date - start) / 86400000);
+    const day = Date.parse(PARIS.day(date));
+    const doy = (day - Date.UTC(PARIS.parts(date).year, 0, 0)) / 86400000;
     const g = 2 * Math.PI / 365 * (doy - 1);
     const eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
                  - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
@@ -362,7 +357,7 @@ function sunTimes(date, lat, lon) {
              - Math.tan(lat * rad) * Math.tan(decl)) / rad;
     // Minutes UTC depuis minuit -> heure
     const toDate = minutesUTC => {
-        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const d = new Date(day);
         d.setUTCMinutes(Math.round(minutesUTC));
         return d;
     };
@@ -372,7 +367,7 @@ function sunTimes(date, lat, lon) {
     };
 }
 // Heure « 08:27 »
-const hhmm = d => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const hhmm = d => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 // ===== Mise à jour de la page =====
 async function update() {
@@ -440,7 +435,7 @@ async function update() {
         const dayTotal = rainTotal(rows);
         $("rain-day").textContent = fmt(dayTotal);
         await loadPastRain();
-        const today = dayKey(new Date());
+        const today = PARIS.day(Date.now());
         const month = rainSince(today.slice(0, 7)) + dayTotal;
         const year = rainSince(today.slice(0, 4)) + dayTotal;
         $("rain-month").textContent = fmt(month);

@@ -91,7 +91,7 @@ async function loadDay(iso) {
 async function loadHistory() {
     let cache = {};
     try { cache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { cache = {}; }
-    const today = isoDate(new Date());
+    const today = PARIS.day(Date.now());
     const dates = [];
     for (let d = FIRST_DATE; d <= today; d = addDays(d, 1)) dates.push(d);
     const missing = dates.filter(d => !(d in cache) || d >= addDays(today, -1));

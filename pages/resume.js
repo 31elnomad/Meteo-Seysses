@@ -11,10 +11,10 @@ const svgEl = (tag, attrs, text) => { const node = document.createElementNS(SVG_
 const num = (value, digits = 0) => value.toFixed(digits).replace(".", ",").replace(/^-(0(?:,0+)?)$/, "$1").replace("-", "−");
 // Nombre sur deux chiffres : 7 -> « 07 »
 const two = value => String(value).padStart(2, "0");
-// Date « AAAA-MM-JJ HH:MM » -> instant en millisecondes, à l'heure de l'appareil
-const local = text => new Date(text.replace(" ", "T")).getTime();
+// Date « AAAA-MM-JJ HH:MM » -> instant en millisecondes
+const local = text => PARIS.time(text);
 // Heure en clair : « 15 h »
-const hourText = t => `${new Date(t).getHours()} h`;
+const hourText = t => `${PARIS.hour(t)} h`;
 const known = Number.isFinite;
 // Transforme un fichier CSV en liste d'objets, une ligne = un objet ; les nombres sont convertis
 const parseCsv = text => {
@@ -123,7 +123,7 @@ function hourStrip(hours, own) {
     const strip = document.getElementById("hours");
     let day = null;
     strip.replaceChildren(...hours.map(hour => {
-        const state = weather(hour), tile = el("div", undefined, `hour${hour.day ? "" : " night"}`), date = new Date(hour.t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+        const state = weather(hour), tile = el("div", undefined, `hour${hour.day ? "" : " night"}`), date = new Date(hour.t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "Europe/Paris" });
         tile.append(el("span", date === day ? "\u00a0" : date, "day"), el("span", hourText(hour.t), "time"), pictogram(state, hour.day), el("span", state.text, "state"), el("strong", `${num(hour.temperature)}°`));
         day = date;
         tile.append(el("span", hour.rain >= 0.1 ? `${num(hour.rain, 1)} mm` : "–", hour.rain >= 0.1 ? "wet" : "dry"));
@@ -170,13 +170,13 @@ function ownPeriod(own, from, to) {
 // Nuit, matin, après-midi, soirée : le temps dominant de chaque période
 function periods({ hours }, ensemble, own) {
     // Moment de la journée d'une heure donnée
-    const part = t => { const h = new Date(t).getHours(); return h < 6 || h >= 22 ? "Nuit" : h < 12 ? "Matin" : h < 18 ? "Après-midi" : "Soirée"; };
+    const part = t => { const h = PARIS.hour(t); return h < 6 || h >= 22 ? "Nuit" : h < 12 ? "Matin" : h < 18 ? "Après-midi" : "Soirée"; };
     const groups = [];
     hours.forEach(hour => { const name = part(hour.t), last = groups[groups.length - 1]; if (last && last.name === name) last.hours.push(hour); else groups.push({ name, hours: [hour] }); });
     // un bout de période d'une ou deux heures n'a pas sa case : il rejoint sa voisine
     if (groups.length > 4 && groups[0].hours.length < 3) groups[1].hours.unshift(...groups.shift().hours);
     if (groups.length > 4 && groups[groups.length - 1].hours.length < 3) groups[groups.length - 2].hours.push(...groups.pop().hours);
-    const midnight = new Date(new Date(start).toDateString()).getTime() + 24 * HOUR;
+    const midnight = PARIS.time(PARIS.day(start)) + 24 * HOUR;
     document.getElementById("periods").replaceChildren(...groups.map(({ name, hours: list }) => {
         const wet = list.filter(h => h.rain >= 0.1), rain = list.reduce((sum, h) => sum + h.rain, 0), from = list[0].t, to = list[list.length - 1].t + HOUR;
         const states = list.map(h => ({ h, state: weather(h) })), count = {};
@@ -264,7 +264,7 @@ function meteogram(arome, ensemble, ownData) {
     ownRows.filter((_, i) => i % 2 === 0).forEach(r => svg.append(arrowPath(middle(r.t) + slot / 2, panels.dir[0] + 33, 7, r.WindAngle, V11)));
 
     hours.forEach(({ t }) => {
-        const h = new Date(t).getHours();
+        const h = PARIS.hour(t);
         if (h % 3 === 0) { Object.values(panels).forEach(([y, tall]) => svg.append(svgEl("line", { x1: px(t), x2: px(t), y1: y, y2: y + tall, stroke: h ? "#3b4652" : "#8a96a3", "stroke-width": h ? 0.5 : 1 }))); text(px(t), height - 8, `${h} h`, { "text-anchor": "middle" }); }
     });
     // toucher ou survoler : les valeurs de l'heure s'écrivent au-dessus du graphique
