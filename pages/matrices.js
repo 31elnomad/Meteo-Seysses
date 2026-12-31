@@ -28,7 +28,7 @@
     const HIT = "#1a8a5a", MISS = "#d6336c", FALSE_ALARM = "#f2a600";
 
     const byId = id => document.getElementById(id);
-    const viewEl = byId("matrix-view"), variableEl = byId("matrix-variable"), monthEl = byId("matrix-month"), runEl = byId("matrix-run"), otherEl = byId("matrix-other"), groupEl = byId("matrix-group");
+    const viewEl = byId("matrix-view"), variableEl = byId("matrix-variable"), runEl = byId("matrix-run"), otherEl = byId("matrix-other"), groupEl = byId("matrix-group");
     const chartsEl = byId("matrix-charts"), legendEl = byId("matrix-legend"), detailEl = byId("matrix-detail"), noteEl = byId("matrix-note");
     const cache = {};
     const french = (value, digits = 1) => value.toFixed(digits).replace(".", ",");
@@ -269,11 +269,22 @@
     };
 
     let months = [];
+    let period = window.scorePeriod || "total";
+    const SEASONS = { printemps: ["03", "04", "05"], ete: ["06", "07", "08"], automne: ["09", "10", "11"] };
+    // Mois couverts par une période : total, année, saison (l'hiver commence en décembre de son année) ou mois
+    function monthsOf(name) {
+        if (name === "total") return months;
+        const [year, part] = name.split("-");
+        if (!part) return months.filter(month => month.startsWith(year));
+        const wanted = part === "hiver" ? [`${year}-12`, `${Number(year) + 1}-01`, `${Number(year) + 1}-02`]
+            : SEASONS[part] ? SEASONS[part].map(month => `${year}-${month}`) : [name];
+        return months.filter(month => wanted.includes(month));
+    }
     let request = 0;
     async function show() {
-        const mine = ++request, month = monthEl.value;
-        const wanted = month === "total" ? months : month.length === 4 ? months.filter(name => name.startsWith(month)) : [month];
-        const several = month.length !== 7;
+        const mine = ++request, month = period;
+        const wanted = monthsOf(month);
+        const several = !/^\d{4}-\d{2}$/.test(month);
         if (several) detailEl.textContent = "Chargement…";
         let data;
         try {
@@ -315,18 +326,16 @@
         if (!response.ok) throw new Error("Les matrices seront disponibles après la prochaine prévision.");
         months = (await response.json()).sort();
         viewEl.append(...Object.entries(VIEWS).map(([value, label]) => new Option(label, value)));
-        const years = [...new Set(months.map(month => month.slice(0, 4)))].reverse();
-        monthEl.append(new Option("Total", "total"), ...years.map(year => new Option(`Année ${year}`, year)),
-            ...[...months].reverse().map(month => new Option(monthName(month), month)));
-        monthEl.value = months[months.length - 1];
         runEl.append(new Option("Tous", ""), ...["00", "03", "06", "09", "12", "15", "18", "21"].map(run => new Option(`${run} h`, run)));
         fillVariables();
         byId("matrix-menus").hidden = false;
         [viewEl, groupEl].forEach(select => select.addEventListener("change", () => { fillVariables(); show(); }));
-        [variableEl, monthEl, runEl, otherEl].forEach(select => select.addEventListener("change", show));
+        document.addEventListener("scoreperiod", event => { period = event.detail; show(); });
+        [variableEl, runEl, otherEl].forEach(select => select.addEventListener("change", show));
         let width = window.innerWidth;
         window.addEventListener("resize", () => { if (window.innerWidth !== width) { width = window.innerWidth; show(); } });
-        await show();
+        // la page annonce la période choisie ; si elle l'a déjà fait, on dessine tout de suite
+        if (window.scorePeriod) { period = window.scorePeriod; await show(); }
     }
 
     start().catch(error => { detailEl.textContent = error.message; });

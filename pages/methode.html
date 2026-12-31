@@ -16,7 +16,7 @@
     p, li { color: #cbd5df; }
     code { background: #252b33; padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
     pre { background: #252b33; padding: 12px 16px; border-radius: 8px; overflow-x: auto; }
-    table { border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+    table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
     th, td { border: 1px solid #3b4652; padding: 6px 10px; text-align: left; }
     th { background: #252b33; }
     a { color: #8ecbff; }
@@ -31,7 +31,7 @@
     <a href="../index.html">Accueil</a>
     <a href="./graphiques.html">Observations</a>
     <a href="./prevision.html">Prévision</a>
-    <a href="./scores.html">Scores</a>
+    <a href="./scores-v1-1.html">Scores</a>
     <a href="./methode.html" aria-current="page">Méthode</a>
   </nav>
   <main>
@@ -164,7 +164,7 @@
     <p><strong>Références</strong> : la <em>veille</em> reprend la valeur observée à la même heure la veille (l'avant-veille pour l'échéance de 24 h, qui n'est pas encore observée à l'émission). La <em>normale</em> est la valeur habituelle à cette date et à cette heure : cycle annuel et cycle journalier ajustés sur les observations des années précédentes seulement. Avec moins de trois ans de données, cette normale reste approximative.</p>
     <p><strong>Biais régulier</strong> : erreur moyenne à chaque heure de la journée, calculée mois par mois. La part corrigible est la fraction de l'erreur quadratique qu'il explique. Elle est calculée après coup, sur les mêmes prévisions : c'est donc un maximum, qu'une correction réelle n'atteindrait pas tout à fait.</p>
     <p><strong>Réseau</strong> : heure de départ de la prévision (0 h, 3 h, … 21 h). Les scores par réseau portent sur les 24 heures de chaque prévision ; ils contiennent donc tous les mêmes heures de la journée, mais à des échéances différentes.</p>
-    <p><strong>Périodes</strong> : les scores sont donnés au total, par année et par mois, selon la date d'émission. Pour une année ou le total, les matrices ont une colonne par mois : chaque case y résume toutes les prévisions du mois (erreur moyenne, part d'heures justes ou CSI).</p>
+    <p><strong>Périodes</strong> : la page Scores prévi V1.1 a quatre onglets : par mois, par saison, par année et au total, selon la date d'émission. Les saisons sont celles de la météorologie : printemps de mars à mai, été de juin à août, automne de septembre à novembre, hiver de décembre à février de l'année suivante. Pour une saison, une année ou le total, les matrices ont une colonne par mois : chaque case y résume toutes les prévisions du mois (erreur moyenne, part d'heures justes ou CSI).</p>
     <p><strong>Matrices</strong> (page Scores) : chaque case est une heure prévue, rangée par date d'émission et par échéance. Une heure est « juste » si l'écart ne dépasse pas 2 °C, 10 % d'humidité, 2 hPa, 2 km/h de vent, 5 km/h de rafale, 45° de direction ou 0,5 mm de pluie. La corrélation est calculée sur toutes les prévisions du mois choisi, échéance par échéance. Les prévisions en cours y figurent aussi, en gris pour les heures pas encore observées.</p>
     <p>Pour la pluie et les rafales, on compte des <strong>événements</strong> (pluie ≥ 0,1 mm ou ≥ 1 mm sur l'heure ; ≥ 1 mm sur 24 h ; rafale horaire ≥ 20 ou ≥ 30 km/h) à partir de la table de contingence : <em>détections</em> (H, prévu et observé), <em>manquées</em> (M, observé mais non prévu), <em>fausses alertes</em> (F, prévu mais non observé) et <em>rejets corrects</em> (N).</p>
     <table>
