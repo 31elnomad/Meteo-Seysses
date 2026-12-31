@@ -36,7 +36,7 @@
     .chart { max-width: 640px; margin: 14px auto; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
     .chart h3 { margin: 4px 0; }
     .chart svg { width: 100%; height: auto; }
-    .legend { display: flex; justify-content: center; gap: 16px; font-size: 13px; color: #cbd5df; margin-top: 8px; }
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 13px; color: #cbd5df; margin-top: 8px; }
     .legend span::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
     .pickers[hidden] { display: none; }
     .pickers:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
@@ -99,7 +99,7 @@
     </section>
     <div id="content"></div>
   </main>
-  <script src="./scores.js?v=12"></script>
+  <script src="./scores.js?v=13"></script>
   <script src="./matrices.js?v=6"></script>
 </body>
 </html>
