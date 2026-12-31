@@ -4,17 +4,18 @@ const FORECAST_ROOT = "../data/previsions";
 const MODELS_ROOT = "../data/modeles";
 // Modèles de Météo-France superposés à notre prévision (scripts/modeles.py)
 const NWP = [
-    { key: "arome", label: "AROME", color: "#ff5252", dash: "7 3" },
+    { key: "arome", label: "AROME", color: "#4da3ff", dash: "7 3" },
     { key: "arpege", label: "ARPEGE", color: "#40e0b0", dash: "2 3" }
 ];
+const FORECAST_COLOR = "#ff8c1a"; // notre prévision, identique sur tous les graphiques
 const VARIABLES = [
-    { key: "Temperature", label: "Température", unit: "°C", color: "#ff8c1a", digits: 1 },
-    { key: "Humidity", label: "Humidité", unit: "%", color: "#4fc3f7", digits: 0 },
-    { key: "Pressure", label: "Pression", unit: "hPa", color: "#b39ddb", digits: 1 },
-    { key: "WindStrength", label: "Vent moyen", unit: "km/h", color: "#81c784", digits: 1 },
-    { key: "GustStrength", label: "Rafales (maximum horaire)", unit: "km/h", color: "#ffd54f", digits: 1 },
-    { key: "WindAngle", label: "Direction du vent", unit: "°", color: "#ff80ab", digits: 0, angle: true },
-    { key: "Rain", label: "Pluie horaire", unit: "mm", color: "#1e88e5", digits: 1, bars: true }
+    { key: "Temperature", label: "Température", unit: "°C", digits: 1 },
+    { key: "Humidity", label: "Humidité", unit: "%", digits: 0 },
+    { key: "Pressure", label: "Pression", unit: "hPa", digits: 1 },
+    { key: "WindStrength", label: "Vent moyen", unit: "km/h", digits: 1 },
+    { key: "GustStrength", label: "Rafales (maximum horaire)", unit: "km/h", digits: 1 },
+    { key: "WindAngle", label: "Direction du vent", unit: "°", digits: 0, angle: true },
+    { key: "Rain", label: "Pluie horaire", unit: "mm", digits: 1, bars: true }
 ];
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 const MIN_WIND_VECTOR = 2;
@@ -209,7 +210,7 @@ function chart(variable, rows) {
     if (variable.bars) {
         const barWidth = (width - margin.left - margin.right) / rows.length * 0.7;
         rows.forEach((row, i) => {
-            const bar = svgEl("rect", { x: px(i) - barWidth / 2, y: py(row.Rain), width: barWidth, height: Math.max(0, py(0) - py(row.Rain)), fill: variable.color });
+            const bar = svgEl("rect", { x: px(i) - barWidth / 2, y: py(row.Rain), width: barWidth, height: Math.max(0, py(0) - py(row.Rain)), fill: FORECAST_COLOR });
             bar.append(svgEl("title", {}, `${row.heure} : ${row.Rain} mm`));
             svg.append(bar);
         });
@@ -220,9 +221,9 @@ function chart(variable, rows) {
         });
     } else {
         // une direction se représente par des points : la courbe ne doit pas relier 359° à 1°
-        if (!variable.angle) svg.append(svgEl("polyline", { points: rows.map((row, i) => `${px(i)},${py(row[variable.key])}`).join(" "), fill: "none", stroke: variable.color, "stroke-width": 2 }));
+        if (!variable.angle) svg.append(svgEl("polyline", { points: rows.map((row, i) => `${px(i)},${py(row[variable.key])}`).join(" "), fill: "none", stroke: FORECAST_COLOR, "stroke-width": 2 }));
         rows.forEach((row, i) => {
-            const dot = svgEl("circle", { cx: px(i), cy: py(row[variable.key]), r: 2.5, fill: variable.color });
+            const dot = svgEl("circle", { cx: px(i), cy: py(row[variable.key]), r: 2.5, fill: FORECAST_COLOR });
             dot.append(svgEl("title", {}, `${row.heure} : ${variable.angle ? angleText(row[variable.key]) : `${row[variable.key]} ${variable.unit}`}`));
             svg.append(dot);
         });
@@ -329,7 +330,7 @@ function showSeries(rows, redraw) {
     };
     const runText = text => { const [date, hour] = text.split(" "); return `${date.slice(8, 10)}/${date.slice(5, 7)} ${hour.slice(0, 2)} h UTC`; };
     seriesEl.replaceChildren(
-        item("Notre prévision (trait plein coloré)", "#ff8c1a"), item("Observations", "#fff"),
+        item("Notre prévision", FORECAST_COLOR), item("Observations", "#fff"),
         ...rows.models.map(model => {
             const button = item(`${model.label} (passage du ${runText(model.rows[0].passage)})`, model.color, model.key);
             const control = el("button");
