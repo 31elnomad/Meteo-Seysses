@@ -34,7 +34,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 const hourlyEl = document.getElementById("hourly");
 const picker = document.getElementById("forecast-picker");
-const latestButton = document.getElementById("forecast-latest");
+const activeEl = document.getElementById("forecast-active");
+const archiveButton = document.getElementById("forecast-archive");
 const stateEl = document.getElementById("forecast-state");
 const chartsEl = document.getElementById("hourly-charts");
 const tableEl = document.getElementById("hourly-table");
@@ -532,7 +533,7 @@ function cascade(container, levels, keys, onChange) {
     const current = () => selects.map(select => select.value);
     selects.forEach(select => select.addEventListener("change", () => { fill(current()); onChange(current()); }));
     fill(keys[0]);
-    return { select: fill };
+    return { current };
 }
 
 async function init() {
@@ -545,20 +546,43 @@ async function init() {
     const finished = await loadFinished();
     const report = e => { hourlyStatus.textContent = e.message; };
 
-    // Prévisions archivées : année > mois > jour > réseau (heure d'émission)
     const parts = path => path.split("/")[2].replace(".csv", "").split(/[-_]/);
     const pathOf = ([year, month, day, run]) => `${year}/${month}/${year}-${month}-${day}_${run}.csv`;
+    // Une prévision est valable tant que ses 24 h ne sont pas écoulées
+    const valid = ([year, month, day, run]) => Date.now() <= new Date(`${year}-${month}-${day}T${run}:00:00`).getTime() + 24 * 3600000;
+    const buttons = new Map();
     const show = async key => {
         const path = pathOf(key);
         const [year, month, day, run] = key;
-        const elapsed = Date.now() - new Date(`${year}-${month}-${day}T${run}:00:00`).getTime();
-        stateEl.textContent = finished.has(`${year}-${month}-${day} ${run}`) ? "Prévision terminée."
-            : elapsed < 26 * 3600000 ? "Prévision en cours." : "Observations incomplètes : cette prévision n'entre pas dans les scores.";
+        const name = `Prévision du ${day}/${month}/${year}, réseau de ${run} h`;
+        buttons.forEach((button, item) => button.setAttribute("aria-pressed", String(item === path)));
+        stateEl.textContent = valid(key) ? `${name} : en cours.`
+            : finished.has(`${year}-${month}-${day} ${run}`) ? `${name} : terminée.`
+                : `${name} : observations incomplètes, elle n'entre pas dans les scores.`;
         await showForecast(path);
     };
-    const runs = cascade(picker, [LEVELS.year, LEVELS.month, LEVELS.day, LEVELS.run], sorted.map(parts), key => show(key).catch(report));
-    latestButton.addEventListener("click", () => { runs.select(parts(sorted[0])); show(parts(sorted[0])).catch(report); });
-    await show(parts(sorted[0]));
+
+    // Prévisions en cours : un bouton par émission, la plus récente d'abord
+    const all = sorted.map(parts);
+    const active = all.filter(valid);
+    activeEl.replaceChildren(...active.map(key => {
+        const button = el("button", `${key[2]}/${key[1]} ${key[3]} h`);
+        button.type = "button";
+        button.addEventListener("click", () => show(key).catch(report));
+        buttons.set(pathOf(key), button);
+        return button;
+    }));
+    if (!active.length) activeEl.append(el("p", "Aucune prévision en cours.", "note"));
+
+    // Archives : année > mois > jour > réseau (heure d'émission)
+    const old = all.filter(key => !valid(key));
+    if (old.length) {
+        const archive = cascade(picker, [LEVELS.year, LEVELS.month, LEVELS.day, LEVELS.run], old, key => show(key).catch(report));
+        archiveButton.addEventListener("click", () => show(archive.current()).catch(report));
+    } else {
+        archiveButton.hidden = true;
+    }
+    await show(all[0]);
 
     const days = [...new Set(sorted.map(path => path.split("/")[2].slice(0, 10)))];
     cascade(dayPicker, [LEVELS.year, LEVELS.month, LEVELS.day], days.map(day => day.split("-")),
