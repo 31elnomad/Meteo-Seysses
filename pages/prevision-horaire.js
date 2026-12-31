@@ -17,6 +17,8 @@ const VARIABLES = [
     { key: "WindAngle", label: "Direction du vent", unit: "°", digits: 0, angle: true },
     { key: "Rain", label: "Pluie horaire", unit: "mm", digits: 1, bars: true }
 ];
+// Pluie cumulée depuis l'émission, calculée à partir de la pluie horaire (addRainTotals)
+const RAIN_TOTAL = { key: "RainTotal", label: "Pluie cumulée depuis l'émission", unit: "mm", digits: 1, zero: true };
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 const MIN_WIND_VECTOR = 2;
 const compass = degrees => COMPASS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
@@ -201,7 +203,7 @@ function chart(variable, rows) {
     const margin80 = rows.margins && !hiddenModels.has("marge") ? rows.margins[variable.key] : null;
     const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null])
         .concat(margin80 ? [...margin80.bas, ...margin80.haut] : [], variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
-    const { lo, hi, ticks } = niceScale(variable.bars ? 0 : Math.min(...values), Math.max(...values), variable);
+    const { lo, hi, ticks } = niceScale(variable.bars || variable.zero ? 0 : Math.min(...values), Math.max(...values), variable);
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": variable.label });
@@ -319,6 +321,32 @@ function showSummary(rows) {
     summaryEl.previousElementSibling.textContent = `Bilan de la prévision du ${rows[0].heure.slice(8, 10)}/${rows[0].heure.slice(5, 7)} à ${hour(rows[0])} au ${rows[rows.length - 1].heure.slice(8, 10)}/${rows[rows.length - 1].heure.slice(5, 7)} à ${hour(rows[rows.length - 1])}`;
 }
 
+// Cumul à la fin de chaque heure ; le point H+24 ouvre l'heure suivante et n'ajoute rien, comme dans le bilan.
+// Le cumul observé s'arrête à la première heure manquante.
+function addRainTotals(rows) {
+    const accumulate = (list, value, store) => {
+        let total = 0;
+        list.forEach((item, i) => {
+            const rain = value(item);
+            total = Number.isFinite(rain) && total !== null ? total + (i < RAIN_HOURS ? rain : 0) : null;
+            store(item, total === null ? null : Math.round(total * 10) / 10);
+        });
+    };
+    accumulate(rows, row => row.Rain, (row, total) => { row.RainTotal = total; });
+    rows.models.forEach(model => accumulate(model.rows, row => row.Rain, (row, total) => { row.RainTotal = total; }));
+    accumulate(rows, row => row.obs ? row.obs.Rain : null, (row, total) => { if (row.obs) row.obs = { ...row.obs, RainTotal: total }; });
+}
+
+function rainTotalChart(rows) {
+    const card = chart(RAIN_TOTAL, rows);
+    const text = value => `${value.toFixed(1).replace(".", ",")} mm`;
+    const seen = rows.filter(row => row.obs && Number.isFinite(row.obs.RainTotal));
+    const totals = [`V1.1 ${text(rows[rows.length - 1].RainTotal)}`, ...rows.models.filter(model => !hiddenModels.has(model.key)).map(model => `${model.label} ${text(model.rows[model.rows.length - 1].RainTotal)}`)];
+    if (seen.length) totals.push(`observé ${text(seen[seen.length - 1].obs.RainTotal)}${seen.length < rows.length ? ` en ${seen.length} h` : ""}`);
+    card.append(el("p", `Total sur 24 h : ${totals.join(" · ")}`, "note"));
+    return card;
+}
+
 // Marge d'erreur de la prévision (scripts/forecast.py, write_margins) ; absente pour les anciennes prévisions
 async function loadMargins(path, rows) {
     try {
@@ -381,9 +409,10 @@ async function showForecast(path) {
     if (request !== latestRequest) return; // une autre prévision a été choisie entre-temps
     rows.models = models;
     rows.margins = margins;
+    addRainTotals(rows);
     const shown = VARIABLES.filter(variable => hasVariable(rows, variable));
     const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
-    const redraw = () => chartsEl.replaceChildren(...shown.map(variable => chart(variable, rows)));
+    const redraw = () => chartsEl.replaceChildren(...shown.map(variable => chart(variable, rows)), rainTotalChart(rows));
     showSeries(rows, redraw);
     redraw();
     tableEl.replaceChildren(dataTable(

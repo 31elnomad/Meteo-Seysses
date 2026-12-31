@@ -5,6 +5,7 @@
     const VARIABLES = [
         { key: "Temperature", label: "Température", unit: "°C", digits: 1 }, { key: "Humidity", label: "Humidité", unit: "%", digits: 0 },
         { key: "Pressure", label: "Pression", unit: "hPa", digits: 1 }, { key: "Rain", label: "Pluie horaire", unit: "mm", digits: 1, zero: true, step: true },
+        { key: "RainTotal", label: "Pluie cumulée depuis le début du réseau", unit: "mm", digits: 1, zero: true, total: true },
         { key: "WindStrength", label: "Vent moyen", unit: "km/h", digits: 1, zero: true }, { key: "GustStrength", label: "Rafales (maximum horaire)", unit: "km/h", digits: 1, zero: true }
     ];
     const DAYS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
@@ -49,6 +50,17 @@
         return { lo, hi, ticks: Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => [lo + i * step, num(lo + i * step, digits)]) };
     }
 
+    // Pluie cumulée à la fin de chaque heure ; la dernière échéance ouvre l'heure suivante et n'ajoute rien.
+    // Le cumul observé s'arrête à la première heure manquante.
+    function addTotals(list, end) {
+        let total = 0;
+        list.forEach(item => {
+            if (!item) { total = null; return; }
+            total = total !== null && Number.isFinite(item.Rain) ? total + (item.heure === end ? 0 : item.Rain) : null;
+            item.RainTotal = total === null ? null : Math.round(total * 10) / 10;
+        });
+    }
+
     function chart(variable, rows, arpege, obs) {
         const width = 420, height = 210, left = 46, right = 8, top = 24, bottom = 24, n = rows.length;
         const byHour = Object.fromEntries((arpege || []).map(row => [row.heure, row[variable.key]])); // ARPEGE part 1 ou 2 h après
@@ -76,6 +88,12 @@
         });
         const card = el("article", undefined, "chart wide");
         card.append(el("h3", `${variable.label} (${variable.unit})`), svg);
+        if (variable.total) {
+            const seen = rows.map(row => obs[row.heure]).filter(item => item && Number.isFinite(item.RainTotal));
+            const parts = [`V1.1 ${num(rows[n - 1].RainTotal, 1)} mm`, ...(arpege ? [`ARPEGE ${num(arpege[arpege.length - 1].RainTotal, 1)} mm`] : []),
+                ...(seen.length ? [`observé ${num(seen[seen.length - 1].RainTotal, 1)} mm${seen.length < n ? ` en ${seen.length} h` : ""}`] : [])];
+            card.append(el("p", `Total sur 3 jours : ${parts.join(" · ")}`, "note"));
+        }
         return card;
     }
 
@@ -113,8 +131,11 @@
         if (!rows) throw new Error("Prévision introuvable.");
         const days = [...new Set(rows.map(row => row.heure.slice(0, 10)))];
         const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-        const obs = Object.assign({}, ...await Promise.all(days.filter(day => day <= today).map(observations)));
+        const loaded = Object.assign({}, ...await Promise.all(days.filter(day => day <= today).map(observations)));
         if (mine !== request) return;
+        const obs = Object.fromEntries(Object.entries(loaded).map(([heure, item]) => [heure, { ...item, heure }]));
+        const end = rows[rows.length - 1].heure;
+        [rows, arpege || [], rows.map(row => obs[row.heure])].forEach(list => addTotals(list, end));
         const text = value => `${value.slice(8, 10)}/${value.slice(5, 7)} à ${Number(value.slice(11, 13))} h`;
         byId("status").textContent = `Du ${text(rows[0].heure)} au ${text(rows[rows.length - 1].heure)}. `
             + (arpege ? `ARPEGE : passage du ${text(arpege[0].passage)} UTC, jusqu'au ${text(arpege[arpege.length - 1].heure)}.` : "ARPEGE n'est pas encore arrivé pour ce réseau (il l'est vers 6 h pour 0 h, vers 18 h pour 12 h).");
