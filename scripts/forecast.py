@@ -264,9 +264,9 @@ def update_index_and_stats(hourly):
             n = int(sel.sum())
             leads.append({
                 "echeance": lead, "n": n,
-                "mae": round(float(np.abs(diff(predicted[sel] - observed[sel])).mean()), 2) if n else None,
+                "mae": round(float(np.abs(diff(predicted[sel] - observed[sel])).mean()), 4) if n else None,
                 "biais": round(float(diff(predicted[sel] - observed[sel]).mean()), 2) if n else None,
-                "mae_persistance": round(float(np.abs(diff(persistence[sel] - observed[sel])).mean()), 2) if n else None,
+                "mae_persistance": round(float(np.abs(diff(persistence[sel] - observed[sel])).mean()), 4) if n else None,
             })
         stats["variables"][column] = {"n": int(ok.sum()), "echeances": leads}
     (OUT / "stats.json").write_text(json.dumps(stats, indent=1))

@@ -19,9 +19,20 @@
     th, td { border: 1px solid #3b4652; padding: 6px 10px; }
     th { background: #252b33; }
     td.better { color: #7ee787; font-weight: 600; }
+    td { white-space: nowrap; }
+    .wrap-first td:first-child { white-space: normal; }
     .table-wrap { overflow-x: auto; }
+    .summaries { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; }
+    .summary { display: flex; flex-direction: column; gap: 4px; padding: 10px; background: #252b33; border: 1px solid #3b4652; border-left: 4px solid var(--c); border-radius: 8px; }
+    .summary.good { --c: #7ee787; } .summary.even { --c: #b7c0ca; } .summary.bad { --c: #ff8a80; }
+    .summary .name { font-size: 14px; color: #cbd5df; }
+    .summary strong { font-size: 22px; color: var(--c); }
+    .summary .detail { font-size: 12.5px; color: #b7c0ca; }
+    details { margin: 14px 0; }
+    details > summary { cursor: pointer; color: #8ecbff; font-size: 14px; }
+    .more { margin-top: 8px; padding: 10px 16px; background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 15px; cursor: pointer; }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
-    .chart { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
+    .chart { max-width: 640px; margin: 14px auto; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
     .chart h3 { margin: 4px 0; }
     .chart svg { width: 100%; height: auto; }
     .legend { display: flex; justify-content: center; gap: 16px; font-size: 13px; color: #cbd5df; margin-top: 8px; }
@@ -40,7 +51,7 @@
     .matrix canvas { display: block; cursor: pointer; }
     #matrix-charts.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; }
     #matrix-charts > div { min-width: 0; }
-    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } }
+    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } th, td { padding: 6px 7px; } }
   </style>
 </head>
 <body>
@@ -55,6 +66,7 @@
     <h1>Scores des prévisions</h1>
     <p class="note">Les prévisions terminées (24 h observées) sont comparées aux observations de la station. Le modèle est comparé à la <strong>persistance</strong> (la dernière heure observée prolongée). Les définitions sont dans la page <a href="./methode.html#scores" style="color:#8ecbff">Méthode</a>.</p>
     <p id="status" class="note">Chargement…</p>
+    <section id="summary"></section>
     <section id="matrices">
       <h2>Matrices par date et par échéance</h2>
       <p class="note">En bas la date d'émission, sur le côté l'échéance. Touche une case pour voir le détail.</p>
@@ -70,7 +82,7 @@
     </section>
     <div id="content"></div>
   </main>
-  <script src="./scores.js?v=5"></script>
+  <script src="./scores.js?v=6"></script>
   <script src="./matrices.js?v=2"></script>
 </body>
 </html>
