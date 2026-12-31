@@ -26,7 +26,8 @@
     .chart svg { width: 100%; height: auto; }
     .legend { display: flex; justify-content: center; gap: 16px; font-size: 13px; color: #cbd5df; margin-top: 8px; }
     .legend span::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
-    .pickers { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .pickers[hidden] { display: none; }
+    .pickers:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
     .pickers label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #b7c0ca; }
     .pickers select { background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; padding: 6px 8px; font-size: 16px; }
     #matrix-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 14px 0 4px; font-size: 13px; color: #cbd5df; }
@@ -57,7 +58,7 @@
     <section id="matrices">
       <h2>Matrices par date et par échéance</h2>
       <p class="note">En bas la date d'émission, sur le côté l'échéance. Touche une case pour voir le détail.</p>
-      <div class="pickers">
+      <div id="matrix-menus" class="pickers" hidden>
         <label>Matrice <select id="matrix-view"></select></label>
         <label>Variable <select id="matrix-variable"></select></label>
         <label>Mois <select id="matrix-month"></select></label>
@@ -70,6 +71,6 @@
     <div id="content"></div>
   </main>
   <script src="./scores.js?v=5"></script>
-  <script src="./matrices.js?v=1"></script>
+  <script src="./matrices.js?v=2"></script>
 </body>
 </html>
