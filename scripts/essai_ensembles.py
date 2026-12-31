@@ -28,33 +28,37 @@ def get(path, show=300):
     return code, body
 
 
-CASES = [("pearome/1.0/wcs/MF-NWP-HIGHRES-PEARO{m}-0025-FRANCE-WCS", ("001", "000", "")),
-         ("pearpege/1.0/wcs/MF-NWP-GLOBAL-PEARP{m}-01-EUROPE-WCS", ("001", "000", "")),
-         ("pearpege/1.0/wcs/MF-NWP-GLOBAL-PEARP{m}-025-GLOBE-WCS", ("001", "000"))]
-for pattern, members in CASES:
-    for member in members:
-        service = pattern.format(m=member)
-        print("==", service)
-        code, body = get(f"{service}/GetCapabilities?service=WCS&version=2.0.1&language=fre")
-        if code != 200:
-            continue
-        ids = re.findall(r"CoverageId>([^<]+)<", body.decode("utf-8", "replace"))
-        runs = sorted({re.search(r"___(\d{4}-\d\d-\d\dT[\d.]+Z)", i).group(1) for i in ids if "___" in i})
-        print("  runs :", runs[-6:], "| couvertures :", len(ids))
-        last = [i for i in ids if runs and runs[-1] in i]
-        for i in last:
-            print("   ", i)
-        wanted = [i for i in last if i.startswith("TEMPERATURE__SPECIFIC_HEIGHT")][:1]
-        for cover in wanted:
-            code, body = get(f"{service}/DescribeCoverage?service=WCS&version=2.0.1&coverageid={cover}")
-            text = body.decode("utf-8", "replace")
-            print("   ", re.sub(r"\s+", " ", text)[:3500])
-            run = re.search(r"___(\d{4}-\d\d-\d\d)T(\d\d)", cover)
-            stamp = f"{run.group(1)}T{run.group(2)}:00:00Z"
-            for extra in ("&subset=long(1.2,1.4)&subset=lat(43.4,43.6)", "&subset=long(1.3)&subset=lat(43.5)", ""):
-                for when in (f"&subset=time({stamp})", "&subset=time(10800)"):
-                    code, body = get(f"{service}/GetCoverage?service=WCS&version=2.0.1&coverageid={cover}{when}&subset=height(2){extra}&format=application%2Fwmo-grib")
-                    if code == 200:
-                        print("     début :", body[:4], "messages GRIB :", body.count(b"GRIB"))
-                        break
-        break
+print("== quota et découpage, PE-AROME")
+S = "pearome/1.0/wcs/MF-NWP-HIGHRES-PEARO{m}-0025-FRANCE-WCS"
+T = "TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___2026-12-31T09.00.00Z"
+forms = ["&subset=time(2026-12-31T12:00:00Z)&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)",
+         "&subset=time(10800)&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)",
+         "&subset=time(2026-12-31T12:00:00Z)&subset=height(2)&subset=long(1.3)&subset=lat(43.5)",
+         "&subset=time(2026-12-31T12:00:00Z,2026-12-31T18:00:00Z)&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)",
+         "&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)"]
+wait = 0
+for form in forms:
+    for attempt in range(6):
+        code, body = get(f"{S.format(m='001')}/GetCoverage?service=WCS&version=2.0.1&coverageid={T}{form}&format=application%2Fwmo-grib", 700)
+        if code == 200:
+            print("     ", form, "->", body[:4], "messages", body.count(b"GRIB"))
+            break
+        time.sleep(20)
+print("== rafale d'appels : combien passent ?")
+import concurrent.futures as cf
+def one(k):
+    r = urllib.request.Request(f"{BASE}/{S.format(m='%03d' % (k % 25))}/GetCoverage?service=WCS&version=2.0.1&coverageid={T}&subset=time(2026-12-31T{12 + k // 25}:00:00Z)&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)&format=application%2Fwmo-grib", headers={"apikey": KEY})
+    try:
+        with urllib.request.urlopen(r, timeout=60) as x:
+            return x.status, len(x.read())
+    except urllib.error.HTTPError as e:
+        return e.code, 0
+    except OSError as e:
+        return str(e)[:40], 0
+for workers in (1, 4):
+    time.sleep(60)
+    t = time.time()
+    with cf.ThreadPoolExecutor(workers) as pool:
+        out = list(pool.map(one, range(60)))
+    from collections import Counter
+    print(workers, "en parallèle :", Counter(c for c, _ in out), "en", round(time.time() - t, 1), "s", [n for _, n in out[:6]])
