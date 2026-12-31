@@ -36,7 +36,9 @@
     label { display: block; margin: 0 0 10px; text-align: center; }
     select { padding: 8px 10px; background: #1b1f24; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; font: inherit; }
     details { margin-top: 10px; font-size: 14px; }
-    details li { margin: 6px 0; }
+    details li, #journal li { margin: 6px 0; }
+    #journal { margin: 4px 0 10px; padding-left: 24px; font-size: 14px; }
+    #journal li::marker { color: #8ecbff; font-weight: 700; }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 10px; } }
   </style>
 </head>
@@ -60,8 +62,9 @@
       <h2>Alertes depuis avril 2024</h2>
       <div class="box">
         <div id="timeline"></div>
-        <div class="legend"><span style="--c:#ff8c1a">Alerte active</span><span style="--c:#ffd9a8;--s:dotted">Jour estimé de la rupture</span></div>
+        <div class="legend"><span style="--c:#ff8c1a">Alerte active</span><span style="--c:#ffd9a8;--s:dotted">Jour estimé de la rupture</span><span style="--c:#8ecbff">Intervention</span></div>
         <p class="note">Touche une alerte pour voir les relevés de ce mois.</p>
+        <div id="journal-box" hidden><h3>Journal de la station</h3><ol id="journal"></ol></div>
         <details><summary>Liste des alertes</summary><ul id="episodes"></ul></details>
       </div>
       <h2>Station contre modèles, mois par mois</h2>
@@ -70,7 +73,7 @@
     </div>
   </main>
   <script src="./heure.js?v=1"></script>
-  <script src="./controle.js?v=2"></script>
+  <script src="./controle.js?v=3"></script>
   <script src="./alerte.js?v=3"></script>
 </body>
 </html>

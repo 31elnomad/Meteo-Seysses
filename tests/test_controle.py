@@ -25,6 +25,7 @@ def weather():
     models = [pd.DataFrame({k: v + rng.normal(size=n) * noise[k] for k, v in base.items()}, index=index) for _ in range(2)]
     station = pd.DataFrame({k: v + rng.normal(size=n) * noise[k] for k, v in base.items()}, index=index)
     station["W"], station["G"] = 0.4 * station["W"] + 3, 0.6 * station["G"]  # station abritée : plus faible, mais liée
+    station["seen"], station["low"] = 12, np.where(models[0]["W"] < 5, 6, 0)  # relevés à 0 ou 1 km/h par temps calme
     angle = np.radians(station.pop("D"))
     station["U"], station["V"] = station["W"] * np.sin(angle), station["W"] * np.cos(angle)
     return station, models
@@ -59,7 +60,7 @@ class Controle(unittest.TestCase):
         station, models = weather()
         station.loc[station.index >= BREAK, "T"] += 3
         _, episodes = controle.check(station, models, LAST, shown=20)
-        self.assertEqual([(e["cle"], e["etat"]) for e in episodes], [("T", "rupture")])
+        self.assertEqual({(e["cle"], e["etat"]) for e in episodes}, {(key, "rupture") for key in "TAN"})
         self.assertLessEqual(abs(pd.Timestamp(episodes[0]["rupture"]) - BREAK), pd.Timedelta(days=1))
 
     def test_episodes_gardes_et_prolonges(self):
@@ -69,6 +70,16 @@ class Controle(unittest.TestCase):
                {"cle": "G", "etat": "accord", "debut": "2026-05-20", "fin": "2026-06-02"}]
         found = controle.merge(old, new, pd.Timestamp("2026-05-01"))
         self.assertEqual(found, [old[0], {**old[1], "fin": "2026-06-02"}, new[1]])
+
+    def test_abri_qui_chauffe_l_apres_midi(self):
+        def change(table, after):
+            table.loc[after & (table.index.hour >= 13) & (table.index.hour < 18), "T"] += 1.5
+        self.assertEqual(self.alerts(change=change), {"A": "rupture"})  # invisible en moyenne sur 24 h
+
+    def test_vent_qui_ne_descend_plus(self):
+        def change(table, after):
+            table.loc[after, "low"] = 0
+        self.assertEqual(self.alerts(change=change, start=LAST - pd.Timedelta(days=40)), {"C": "plancher"})
 
     def test_suivi_mensuel(self):
         station, models = weather()
@@ -108,7 +119,7 @@ class Controle(unittest.TestCase):
     def test_station_muette(self):
         def change(table, after):
             table.loc[after, "T"] = np.nan
-        self.assertEqual(self.alerts(change=change), {"T": "inconnu"})
+        self.assertEqual(self.alerts(change=change), {"T": "inconnu", "A": "inconnu", "N": "inconnu"})
 
 
 if __name__ == "__main__":

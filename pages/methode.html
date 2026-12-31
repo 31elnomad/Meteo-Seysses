@@ -84,7 +84,7 @@
     <p>Il apparaît sous le menu quand une source n'arrive plus. L'âge maximal accepté tient compte des délais normaux : station 1 h, V1.1 4 h 30, AROME-PI 5 h, AROME 13 h, PE-AROME 17 h, ARPEGE 18 h après l'heure du dernier relevé ou du dernier départ.</p>
 
     <h2 id="controle-capteurs">Contrôle des capteurs : ruptures et pertes d'accord</h2>
-    <p><strong>L'idée.</strong> Une station seule ne peut pas savoir si elle se dérègle : un vent qui faiblit peut venir du temps comme du capteur. On la compare donc à AROME, qui voit le même temps. Un écart avec AROME est normal (jardin abrité, relief, bâtiments) ; ce qui est suspect, c'est que <strong>cet écart change</strong>. Chaque nuit, <code>scripts/controle.py</code> vérifie les sept paramètres sur les journées terminées, avec deux tests.</p>
+    <p><strong>L'idée.</strong> Une station seule ne peut pas savoir si elle se dérègle : un vent qui faiblit peut venir du temps comme du capteur. On la compare donc à AROME, qui voit le même temps. Un écart avec AROME est normal (jardin abrité, relief, bâtiments) ; ce qui est suspect, c'est que <strong>cet écart change</strong>. Chaque nuit, <code>scripts/controle.py</code> vérifie les sept paramètres sur les journées terminées, avec deux tests, plus quelques contrôles ciblés.</p>
 
     <h3>1. La rupture : l'écart change d'un coup</h3>
     <ol>
@@ -102,6 +102,8 @@
     <table>
       <tr><th>Paramètre</th><th>Rupture à partir de</th><th>Corrélation minimale</th></tr>
       <tr><td>Température</td><td>1,2 °C</td><td>0,8</td></tr>
+      <tr><td>Température de l'après-midi (13 à 18 h)</td><td>0,95 °C</td><td>—</td></tr>
+      <tr><td>Température de la nuit (0 à 6 h)</td><td>0,8 °C</td><td>—</td></tr>
       <tr><td>Humidité</td><td>6 %</td><td>0,5</td></tr>
       <tr><td>Pression</td><td>1,3 hPa</td><td>0,95</td></tr>
       <tr><td>Vent moyen</td><td>2,5 km/h</td><td>0,2</td></tr>
@@ -110,10 +112,17 @@
       <tr><td>Pluie</td><td>moins de ¼ ou plus de 3 fois</td><td>—</td></tr>
     </table>
 
+    <h3>3. Deux contrôles plus fins</h3>
+    <p><strong>Après-midi et nuit.</strong> Un abri mal protégé chauffe au soleil quelques heures par jour : en moyenne sur 24 h, on ne le voit presque pas. La température est donc aussi contrôlée séparément de 13 à 18 h et de 0 à 6 h, avec le même test de rupture. Depuis avril 2024, celui de l'après-midi ne s'est déclenché que fin mars et fin juin 2026, l'année du changement d'abri.</p>
+    <p><strong>Vent faible.</strong> Un anémomètre à ultrasons déréglé indique du vent même quand il n'y en a pas. L'alerte part si moins de 1 % des relevés de 30 jours sont à 0 ou 1 km/h, alors qu'AROME et ARPEGE voient chacun au moins 15 heures sous 5 km/h.</p>
+
+    <h3>Le journal de la station</h3>
+    <p>La frise de la page Capteurs montre aussi les interventions (piles, abri, nettoyage), pour les rapprocher des alertes. Elles sont écrites à la main dans <code>data/journal.json</code>, avec une date précise, un mois ou seulement une année ; une date incertaine s'affiche comme une barre sur toute la période.</p>
+
     <h3>Éviter les fausses alertes</h3>
     <ul>
       <li>Une alerte n'est levée que si AROME <strong>et</strong> ARPEGE la confirment, dans le même sens : si un seul des deux est en désaccord, c'est peut-être lui qui se trompe.</li>
-      <li>Les seuils ont été réglés en rejouant avril 2024 à décembre 2026. La température, l'humidité et la pression n'ont déclenché aucune alerte.</li>
+      <li>Les seuils ont été réglés en rejouant avril 2024 à décembre 2026. La température moyenne, l'humidité et la pression n'ont déclenché aucune alerte.</li>
       <li>Des pannes simulées ont vérifié que la détection marche : en une à deux semaines en général pour une panne nette, jusqu'à un mois pour un pluviomètre bouché ou un vent bloqué. La date estimée de la rupture tombait à 5 jours près au plus, et le plus souvent le bon jour.</li>
     </ul>
 

@@ -1,7 +1,7 @@
-// Page Capteurs : lit data/controle.json, écrit chaque nuit par scripts/controle.py
+// Page Capteurs : lit data/controle.json, écrit chaque nuit par scripts/controle.py, et data/journal.json, rempli à la main
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", DAY = 86400000, WIDTH = 420;
-    const ALERT = "#ff8c1a", BREAK = "#ffd9a8", GRID = "#3b4652", TEXT = "#b7c0ca";
+    const ALERT = "#ff8c1a", BREAK = "#ffd9a8", EVENT = "#8ecbff", GRID = "#3b4652", TEXT = "#b7c0ca";
     const MODELS = [["AROME", "#4da3ff", 1], ["ARPEGE", "#40e0b0", 2]]; // nom, couleur, colonne du suivi mensuel
     const byId = id => document.getElementById(id);
     // Crée un élément avec son texte et sa classe
@@ -23,9 +23,9 @@
     function showSensors(sensors) {
         byId("sensors").replaceChildren(...sensors.map(sensor => {
             const row = el("div", undefined, "sensor"), { cle, etat, unite } = sensor;
-            const [text, className] = etat === "ok" ? ["✓ Suit AROME", "state good"] : etat === "inconnu" ? ["Pas assez de mesures", "state"]
-                : etat === "rupture" ? [`⚠️ Rupture vers le ${french(sensor.depuis)}`, "state bad"] : [`⚠️ Ne suit plus AROME`, "state bad"];
-            const figures = etat === "inconnu" ? "" : cle === "R" ? `${number(sensor.station, 0)} mm en 30 jours, contre ${number(sensor.modele, 0)} mm pour AROME`
+            const [text, className] = etat === "ok" ? [cle === "C" ? "✓ Normal" : "✓ Suit AROME", "state good"] : etat === "inconnu" ? ["Pas assez de mesures", "state"]
+                : etat === "rupture" ? [`⚠️ Rupture vers le ${french(sensor.depuis)}`, "state bad"] : [etat === "plancher" ? "⚠️ Ne descend plus" : "⚠️ Ne suit plus AROME", "state bad"];
+            const figures = etat === "inconnu" ? "" : cle === "C" ? `${number(sensor.part, 1)} % des relevés à 0 ou 1 km/h en 30 jours${etat === "ok" ? "" : ` · signalé depuis le ${french(sensor.depuis)}`}` : cle === "R" ? `${number(sensor.station, 0)} mm en 30 jours, contre ${number(sensor.modele, 0)} mm pour AROME`
                 : `Écart ${number(sensor.ecart, digits(cle), true)}${unite === "°" ? "°" : ` ${unite}`}${sensor.correlation === undefined ? "" : ` · accord ${number(sensor.correlation, 2)}`}${etat === "accord" ? ` · signalé depuis le ${french(sensor.depuis)}` : ""}`;
             row.append(el("strong", sensor.nom), el("span", text, className), el("span", figures, "figures"));
             return row;
@@ -36,12 +36,21 @@
     function describe(alert, last) {
         const current = Date.parse(last) - Date.parse(alert.fin) <= 5 * DAY;
         const when = current ? `depuis le ${french(alert.debut)}` : `du ${french(alert.debut)} au ${french(alert.fin)}`;
+        if (alert.etat === "plancher") return `${current ? "ne descend plus" : "ne descendait plus"} à 0 ou 1 km/h ${when}`;
         return alert.etat === "accord" ? `${current ? "ne suit plus" : "ne suivait plus"} AROME ${when}` : `rupture ${alert.rupture ? `vers le ${french(alert.rupture)}, signalée ` : "signalée "}${when}`;
     }
 
+    // Début et fin (instants) d'une date du journal : « 2026 », « 2026-06 » ou « 2026-06-18 »
+    function limits(date) {
+        const [year, month, day] = date.split("-").map(Number);
+        return [Date.UTC(year, (month || 1) - 1, day || 1), day ? Date.UTC(year, month - 1, day + 1) : month ? Date.UTC(year, month, 1) : Date.UTC(year + 1, 0, 1)];
+    }
+    // La même date en clair
+    const dateText = date => date.length === 4 ? date : date.length === 7 ? monthName(date) : french(date);
+
     // --- frise : une ligne par capteur, une bande par alerte, un trait au jour estimé de la rupture ---
-    function showTimeline(sensors, alerts, last) {
-        const start = Date.parse("2024-04-01"), end = Date.parse(last) + DAY, left = 84, line = 24, top = 6, height = top + sensors.length * line;
+    function showTimeline(sensors, alerts, last, journal) {
+        const start = Date.parse("2024-04-01"), end = Date.parse(last) + DAY, left = 106, line = 24, top = 6 + (journal.length ? line : 0), height = top + sensors.length * line;
         // Date -> position horizontale
         const x = time => left + (time - start) / (end - start) * (WIDTH - left - 6);
         const svg = svgEl("svg", { viewBox: `0 0 ${WIDTH} ${height + 20}`, role: "img", "aria-label": "Alertes de chaque capteur depuis avril 2024" });
@@ -49,6 +58,17 @@
             const time = Date.UTC(year, month, 1), date = new Date(time), january = date.getUTCMonth() === 0;
             svg.append(svgEl("line", { x1: x(time), x2: x(time), y1: top, y2: height, stroke: january ? "#66717d" : GRID, "stroke-width": january ? 1 : 0.5 }));
             if (january) svg.append(svgEl("text", { x: x(time), y: height + 14, "text-anchor": "middle", "font-size": 12, fill: TEXT }, date.getUTCFullYear()));
+        }
+        if (journal.length) {
+            svg.append(svgEl("text", { x: 0, y: 20, "font-size": 12, fill: EVENT }, "Journal"), svgEl("line", { x1: 0, x2: WIDTH, y1: top, y2: top, stroke: GRID, "stroke-width": 0.5 }));
+            journal.forEach(({ date, texte }, i) => {
+                const [from, to] = limits(date).map(time => x(Math.min(Math.max(time, start), end))), middle = (from + to) / 2, mark = svgEl("g", {});
+                mark.append(svgEl("title", {}, `${dateText(date)} : ${texte}`));
+                if (date.length < 10) mark.append(svgEl("rect", { x: from + 2, y: 14, width: Math.max(2, to - from - 4), height: 4, rx: 2, fill: EVENT, opacity: 0.45 })); // date incertaine : toute la période
+                mark.append(svgEl("circle", { cx: middle, cy: 16, r: 8, fill: EVENT }), svgEl("text", { x: middle, y: 20, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#1b1f24" }, i + 1));
+                if (date.length === 10) mark.append(svgEl("line", { x1: middle, x2: middle, y1: 24, y2: height, stroke: EVENT, "stroke-width": 1, "stroke-dasharray": "2 3" }));
+                svg.append(mark);
+            });
         }
         sensors.forEach(({ cle, nom }, i) => {
             const y = top + i * line;
@@ -65,6 +85,8 @@
             });
         });
         byId("timeline").replaceChildren(svg);
+        byId("journal").replaceChildren(...journal.map(({ date, texte }) => { const item = el("li"); item.append(el("strong", dateText(date)), ` : ${texte}`); return item; }));
+        byId("journal-box").hidden = !journal.length;
         const names = Object.fromEntries(sensors.map(({ cle, nom }) => [cle, nom]));
         byId("episodes").replaceChildren(...[...alerts].reverse().map(alert => {
             const item = el("li", `${names[alert.cle]} : ${describe(alert, last)}. `), link = el("a", "Relevés");
@@ -133,6 +155,9 @@
     }
 
     const NOTES = {
+        A: "Écart moyen de 13 h à 18 h. Un abri mal protégé du soleil fait monter cette courbe, surtout au printemps et en été.",
+        N: "Écart moyen de 0 h à 6 h. La nuit, le soleil ne joue pas : un changement vient plutôt de l'emplacement ou du capteur.",
+        C: "Un anémomètre en bon état descend souvent à 0 ou 1 km/h la nuit et par temps calme. Une alerte part sous 1 % des relevés en 30 jours, si les modèles voient au moins 15 heures calmes.",
         P: "La vague régulière d'une saison à l'autre n'est pas une panne. Elle vient très probablement de la conversion au niveau de la mer : si la station la calcule avec une température fixe, elle donne environ 1 hPa de moins qu'AROME en hiver, et un peu plus en été.",
         W: "Le vent d'AROME est donné à 10 m en terrain dégagé : la station, plus basse et abritée, mesure toujours moins. L'écart se creuse aussi les mois ventés ; c'est surtout l'accord qui montre si le capteur va bien. Il est naturellement plus faible les étés calmes.",
         G: "AROME donne les rafales en terrain dégagé : la station en mesure toujours moins, et l'écart se creuse les mois ventés.",
@@ -142,7 +167,7 @@
     // Graphiques du paramètre choisi
     function showCharts(sensor, rows, alerts) {
         const { cle, nom, unite, minimum } = sensor, unit = unite === "°" ? "°" : ` ${unite}`;
-        const nodes = [chart({ title: `${nom} : station moins modèle (${unite})`, rows, lines: MODELS, alerts, unit, precision: digits(cle) })];
+        const nodes = cle === "C" ? [chart({ title: "Vent faible : relevés à 0 ou 1 km/h (%)", rows, lines: [["Station", "#ffffff", 1]], alerts, unit: "", precision: 0 })] : [chart({ title: `${nom} : station moins modèle (${unite})`, rows, lines: MODELS, alerts, unit, precision: digits(cle) })];
         if (minimum !== null && minimum !== undefined) {
             const low = Math.min(...rows.map(row => row[3]).filter(Number.isFinite)) < 0;
             nodes.push(chart({ title: `${nom} : accord avec AROME (corrélation)`, rows, lines: [["AROME", "#4da3ff", 3]], alerts, unit: "", precision: 2, limit: minimum, range: low ? [-0.5, 0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1] }));
@@ -153,14 +178,15 @@
 
     // Point de départ : charge le fichier et remplit la page
     async function init() {
-        const response = await fetch("../data/controle.json", { cache: "no-cache" });
+        const [response, journal] = await Promise.all([fetch("../data/controle.json", { cache: "no-cache" }),
+            fetch("../data/journal.json", { cache: "no-cache" }).then(answer => answer.ok ? answer.json() : []).catch(() => [])]);
         if (!response.ok) throw new Error("Le contrôle des capteurs n'est pas encore disponible.");
         const { jour, capteurs, alertes, mois } = await response.json(), select = byId("sensor");
         const good = capteurs.filter(sensor => sensor.etat === "ok").length;
-        byId("status").textContent = `${good} paramètres sur ${capteurs.length} suivent AROME. Dernière journée contrôlée : ${french(jour)}.`;
+        byId("status").textContent = `${good} contrôles sur ${capteurs.length} sont bons. Dernière journée contrôlée : ${french(jour)}.`;
         byId("content").hidden = false;
         showSensors(capteurs);
-        showTimeline(capteurs, alertes, jour);
+        showTimeline(capteurs, alertes, jour, journal);
         select.replaceChildren(...capteurs.map(({ cle, nom }) => new Option(nom, cle)));
         select.value = (capteurs.find(sensor => sensor.texte) || capteurs[0]).cle; // d'abord un capteur en alerte
         // Affiche le paramètre choisi dans le menu
