@@ -168,7 +168,7 @@ function chart(variable, rows) {
     const band = rows.ensemble && !hiddenModels.has(ENSEMBLE.key) ? rows.ensemble.bands[variable.key] || [] : [];
     const margin80 = rows.margins && !hiddenModels.has("marge") ? rows.margins[variable.key] : null;
     const values = rows.flatMap(row => [row[variable.key], row.obs ? row.obs[variable.key] : null])
-        .concat(margin80 ? [...margin80.bas, ...margin80.haut] : [], band.flatMap(point => [point.low, point.high]), variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
+        .concat(margin80 ? [...margin80.bas, ...margin80.haut] : [], band.flatMap(point => point.fan[0]), variable.angle ? [] : five.map(p => p.value), models.flatMap(model => model.rows.map(row => row[variable.key]))).filter(Number.isFinite);
     const { lo, hi, ticks } = niceScale(variable.bars || variable.zero ? 0 : Math.min(...values), Math.max(...values), variable);
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
@@ -187,12 +187,13 @@ function chart(variable, rows) {
         svg.append(svgEl("polygon", { points: [...edge(margin80.haut), ...edge(margin80.bas).reverse()].join(" "), fill: FORECAST_COLOR, opacity: 0.2 }));
     }
     if (band.length) {
-        const edge = side => band.map(point => `${px(point.x)},${py(point[side])}`);
-        svg.append(svgEl("polygon", { points: [...edge("high"), ...edge("low").reverse()].join(" "), fill: ENSEMBLE.color, opacity: 0.3 }));
-        svg.append(svgEl("polyline", { points: edge("median").join(" "), fill: "none", stroke: ENSEMBLE.color, "stroke-width": 2 }));
+        const edge = value => band.map(point => `${px(point.x)},${py(value(point))}`);
+        // les bandes se superposent : plus on approche de la médiane, plus la couleur est dense
+        FAN.forEach(([, , opacity], k) => svg.append(svgEl("polygon", { points: [...edge(point => point.fan[k][1]), ...edge(point => point.fan[k][0]).reverse()].join(" "), fill: ENSEMBLE.color, opacity })));
+        svg.append(svgEl("polyline", { points: edge(point => point.median).join(" "), fill: "none", stroke: ENSEMBLE.color, "stroke-width": 2 }));
         band.forEach(point => {
             const dot = svgEl("circle", { cx: px(point.x), cy: py(point.median), r: 2.5, fill: ENSEMBLE.color });
-            dot.append(svgEl("title", {}, `${point.heure} : PE-AROME ${point.median.toFixed(variable.digits)} ${variable.unit} (${point.low.toFixed(variable.digits)} à ${point.high.toFixed(variable.digits)})`));
+            dot.append(svgEl("title", {}, `${point.heure} : PE-AROME ${point.median.toFixed(variable.digits)} ${variable.unit} (8 scénarios sur 10 : ${point.fan[1].map(value => value.toFixed(variable.digits)).join(" à ")} ; tous : ${point.fan[0].map(value => value.toFixed(variable.digits)).join(" à ")})`));
             svg.append(dot);
         });
     }
@@ -344,6 +345,8 @@ function showSummary(rows) {
 
 // Ensemble PE-AROME (scripts/ensembles.py) : dernier réseau publié à l'émission, soit parti au moins 5 h avant
 const ENSEMBLE = { key: "pe-arome", label: "PE-AROME", color: "#c792ff", delay: 5, oldest: 14 };
+// Bandes emboîtées, de tous les scénarios au cœur de l'ensemble : [quantile bas, quantile haut, opacité]
+const FAN = [[0, 1, 0.14], [0.1, 0.9, 0.18], [0.2, 0.8, 0.22], [0.3, 0.7, 0.26], [0.4, 0.6, 0.32]];
 let ensembleIndex;
 async function loadEnsemble(rows) {
     try {
@@ -361,7 +364,7 @@ async function loadEnsemble(rows) {
             bands[key] = data.heures.map((heure, i) => {
                 const sorted = [...data[key][i]].sort((a, b) => a - b);
                 // valeur à l'instant H : début de la case de l'heure H
-                return { x: (new Date(heure.replace(" ", "T")).getTime() - t0) / 3600000 - 0.5, heure, low: quantile(sorted, 0.1), median: quantile(sorted, 0.5), high: quantile(sorted, 0.9) };
+                return { x: (new Date(heure.replace(" ", "T")).getTime() - t0) / 3600000 - 0.5, heure, median: quantile(sorted, 0.5), fan: FAN.map(([low, high]) => [quantile(sorted, low), quantile(sorted, high)]) };
             }).filter(point => point.x >= -0.5 && point.x <= rows.length - 0.5);
         });
         return { depart: data.depart, bands };
@@ -441,7 +444,7 @@ function showSeries(rows, redraw) {
     seriesEl.replaceChildren(
         item("Notre prévision", FORECAST_COLOR), item("Observations", "#fff"),
         ...(rows.margins ? [toggle("marge", "Marge d'erreur (8 cas sur 10)", FORECAST_COLOR)] : []),
-        ...(rows.ensemble ? [toggle(ENSEMBLE.key, `PE-AROME, température : médiane et bande de 8 scénarios sur 10 (réseau parti le ${rows.ensemble.depart.slice(8, 10)}/${rows.ensemble.depart.slice(5, 7)} à ${Number(rows.ensemble.depart.slice(11, 13))} h)`, ENSEMBLE.color)] : []),
+        ...(rows.ensemble ? [toggle(ENSEMBLE.key, `PE-AROME, température : 25 scénarios, du plus rare (pâle) au plus central (foncé) (réseau parti le ${rows.ensemble.depart.slice(8, 10)}/${rows.ensemble.depart.slice(5, 7)} à ${Number(rows.ensemble.depart.slice(11, 13))} h)`, ENSEMBLE.color)] : []),
         ...rows.models.map(model => toggle(model.key, `${model.label} (passage du ${runText(model.rows[0].passage)})`, model.color)));
     if (!rows.models.length) seriesEl.append(el("span", "AROME et ARPEGE ne sont pas disponibles pour cette prévision.", "note"));
 }
