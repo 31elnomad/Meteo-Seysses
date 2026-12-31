@@ -39,15 +39,15 @@ def to_utc(issue):
     return local.tz_convert("UTC").tz_localize(None)
 
 
-def download(run, model):
-    """Passage `run` (UTC) du modèle, ou None s'il n'est pas archivé."""
+def download(run, model, names=HOURLY):
+    """Variables `names` du passage `run` (UTC) du modèle, ou None s'il n'est pas archivé."""
     query = urllib.parse.urlencode({"latitude": LAT, "longitude": LON, "models": model, "timezone": "GMT",
-                                    "run": run.strftime("%Y-%m-%dT%H:%M"), "hourly": ",".join(HOURLY)})
+                                    "run": run.strftime("%Y-%m-%dT%H:%M"), "hourly": ",".join(names)})
     for attempt in range(3):
         try:
             with urllib.request.urlopen(f"{API}?{query}", timeout=60) as response:
                 hourly = json.load(response)["hourly"]
-            table = pd.DataFrame({name: pd.to_numeric(pd.Series(hourly.get(name)), errors="coerce") for name in HOURLY})
+            table = pd.DataFrame({name: pd.to_numeric(pd.Series(hourly.get(name)), errors="coerce") for name in names})
             table.index = pd.to_datetime(hourly["time"])
             return table
         except urllib.error.HTTPError as error:
