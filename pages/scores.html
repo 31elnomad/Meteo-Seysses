@@ -21,6 +21,7 @@
     td.better { color: #7ee787; font-weight: 600; }
     td { white-space: nowrap; }
     .wrap-first td:first-child { white-space: normal; }
+    .wrap-first th, .wrap-first td { padding: 6px 5px; }
     .table-wrap { overflow-x: auto; }
     .summaries { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; }
     .summary { display: flex; flex-direction: column; gap: 4px; padding: 10px; background: #252b33; border: 1px solid #3b4652; border-left: 4px solid var(--c); border-radius: 8px; }
@@ -75,6 +76,7 @@
         <label>Variable <select id="matrix-variable"></select></label>
         <label>Période <select id="matrix-month"></select></label>
         <label>Réseau <select id="matrix-run"></select></label>
+        <label>Comparé à <select id="matrix-other"><option value="">Persistance</option><option value="arome">AROME</option><option value="arpege">ARPEGE</option></select></label>
       </div>
       <div id="matrix-legend"></div>
       <div id="matrix-charts"></div>
@@ -82,7 +84,7 @@
     </section>
     <div id="content"></div>
   </main>
-  <script src="./scores.js?v=7"></script>
-  <script src="./matrices.js?v=3"></script>
+  <script src="./scores.js?v=8"></script>
+  <script src="./matrices.js?v=4"></script>
 </body>
 </html>

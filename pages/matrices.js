@@ -28,7 +28,7 @@
     const HIT = "#1a8a5a", MISS = "#d6336c", FALSE_ALARM = "#f2a600";
 
     const byId = id => document.getElementById(id);
-    const viewEl = byId("matrix-view"), variableEl = byId("matrix-variable"), monthEl = byId("matrix-month"), runEl = byId("matrix-run");
+    const viewEl = byId("matrix-view"), variableEl = byId("matrix-variable"), monthEl = byId("matrix-month"), runEl = byId("matrix-run"), otherEl = byId("matrix-other");
     const chartsEl = byId("matrix-charts"), legendEl = byId("matrix-legend"), detailEl = byId("matrix-detail"), noteEl = byId("matrix-note");
     const cache = {};
     const french = (value, digits = 1) => value.toFixed(digits).replace(".", ",");
@@ -49,12 +49,14 @@
     // Une ligne par émission : prévu, observé et persistance (dernière heure observée) pour les 25 échéances
     const rowsOf = (list, key, run) => list.flatMap(data => monthRows(data, key, run));
     function monthRows(data, key, run) {
-        const start = time(data.debut), observed = data.observe[key];
-        return data.emissions.map((emission, i) => ({ emission, i })).filter(({ emission }) => !run || emission.slice(11, 13) === run)
+        const start = time(data.debut), observed = data.observe[key], { other } = data;
+        // comparé à AROME ou ARPEGE : seulement les prévisions que les deux ont en commun
+        return data.emissions.map((emission, i) => ({ emission, i })).filter(({ emission }) => (!run || emission.slice(11, 13) === run) && (!other || other.position.has(emission)))
             .map(({ emission, i }) => {
                 const first = time(emission) - start;
                 return {
-                    emission, model: data.prevu[key][i], persistence: new Array(LEADS).fill(observed[first - 1]),
+                    emission, model: data.prevu[key][i],
+                    persistence: other ? other.prevu[key][other.position.get(emission)] : new Array(LEADS).fill(observed[first - 1]),
                     observed: Array.from({ length: LEADS }, (_, lead) => observed[first + lead])
                 };
             });
@@ -105,9 +107,12 @@
         g.fillStyle = "rgba(40,48,57,.45)";
         Object.keys(lines).forEach(col => g.fillRect(col * width, 0, 0.6, height));
         g.fillStyle = "#b7c0ca"; g.font = "12px 'Segoe UI', Arial, sans-serif"; g.textAlign = "left";
+        let end = -Infinity; // une étiquette qui toucherait la précédente est omise
         Object.entries(labels).forEach(([col, text]) => {
-            const size = g.measureText(text).width, centre = width / 2;
-            g.fillText(text, Math.max(0, Math.min(total - size, col * width + centre - size / 2)), height + 15);
+            const size = g.measureText(text).width, left = Math.max(0, Math.min(total - size, (Number(col) + 0.5) * width - size / 2));
+            if (left < end + 6) return;
+            g.fillText(text, left, height + 15);
+            end = left + size;
         });
         canvas.addEventListener("click", event => {
             const area = canvas.getBoundingClientRect();
@@ -134,9 +139,9 @@
         const target = new Date((time(row.emission) + lead) * 3600000).toISOString();
         const show = value => known(value) ? `${french(value, variable.angle ? 0 : 1)} ${variable.unit}` : "pas de donnée";
         return `Émise le ${row.emission.slice(8, 10)}/${row.emission.slice(5, 7)} à ${row.emission.slice(11, 13)} h, pour le ${target.slice(8, 10)}/${target.slice(5, 7)} à ${target.slice(11, 13)} h (+${lead} h) : `
-            + `${source === "model" ? "prévu" : "persistance"} ${show(row[source][lead])}, observé ${show(row.observed[lead])}.`;
+            + `${source === "model" ? "prévu" : SOURCES[1][1]} ${show(row[source][lead])}, observé ${show(row.observed[lead])}.`;
     };
-    const SOURCES = [["model", "Modèle"], ["persistence", "Persistance"]];
+    const SOURCES = [["model", "Modèle"], ["persistence", "Persistance"]]; // la seconde source suit le menu « Comparé à »
 
     // Année ou total : une colonne par mois, chaque case résume toutes ses prévisions
     const PURPLE = [107, 63, 160], GREEN = [26, 138, 90];
@@ -249,6 +254,15 @@
         variableEl.parentElement.style.display = viewEl.value === "correlation" ? "none" : "";
     }
 
+    // Prévisions AROME ou ARPEGE d'un mois, avec la position de chaque émission
+    const otherCache = {};
+    const read = path => otherCache[path] ??= fetch(`${FOLDER}/${path}`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const otherMonths = async name => await read(`${name}/index.json`) || [];
+    const loadOther = async (name, month) => {
+        const data = await read(`${name}/${month}.json`);
+        return data && { ...data, position: new Map(data.emissions.map((emission, i) => [emission, i])) };
+    };
+
     let months = [];
     let request = 0;
     async function show() {
@@ -265,7 +279,18 @@
             if (mine === request) detailEl.textContent = error.message;
             return;
         }
+        if (otherEl.value) {
+            const available = await otherMonths(otherEl.value);
+            const others = await Promise.all(data.map((item, i) => available.includes(wanted[i]) ? loadOther(otherEl.value, wanted[i]) : null));
+            data = data.map((item, i) => ({ ...item, other: others[i] || { prevu: {}, position: new Map() } })).filter(item => item.other.position.size);
+        }
         if (mine !== request) return;
+        SOURCES[1][1] = otherEl.selectedOptions[0].text;
+        if (!data.length) {
+            chartsEl.replaceChildren(); legendEl.replaceChildren();
+            detailEl.textContent = `Pas de prévision ${SOURCES[1][1]} pour cette période.`;
+            return;
+        }
         chartsEl.replaceChildren(); detailEl.textContent = "";
         noteEl.textContent = several && viewEl.value !== "correlation" ? "En bas le mois d'émission (numéro), sur le côté l'échéance. Chaque case résume toutes les prévisions du mois. Touche une case pour voir le détail."
             : viewEl.value === "correlation" ? "Corrélation entre prévu et observé, par variable et par échéance. Touche une case pour voir le détail."
@@ -291,7 +316,7 @@
         fillVariables();
         byId("matrix-menus").hidden = false;
         viewEl.addEventListener("change", () => { fillVariables(); show(); });
-        [variableEl, monthEl, runEl].forEach(select => select.addEventListener("change", show));
+        [variableEl, monthEl, runEl, otherEl].forEach(select => select.addEventListener("change", show));
         let width = window.innerWidth;
         window.addEventListener("resize", () => { if (window.innerWidth !== width) { width = window.innerWidth; show(); } });
         await show();
