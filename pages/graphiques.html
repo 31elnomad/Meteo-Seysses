@@ -68,7 +68,10 @@
       cursor: pointer;
     }
     .month-field input { width: 42px; height: 42px; padding: 0; accent-color: #3b7197; cursor: pointer; }
-    .hidden-field { display: none; }
+    .month-field { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 10px; }
+    .month-field input { width: 24px; height: 24px; min-height: 0; margin: 9px 0; }
+    .month-field label { cursor: pointer; }
+    .field.hidden-field { display: none; }
     .date-nav { display: flex; gap: 6px; }
     .date-nav input { flex: 1; min-width: 0; }
     .nav-button { padding: 8px 12px; }
@@ -142,6 +145,10 @@
       main { margin-top: 20px; }
       .controls { justify-content: stretch; }
       .field, select, input, button { width: 100%; }
+      .month-field input { width: 24px; }
+      .date-nav .nav-button { width: auto; flex: none; }
+      .date-nav input { padding: 8px 6px; }
+      .chart-card { padding: 10px 6px; }
     }
   </style>
 </head>
@@ -184,11 +191,11 @@
         <input id="range-end" name="fin" type="date">
       </div>
       <div class="field month-field hidden-field" id="month-field">
-        <label for="by-month" title="Afficher les observations mois par mois">M</label>
+        <label for="by-month">Mois par mois</label>
         <input id="by-month" name="mois" type="checkbox" title="Afficher les observations mois par mois">
       </div>
       <div class="field month-field hidden-field" id="hour-field">
-        <label for="by-hour" title="Afficher les observations heure par heure">H</label>
+        <label for="by-hour">Heure par heure</label>
         <input id="by-hour" name="heures" type="checkbox" title="Afficher les observations heure par heure">
       </div>
       <button type="submit">Afficher</button>
@@ -202,6 +209,6 @@
       <p><a href="#">↑ Retour en haut</a></p>
     </section>
   </main>
-  <script src="./graphiques.js?v=20261228b"></script>
+  <script src="./graphiques.js?v=20261231"></script>
 </body>
 </html>

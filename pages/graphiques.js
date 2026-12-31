@@ -21,7 +21,7 @@ const SERIES = [
             { key: "HumidexMax", label: "Humidex max.", color: "#ffa63d" }
         ]
     },
-    { title: "Vent et rafales", unit: "km/h", color: "#8ecbff", key: "WindStrength", secondKey: "GustStrength", aggregate: "average", rangeColors: ["#ffffff", "#a9d8fa", "#1766b1"] },
+    { title: "Vent et rafales", label: "Vent moyen", unit: "km/h", color: "#8ecbff", key: "WindStrength", secondKey: "GustStrength", aggregate: "average", rangeColors: ["#ffffff", "#a9d8fa", "#1766b1"] },
     { title: "Humidité", unit: "%", color: "#c8f03c", key: "Humidity", aggregate: "average", rangeColors: ["#ffffff", "#b9e8c5", "#287a3e"] },
     { title: "Pression", unit: "hPa", color: "#d4b5ff", key: "Pressure", aggregate: "average", rangeColors: ["#ffffff", "#d9c6f4", "#7650a8"] }
 ];
@@ -315,10 +315,35 @@ function element(name, attributes = {}, text = null) {
     return node;
 }
 
+// Sur un petit écran, le dessin est moins large : une fois mis à l'échelle, les textes gardent une taille lisible
+const NARROW_SCREEN = 600;
+const isNarrow = () => typeof window !== "undefined" && window.innerWidth < NARROW_SCREEN;
+const chartWidth = (wide = 560) => isNarrow() ? 360 : wide;
+const axisNumber = value => (Math.round(value * 100) / 100).toLocaleString("fr-FR", { useGrouping: false });
+
+// Étiquettes de l'axe horizontal : heures rondes pour un jour de relevés, sinon une étiquette régulière sans chevauchement
+function axisLabels(points, period, plotWidth) {
+    const room = Math.max(2, Math.min(8, Math.floor(plotWidth / (Math.max(0, ...points.map(point => point.label.length)) * 7 + 12))));
+    if (period === "quotidien" && points.length > 1 && points.every(point => /^\d{2}:\d{2}$/.test(point.label))) {
+        const hourOf = point => Number(point.label.slice(0, 2));
+        const first = hourOf(points[0]);
+        const last = hourOf(points[points.length - 1]);
+        const step = [1, 2, 3, 6].find(value => (last - first) / value < room) || 6;
+        const labels = [];
+        for (let hour = Math.ceil(first / step) * step; hour <= last; hour += step) {
+            const index = points.findIndex(point => hourOf(point) === hour);
+            if (index >= 0) labels.push({ index, text: `${hour} h` });
+        }
+        if (labels.length > 1) return labels;
+    }
+    const every = Math.max(1, Math.ceil(points.length / room));
+    return points.map((point, index) => ({ index, text: point.label })).filter(({ index }) => index % every === 0);
+}
+
 function createChart(series, points, period) {
-    const width = 900;
+    const width = chartWidth();
     const height = 270;
-    const margin = { top: 16, right: 20, bottom: 42, left: 58 };
+    const margin = isNarrow() ? { top: 16, right: 14, bottom: 36, left: 42 } : { top: 16, right: 20, bottom: 42, left: 58 };
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const dailyTemperatureChart = series.key === "Temperature" && period === "quotidien";
@@ -331,7 +356,7 @@ function createChart(series, points, period) {
             { key: "Dew_point", label: "Point de rosée", color: "#62d6c6" }
         ]
         : [
-            { key: series.key, label: series.title, color: series.color },
+            { key: series.key, label: series.label || series.title, color: series.color },
             ...(series.secondKey ? [{ key: series.secondKey, label: rangeChart ? "Rafale maximale" : "Rafales", color: "#ff7188" }] : [])
         ]);
     const allValues = points.flatMap(point => [
@@ -409,13 +434,15 @@ function createChart(series, points, period) {
         maximum += padding;
     }
     const y = value => margin.top + (maximum - value) / (maximum - minimum) * plotHeight;
-    const x = index => margin.left + (points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
+    // Les barres sont centrées dans leur case, pour ne pas déborder sur l'axe
+    const x = index => margin.left + (rangeChart ? (index + 0.5) * plotWidth / points.length
+        : points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
     const chartTitle = dailyTemperatureChart ? "Température et point de rosée" : series.title;
     const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${chartTitle} en fonction du temps` });
 
     if (rangeChart) {
         const defs = element("defs");
-        const stepWidth = points.length > 1 ? plotWidth / (points.length - 1) : plotWidth;
+        const stepWidth = plotWidth / points.length;
         points.forEach((point, index) => {
             const low = point.values[`${series.key}Min`];
             const average = point.values[series.key];
@@ -459,14 +486,11 @@ function createChart(series, points, period) {
         const value = maximum - (maximum - minimum) * tick / tickCount;
         const yPos = margin.top + plotHeight * tick / tickCount;
         svg.append(element("line", { x1: margin.left, y1: yPos, x2: width - margin.right, y2: yPos, class: "grid-line" }));
-        svg.append(element("text", { x: margin.left - 8, y: yPos + 4, "text-anchor": "end", class: "axis-label" }, value.toFixed(1)));
+        svg.append(element("text", { x: margin.left - 8, y: yPos + 4, "text-anchor": "end", class: "axis-label" }, axisNumber(value)));
     }
 
-    const labelEvery = Math.max(1, Math.ceil(points.length / (period === "quotidien" ? 6 : 8)));
-    points.forEach((point, index) => {
-        if (index % labelEvery === 0 || index === points.length - 1) {
-            svg.append(element("text", { x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label" }, point.label));
-        }
+    axisLabels(points, period, plotWidth).forEach(({ index, text }) => {
+        svg.append(element("text", { x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label" }, text));
     });
     for (const lineSeries of lines) {
         for (let index = 1; index < points.length; index++) {
@@ -528,9 +552,9 @@ function monthLabel(month) {
 }
 
 function createThresholdChart(title, indices, dates, dailyRows) {
-    const width = 900;
+    const width = chartWidth();
     const height = 300;
-    const margin = { top: 16, right: 58, bottom: 42, left: 58 };
+    const margin = isNarrow() ? { top: 16, right: 46, bottom: 42, left: 44 } : { top: 16, right: 58, bottom: 42, left: 58 };
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const card = document.createElement("article");
@@ -590,7 +614,7 @@ function createThresholdChart(title, indices, dates, dailyRows) {
             bar.append(element("title", {}, `${monthLabel(month)} — ${THRESHOLDS[index].label} : ${count} jour${count > 1 ? "s" : ""}`));
             svg.append(bar);
         });
-        svg.append(element("text", { x: margin.left + (monthIndex + 0.5) * slot, y: height - margin.bottom + 18, "text-anchor": "middle", fill: "#aab4bf", "font-size": 11 }, monthLabel(month)));
+        if (monthIndex % Math.ceil(52 / slot) === 0) svg.append(element("text", { x: margin.left + (monthIndex + 0.5) * slot, y: height - margin.bottom + 18, "text-anchor": "middle", fill: "#aab4bf", "font-size": 11 }, monthLabel(month)));
     });
     indices.forEach((index, position) => {
         for (let monthIndex = 1; monthIndex < months.length; monthIndex++) {
@@ -621,9 +645,9 @@ function thresholdTable(indices, dates, dailyRows) {
 }
 
 function createRainChart(points, period) {
-    const width = 900;
+    const width = chartWidth();
     const height = 300;
-    const margin = { top: 20, right: 68, bottom: 42, left: 58 };
+    const margin = isNarrow() ? { top: 20, right: 50, bottom: 36, left: 50 } : { top: 20, right: 68, bottom: 42, left: 58 };
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const rainValues = points.map(point => point.values.Rain).filter(Number.isFinite);
@@ -682,10 +706,10 @@ function createRainChart(points, period) {
         }));
         svg.append(element("text", {
             x: margin.left - 8, y: yPos + 4, "text-anchor": "end", class: "axis-label"
-        }, rainTick.toFixed(axisUnit < 1 ? 1 : 0)));
+        }, axisNumber(rainTick)));
         svg.append(element("text", {
             x: width - margin.right + 8, y: yPos + 4, "text-anchor": "start", class: "axis-label"
-        }, cumulativeTick.toFixed(axisUnit < 1 ? 1 : 0)));
+        }, axisNumber(cumulativeTick)));
     }
     svg.append(element("text", {
         x: 14, y: margin.top + plotHeight / 2, "text-anchor": "middle",
@@ -696,7 +720,9 @@ function createRainChart(points, period) {
         class: "axis-label", transform: `rotate(90 ${width - 8} ${margin.top + plotHeight / 2})`
     }, "Cumul (mm)"));
 
-    const labelEvery = Math.max(1, Math.ceil(points.length / (period === "quotidien" ? 6 : 8)));
+    axisLabels(points, period, plotWidth).forEach(({ index, text }) => {
+        svg.append(element("text", { x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label" }, text));
+    });
     let cumulative = 0;
     const cumulativePoints = [];
     points.forEach((point, index) => {
@@ -715,11 +741,6 @@ function createRainChart(points, period) {
             bar.append(element("title", {}, `${point.label} — ${rain.toFixed(1)} mm de pluie`));
             svg.append(bar);
             cumulativePoints.push({ index, value: cumulative, label: point.label });
-        }
-        if (index % labelEvery === 0 || index === points.length - 1) {
-            svg.append(element("text", {
-                x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label"
-            }, point.label));
         }
     });
 
@@ -833,9 +854,9 @@ function windRoseTable(dailyRows) {
 }
 
 function createDirectionChart(points, period) {
-    const width = 900;
+    const width = chartWidth(period === "quotidien" ? 560 : 900); // 900 : les valeurs tiennent dans les cases
     const height = 300;
-    const margin = { top: 20, right: 24, bottom: 42, left: 58 };
+    const margin = isNarrow() ? { top: 14, right: 14, bottom: 36, left: 46 } : { top: 20, right: 24, bottom: 42, left: 58 };
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
     const card = document.createElement("article");
@@ -939,13 +960,8 @@ function createDirectionChart(points, period) {
         heading.after(legend);
     }
 
-    const labelEvery = Math.max(1, Math.ceil(points.length / (period === "quotidien" ? 6 : 8)));
-    points.forEach((point, index) => {
-        if (index % labelEvery === 0 || index === points.length - 1) {
-            svg.append(element("text", {
-                x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label"
-            }, point.label));
-        }
+    axisLabels(points, period, plotWidth).forEach(({ index, text }) => {
+        svg.append(element("text", { x: x(index), y: height - 12, "text-anchor": "middle", class: "axis-label" }, text));
     });
 
     if (period === "quotidien") {
@@ -1003,7 +1019,7 @@ function chartData(kind, points, period) {
     if (kind.series) {
         const { series } = kind;
         const seriesLines = daily ? series.lines : series.periodLines;
-        const columns = seriesLines ? seriesLines.map(line => [line.label, line.key]) : [[series.title, series.key]];
+        const columns = seriesLines ? seriesLines.map(line => [line.label, line.key]) : [[series.label || series.title, series.key]];
         if (series.secondKey) columns.push([daily ? "Rafales" : "Rafale maximale", series.secondKey]);
         if (!daily && !seriesLines) columns.push(["Minimum", `${series.key}Min`], ["Maximum", `${series.key}Max`]);
         return {
@@ -1424,6 +1440,16 @@ document.getElementById("period-today").addEventListener("click", () => {
     periodValue.value = now[{ quotidien: "date", mensuel: "month", annuel: "year" }[periodType.value]];
     render();
 });
+
+// Redessine quand l'écran devient étroit ou large (rotation du téléphone, fenêtre redimensionnée)
+if (typeof window !== "undefined") {
+    let narrow = isNarrow();
+    window.addEventListener("resize", () => {
+        if (isNarrow() === narrow) return;
+        narrow = isNarrow();
+        render();
+    });
+}
 
 setDefaultPeriod();
 render();
