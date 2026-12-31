@@ -32,4 +32,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q pandas
-      - run: python -u scripts/arome_pi.py && cat data/modeles/arome-pi/*.json data/modeles/arome-pi/2026/12/*.csv
+      - run: python -u scripts/essai_pi.py
