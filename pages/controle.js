@@ -13,12 +13,12 @@
         : sensor.ecart === undefined ? "—" : `${number(sensor.ecart, sensor.cle === "D" ? 0 : 1, true)} ${sensor.unite}${sensor.correlation === undefined ? "" : ` ; ${number(sensor.correlation, 2)}`}`;
     // État en clair
     const state = ({ etat, depuis }) => etat === "ok" ? ["✓ Suit AROME", "good"] : etat === "inconnu" ? ["Pas assez de mesures", ""]
-        : [`⚠️ ${etat === "rupture" ? "Rupture" : "Ne suit plus AROME"}, signalé depuis le ${french(depuis)}`, "bad"];
+        : [etat === "rupture" ? `⚠️ Rupture vers le ${french(depuis)}` : `⚠️ Ne suit plus AROME, signalé depuis le ${french(depuis)}`, "bad"];
 
     try {
         const response = await fetch("../data/controle.json", { cache: "no-cache" });
         if (!response.ok) return;
-        const { jour, capteurs } = await response.json(), bad = capteurs.filter(sensor => sensor.texte).length, good = capteurs.filter(sensor => sensor.etat === "ok").length;
+        const { jour, capteurs, alertes = [] } = await response.json(), bad = capteurs.filter(sensor => sensor.texte).length, good = capteurs.filter(sensor => sensor.etat === "ok").length;
         const table = el("table"), head = el("tr");
         head.append(el("th", "Paramètre"), el("th", "État"), el("th", "Contre AROME"));
         table.append(head, ...capteurs.map(sensor => {
@@ -32,7 +32,8 @@
         const link = el("p");
         link.append(more);
         box.replaceChildren(el("summary", `${bad ? "⚠️ " : ""}Contrôle des capteurs : ${good} sur ${capteurs.length} suivent AROME`), table,
-            el("p", `Jusqu'au ${french(jour)}. À droite : écart des 14 derniers jours par rapport à d'habitude, puis corrélation sur 30 jours (1 = parfait, 0 = aucun lien). Pluie : cumul sur 30 jours.`), link);
+            el("p", `Jusqu'au ${french(jour)}. À droite : écart des 14 derniers jours par rapport à d'habitude, puis corrélation sur 30 jours (1 = parfait, 0 = aucun lien). Pluie : cumul sur 30 jours.`),
+            ...(alertes.length ? [el("p", `Depuis avril 2024 : ${alertes.length} alertes. Elles sont signalées en orange sur les graphiques de leur période.`)] : []), link);
         box.hidden = false;
         if (wanted) { box.open = true; box.scrollIntoView(); } // arrivée depuis le bandeau
     } catch { /* sans contrôle, le reste de la page fonctionne */ }

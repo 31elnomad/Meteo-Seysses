@@ -377,13 +377,13 @@ const EXTRA_LINES = {
 const shownExtras = new Set(["rosee"]);
 
 // Carte de température, avec les boutons point de rosée, windchill et humidex
-function temperatureCard(points, period) {
+function temperatureCard(points, period, dates) {
     const series = SERIES[0], daily = period === "quotidien", choices = EXTRA_LINES[daily ? "quotidien" : "periode"];
     const table = {
         headers: ["", "Température (°C)", ...(daily ? [] : ["Minimum (°C)", "Maximum (°C)"]), ...choices.map(line => `${line.label} (°C)`)],
         rows: points.map(point => [point.label, ...["Temperature", ...(daily ? [] : ["TemperatureMin", "TemperatureMax"]), ...choices.map(line => line.key)].map(key => formatCell(point.values[key]))])
     };
-    const card = makeEnlargeable(createChart(series, points, period), table);
+    const card = makeEnlargeable(markAlerts(createChart(series, points, period), ["T"], dates, period), table);
     const buttons = document.createElement("div");
     buttons.className = "extras";
     choices.forEach(({ group, label }) => {
@@ -394,7 +394,7 @@ function temperatureCard(points, period) {
         button.addEventListener("click", event => {
             event.stopPropagation(); // ne pas agrandir le graphique
             if (!shownExtras.delete(group)) shownExtras.add(group);
-            card.replaceWith(temperatureCard(points, period));
+            card.replaceWith(temperatureCard(points, period, dates));
         });
         button.addEventListener("keydown", event => event.stopPropagation());
         buttons.append(button);
@@ -527,6 +527,7 @@ function createChart(series, points, period) {
         : points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
     const chartTitle = series.title;
     const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${chartTitle} en fonction du temps` });
+    svg.plot = { left: margin.left, top: margin.top, width: plotWidth, height: plotHeight };
 
     if (rangeChart) {
         const defs = element("defs");
@@ -794,6 +795,7 @@ function createRainChart(points, period) {
         role: "img",
         "aria-label": "Précipitations en histogramme et cumul sur l’axe de droite"
     });
+    svg.plot = { left: margin.left, top: margin.top, width: plotWidth, height: plotHeight };
 
     for (let tick = 0; tick <= 4; tick++) {
         const ratio = tick / 4;
@@ -1044,6 +1046,7 @@ function createDirectionChart(points, period) {
         role: "img",
         "aria-label": `Direction des rafales ${period === "quotidien" ? "à chaque relevé" : "par période"}`
     });
+    svg.plot = { left: margin.left, top: margin.top, width: plotWidth, height: plotHeight };
     const x = period === "quotidien"
         ? index => margin.left + (points.length <= 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth)
         : index => margin.left + (index + 0.5) * plotWidth / points.length;
@@ -1496,6 +1499,65 @@ function openChartModal(card, data) {
     close.focus();
 }
 
+let sensorAlerts = []; // épisodes où un capteur ne suivait plus AROME (data/controle.json), de la période affichée
+let alertsPromise = null;
+// Épisodes d'alerte de tous les capteurs, chargés une seule fois ; `ongoing` : encore signalé au dernier contrôle, à 5 jours près
+const loadAlerts = () => alertsPromise ||= fetch(`${DATA_ROOT}/controle.json`, { cache: "no-cache" }).then(response => response.ok ? response.text() : "{}").then(text => {
+    const { jour, alertes = [] } = JSON.parse(text);
+    return alertes.map(alert => Date.parse(jour) - Date.parse(alert.fin) <= 5 * 86400000 ? { ...alert, ongoing: true, fin: PARIS.day(Date.now()) } : alert);
+}).catch(() => []);
+const ALERT_COLOR = "#ff8c1a";
+const SENSOR_NAMES = { T: "Température", H: "Humidité", P: "Pression", W: "Vent moyen", G: "Rafales", D: "Direction du vent", R: "Pluie" };
+const SERIES_SENSORS = { Temperature: ["T"], Humidity: ["H"], Pressure: ["P"], WindStrength: ["W", "G"] };
+
+// Ajoute à un graphique les alertes de ses capteurs : trait pointillé au jour estimé de la rupture,
+// bande orange pendant l'alerte, et une phrase dessous. `dates` : jours affichés ; `period` : comme pour le graphique
+function markAlerts(card, sensors, dates, period) {
+    const svg = card.querySelector("svg"), first = dates[0], last = dates[dates.length - 1];
+    const found = sensorAlerts.filter(alert => sensors.includes(alert.cle) && (alert.rupture || alert.debut) <= last && alert.fin >= first);
+    if (!svg || !found.length) return card;
+    const { left, top, width, height } = svg.plot, months = [...new Set(dates.map(date => date.slice(0, 7)))];
+    // Début d'un jour -> position ; en vue par mois, on se place à l'intérieur de la case du mois
+    const place = date => {
+        if (date <= first) return left;
+        if (date > last) return left + width;
+        if (period !== "annuel") return left + dates.indexOf(date) / dates.length * width;
+        const [year, month, day] = date.split("-").map(Number);
+        return left + (months.indexOf(date.slice(0, 7)) + (day - 1) / new Date(Date.UTC(year, month, 0)).getUTCDate()) / months.length * width;
+    };
+    // Lendemain d'une date
+    const next = date => new Date(Date.parse(date) + 86400000).toISOString().slice(0, 10);
+    const full = date => date.split("-").reverse().join("/");
+    const notes = new Map(); // une phrase par capteur et par sorte d'alerte
+    found.forEach(alert => {
+        const when = alert.ongoing ? `depuis le ${full(alert.debut)}` : `du ${full(alert.debut)} au ${full(alert.fin)}`;
+        const title = `${SENSOR_NAMES[alert.cle]} : ${alert.etat === "rupture" ? "rupture" : "ne suit pas AROME"}`;
+        const detail = alert.rupture ? `vers le ${full(alert.rupture)} (signalée ${when})` : when;
+        notes.set(title, [...(notes.get(title) || []), detail]);
+        const text = `${title} ${detail}`;
+        if (alert.fin >= first && alert.debut <= last) {
+            const from = place(alert.debut), band = element("rect", { x: from, y: top - 7, width: Math.max(2, place(next(alert.fin)) - from), height: 5, fill: ALERT_COLOR, class: "sensor-alert" });
+            band.append(element("title", {}, text));
+            svg.append(band);
+        }
+        if (alert.rupture >= first && alert.rupture <= last && dates.length > 1) {
+            const x = place(alert.rupture), line = element("line", { x1: x, x2: x, y1: top - 7, y2: top + height, stroke: ALERT_COLOR, "stroke-width": 1.5, "stroke-dasharray": "5 4", class: "sensor-alert" });
+            line.append(element("title", {}, text));
+            svg.append(line);
+        }
+    });
+    const note = document.createElement("p"), link = document.createElement("a");
+    note.className = "chart-note";
+    note.style.color = "#ffb066";
+    link.href = "./methode.html#controle-capteurs";
+    link.textContent = "Explication";
+    link.style.color = "#8ecbff";
+    link.addEventListener("click", event => event.stopPropagation()); // ne pas agrandir le graphique
+    note.append(document.createTextNode(`⚠️ ${[...notes].map(([title, details]) => `${title} ${details.join(", ")}`).join(" ; ")}. `), link);
+    card.append(note);
+    return card;
+}
+
 // Rend un graphique cliquable pour l'agrandir
 function makeEnlargeable(card, data) {
     if (!card.querySelector("svg")) return card;
@@ -1705,22 +1767,23 @@ async function render() {
     }
     status.textContent = `Chargement des relevés — ${description}…`;
     try {
-        const [dailyRows, past] = await Promise.all([loadPeriod(dates), loadHistory()]);
+        const [dailyRows, past, alerts] = await Promise.all([loadPeriod(dates), loadHistory(), loadAlerts()]);
         if (token !== renderToken) return;
+        sensorAlerts = alerts;
         const points = buildPoints(period, dates, dailyRows);
         const days = dailyTotals(dates, dailyRows);
         const measurementCount = dailyRows.reduce((total, rows) => total + (rows ? rows.length : 0), 0);
         charts.replaceChildren(
             createSummary(dates, dailyRows, days, past),
-            temperatureCard(points, period),
+            temperatureCard(points, period, dates),
             ...yearCharts(dates, days, past),
             ...SERIES.filter(series => !["Temperature", "Windchill"].includes(series.key)).map(series => {
                 const shown = series.key === "WindStrength" && period === "quotidien" ? halfHours(points) : points;
-                return makeEnlargeable(createChart(series, shown, period), chartData({ series }, shown, period));
+                return makeEnlargeable(markAlerts(createChart(series, shown, period), SERIES_SENSORS[series.key] || [], dates, period), chartData({ series }, shown, period));
             }),
-            makeEnlargeable(createRainChart(points, period), chartData({ rain: true }, points, period)),
+            makeEnlargeable(markAlerts(createRainChart(points, period), ["R"], dates, period), chartData({ rain: true }, points, period)),
             dates.length > 62 ? makeEnlargeable(createMonthlyRoses(dates, dailyRows), monthlyRosesTable(dates, dailyRows))
-                : makeEnlargeable(createDirectionChart(points, period), chartData({}, points, period)),
+                : makeEnlargeable(markAlerts(createDirectionChart(points, period), ["D"], dates, period), chartData({}, points, period)),
             makeEnlargeable(createWindRoseChart(dailyRows), windRoseTable(dailyRows)),
             ...(period === "annuel" ? [
                 ["Jours de gel et de chaleur par mois", THRESHOLDS.map((_, index) => index).filter(index => index < 9)],

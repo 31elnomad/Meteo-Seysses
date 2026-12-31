@@ -58,5 +58,85 @@
    "station": 32.3,
    "modele": 46.4
   }
+ ],
+ "alertes": [
+  {
+   "cle": "D",
+   "etat": "rupture",
+   "debut": "2024-05-04",
+   "fin": "2024-05-12",
+   "rupture": "2024-04-26"
+  },
+  {
+   "cle": "W",
+   "etat": "accord",
+   "debut": "2024-06-12",
+   "fin": "2024-06-16"
+  },
+  {
+   "cle": "D",
+   "etat": "rupture",
+   "debut": "2024-06-26",
+   "fin": "2024-07-01",
+   "rupture": "2024-06-16"
+  },
+  {
+   "cle": "G",
+   "etat": "rupture",
+   "debut": "2025-03-18",
+   "fin": "2025-03-20",
+   "rupture": "2025-03-05"
+  },
+  {
+   "cle": "W",
+   "etat": "rupture",
+   "debut": "2025-03-18",
+   "fin": "2025-03-21",
+   "rupture": "2025-03-05"
+  },
+  {
+   "cle": "R",
+   "etat": "rupture",
+   "debut": "2025-07-13",
+   "fin": "2025-07-14"
+  },
+  {
+   "cle": "W",
+   "etat": "accord",
+   "debut": "2025-08-27",
+   "fin": "2025-09-05"
+  },
+  {
+   "cle": "W",
+   "etat": "accord",
+   "debut": "2026-06-02",
+   "fin": "2026-07-11"
+  },
+  {
+   "cle": "D",
+   "etat": "rupture",
+   "debut": "2026-06-24",
+   "fin": "2026-06-29",
+   "rupture": "2026-06-18"
+  },
+  {
+   "cle": "W",
+   "etat": "accord",
+   "debut": "2026-08-11",
+   "fin": "2026-08-25"
+  },
+  {
+   "cle": "D",
+   "etat": "rupture",
+   "debut": "2026-10-04",
+   "fin": "2026-10-10",
+   "rupture": "2026-09-26"
+  },
+  {
+   "cle": "W",
+   "etat": "accord",
+   "debut": "2026-10-29",
+   "fin": "2026-12-30"
+  }
  ]
 }

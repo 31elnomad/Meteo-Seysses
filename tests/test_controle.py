@@ -37,7 +37,7 @@ class Controle(unittest.TestCase):
             change(station, station.index >= start)
         if model_change:
             model_change(models[0], models[0].index >= start)
-        return {s["cle"]: s for s in controle.check(station, models, LAST, shown=20)}
+        return {s["cle"]: s for s in controle.check(station, models, LAST, shown=20)[0]}
 
     def alerts(self, **options):
         return {key: s["etat"] for key, s in self.states(**options).items() if s["etat"] != "ok"}
@@ -54,6 +54,21 @@ class Controle(unittest.TestCase):
                 self.assertEqual(found[key]["etat"], "rupture")
                 self.assertAlmostEqual(found[key]["ecart"], step, delta=1)
                 self.assertIn("de plus" if step > 0 else "de moins", found[key]["texte"])
+
+    def test_jour_de_la_rupture(self):
+        station, models = weather()
+        station.loc[station.index >= BREAK, "T"] += 3
+        _, episodes = controle.check(station, models, LAST, shown=20)
+        self.assertEqual([(e["cle"], e["etat"]) for e in episodes], [("T", "rupture")])
+        self.assertLessEqual(abs(pd.Timestamp(episodes[0]["rupture"]) - BREAK), pd.Timedelta(days=1))
+
+    def test_episodes_gardes_et_prolonges(self):
+        old = [{"cle": "T", "etat": "rupture", "debut": "2025-01-01", "fin": "2025-01-10", "rupture": "2024-12-25"},
+               {"cle": "W", "etat": "accord", "debut": "2026-01-01", "fin": "2026-06-01"}]
+        new = [{"cle": "W", "etat": "accord", "debut": "2026-05-01", "fin": "2026-06-02"},
+               {"cle": "G", "etat": "accord", "debut": "2026-05-20", "fin": "2026-06-02"}]
+        found = controle.merge(old, new, pd.Timestamp("2026-05-01"))
+        self.assertEqual(found, [old[0], {**old[1], "fin": "2026-06-02"}, new[1]])
 
     def test_capteur_bloque(self):
         def change(table, after):
