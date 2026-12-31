@@ -253,9 +253,9 @@ function chart(variable, rows) {
 
 // Direction du vent : une ligne de flèches par source, sans superposition ni saut entre 360° et 0°.
 // La flèche montre où va le vent : vers le bas = vent de nord. sources : [{ label, color, angles: [{ at, angle, title }] }]
-function arrowChart(title, sources, columns, hourLabels) {
-    const width = 420, left = 66, right = 6, top = 6, row = sources.length > 6 ? 19 : 32;
-    const tall = 46, height = top + sources.reduce((sum, source) => sum + (source.rays ? tall : row), 0) + 24, slot = (width - left - right) / columns, size = Math.min(slot * 0.92, row * 0.72, 15);
+function arrowChart(title, sources, columns, hourLabels, small = false) {
+    const width = small ? 230 : 420, left = small ? 50 : 66, right = 6, top = 6, row = small ? 16 : sources.length > 6 ? 19 : 32;
+    const tall = 46, height = top + sources.reduce((sum, source) => sum + (source.rays ? tall : row), 0) + 24, slot = (width - left - right) / columns, size = Math.min(slot * (small ? 2.6 : 0.92), row * 0.72, 15);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${title} : flèches heure par heure` });
     const px = at => left + (at + 0.5) * slot;
     hourLabels.forEach(([at, text]) => svg.append(svgEl("line", { x1: px(at), x2: px(at), y1: top, y2: height - 22, stroke: "#3b4652", "stroke-width": 0.5 }),
@@ -265,7 +265,8 @@ function arrowChart(title, sources, columns, hourLabels) {
         const y = next + (rays ? tall : row) / 2;
         next += rays ? tall : row;
         if (observed) svg.prepend(svgEl("rect", { x: 0, y: y - row / 2, width, height: row, fill: "#3a434d" }));
-        svg.append(svgEl("text", { x: 4, y: y + 4, "font-size": sources.length > 6 ? 11 : 13, fill: color }, label));
+        svg.append(svgEl("text", { x: 4, y: y + 4, "font-size": small || sources.length > 6 ? 11 : 13, fill: color }, small && observed ? "Obs." : label));
+        if (small) angles = angles.filter(({ at }) => Math.floor(at) % 3 === 0); // une flèche toutes les 3 h
         angles.forEach(({ at, angle, title: text, opacity = 1 }) => {
             // dessin pour un vent de nord (vers le bas), puis rotation
             const h = rays ? 20 : size / 2, arrow = svgEl("path", { d: rays ? `M0 0 L0 ${h}` : `M0 ${-h} L0 ${h} M${-h * 0.5} ${h * 0.35} L0 ${h} L${h * 0.5} ${h * 0.35}`, transform: `translate(${px(at)} ${y}) rotate(${angle})`,
@@ -798,10 +799,11 @@ function showSeries(rows, redraw) {
 // Tout ce qui dépend de la variable choisie dans le menu : graphiques et tableau
 let currentRows = null;
 const chosen = () => VARIABLES.find(variable => variable.key === variableEl.value) || VARIABLES[0];
-// Tous les réseaux sur la fenêtre du graphique AROME-PI : un graphique par modèle, à faire glisser
+// Tous les réseaux sur la fenêtre du graphique AROME-PI : un graphique par modèle, sur deux lignes (PE-AROME a ses propres graphiques)
 function runStrip(variable, { runs, start, end, observed, obs5 }) {
     const has = run => run.points.some(p => p.t >= start && p.t <= end && Number.isFinite(p[variable.key]));
-    const panels = DAY_MODELS.slice(1).map(model => ({ model, list: runs[model.key].filter(has) })).filter(({ list }) => list.length);
+    const small = window.innerWidth < 700;
+    const panels = DAY_MODELS.slice(1).filter(({ key }) => key !== "pe").map(model => ({ model, list: runs[model.key].filter(has) })).filter(({ list }) => list.length);
     if (!panels.length) return null;
     const inside = p => p.t >= start && p.t <= end;
     const range = [...panels.flatMap(({ list }) => list.flatMap(run => run.points)), ...obs5].filter(inside).map(p => p[variable.key]).filter(Number.isFinite); // même échelle partout
@@ -810,7 +812,7 @@ function runStrip(variable, { runs, start, end, observed, obs5 }) {
         const holder = el("div", undefined, "panel"), sources = list.map((run, i) => ({ ...run, color: runColor(i, list.length) }));
         let focus = null;
         const draw = () => {
-            const card = dayChart(variable, sources, { start, end, observed, obs5, focus, range: [Math.min(...range), Math.max(...range)], title: `${model.label} : ${list.length} réseau${list.length > 1 ? "x" : ""}, ${name.toLowerCase()}` });
+            const card = dayChart(variable, sources, { start, end, observed, obs5, focus, range: [Math.min(...range), Math.max(...range)], small, title: `${model.label} (${list.length})` });
             const legend = el("div", undefined, "legend runs");
             sources.forEach(({ label, color }) => {
                 const node = el("button"), item = el("span", label, "legend-item");
@@ -821,7 +823,8 @@ function runStrip(variable, { runs, start, end, observed, obs5 }) {
                 node.addEventListener("click", () => { focus = focus === label ? null : label; draw(); });
                 legend.append(node);
             });
-            card.append(legend);
+            if (variable.angle) card.querySelector(".note")?.remove(); // expliqué une seule fois, sous la grille
+            if (!variable.angle && !variable.bars) card.append(legend); // sinon, chaque ligne porte déjà le nom de son réseau
             card.querySelector("h3").style.color = model.color;
             holder.replaceChildren(card);
         };
@@ -830,7 +833,7 @@ function runStrip(variable, { runs, start, end, observed, obs5 }) {
     });
     const box = el("div", undefined, "strip-box");
     box.append(el("h3", `${name} : tous les réseaux, modèle par modèle`), strip,
-        el("p", "Fais glisser vers la gauche pour voir les autres modèles. Une couleur par réseau, du violet (le plus ancien) au rouge (le plus récent) ; blanc : observations. Touche un réseau pour le mettre en avant. J-1 : parti la veille ; Z : heure UTC.", "note"));
+        el("p", `${variable.angle ? "La flèche montre où va le vent : → vent d'ouest. " : ""}Entre parenthèses : le nombre de réseaux. Une couleur par réseau, du violet (le plus ancien) au rouge (le plus récent) ; blanc : observations. ${variable.angle || variable.bars ? "" : "Touche un réseau pour le mettre en avant. "}J-1 : parti la veille ; Z : heure UTC.`, "note"));
     return box;
 }
 
@@ -982,7 +985,7 @@ async function loadHours(start, end) {
 }
 
 // Un graphique : les réseaux d'un modèle, ou un réseau de chaque modèle. « focus » : réseau mis en avant.
-function dayChart(variable, sources, { start, end, observed, obs5, title, focus, range }) {
+function dayChart(variable, sources, { start, end, observed, obs5, title, focus, range, small = false }) {
     const card = el("article", undefined, "chart"), inside = p => p.t >= start && p.t <= end;
     const hours = observed.map(o => ({ from: o.from, to: o.to, value: o[variable.key] })).filter(p => Number.isFinite(p.value));
     const clock = at => `${new Date(start + at * HOUR).getHours() || (at === 24 && new Date(start).getHours() === 0 ? 24 : 0)} h`;
@@ -993,13 +996,13 @@ function dayChart(variable, sources, { start, end, observed, obs5, title, focus,
         const every = source => source.points.filter((p, i, all) => i === 0 || p.t - all[0].t >= 0 && (p.t - all[0].t) % HOUR === 0); // AROME-PI : une flèche par heure
         return arrowChart(title, [{ label: "Observé", color: "#ffffff", observed: true, angles: hours.map(p => ({ at: (p.from - start) / HOUR, angle: p.value, title: clock((p.from - start) / HOUR) })) },
             ...known.map(source => ({ label: source.label.replace("AROME-PI", "PI").replace("PE-AROME", "PE-AR."), color: source.color, angles: every(source).map(p => ({ at: slot(p), angle: p.WindAngle, title: `${new Date(p.t).getHours()} h`, opacity: focus && focus !== source.label ? 0.25 : 1 })) }))],
-        24, [0, 3, 6, 9, 12, 15, 18, 21].map(hour => [hour, clock(hour)]));
+        24, (small ? [0, 6, 12, 18] : [0, 3, 6, 9, 12, 15, 18, 21]).map(hour => [hour, clock(hour)]), small);
     }
-    const width = 420, bars = variable.bars, line = 14, margin = { top: 14, right: 12, bottom: 28, left: bars ? 66 : 40 };
-    const height = bars ? margin.top + (known.length + 1) * line + 4 + margin.bottom : 290;
+    const width = small ? 230 : 420, bars = variable.bars, line = 14, margin = { top: small ? 8 : 14, right: small ? 6 : 12, bottom: 28, left: bars ? (small ? 50 : 66) : small ? 32 : 40 };
+    const height = bars ? margin.top + (known.length + 1) * line + 4 + margin.bottom : small ? 210 : 290;
     const px = t => margin.left + (t - start) / (end - start) * (width - margin.left - margin.right);
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title });
-    const grid = () => { for (let hour = 0; hour <= 24; hour += 3) {
+    const grid = () => { for (let hour = 0; hour <= 24; hour += small ? 6 : 3) {
         const x = px(start + hour * HOUR);
         svg.append(svgEl("line", { x1: x, x2: x, y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }), svgEl("text", { x, y: height - 8, "text-anchor": hour === 24 ? "end" : "middle", "font-size": 11, fill: "#b7c0ca" }, clock(hour)));
     }
