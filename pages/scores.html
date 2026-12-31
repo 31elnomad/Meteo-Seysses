@@ -26,6 +26,19 @@
     .chart svg { width: 100%; height: auto; }
     .legend { display: flex; justify-content: center; gap: 16px; font-size: 13px; color: #cbd5df; margin-top: 8px; }
     .legend span::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+    .pickers { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .pickers label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #b7c0ca; }
+    .pickers select { background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; padding: 6px 8px; font-size: 16px; }
+    #matrix-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 14px 0 4px; font-size: 13px; color: #cbd5df; }
+    #matrix-legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 1px solid #77828e; }
+    #matrix-legend .scale { width: 150px; }
+    .matrix { display: flex; text-align: left; }
+    .matrix .levels { flex: none; position: relative; width: 44px; font-size: 12px; color: #b7c0ca; }
+    .matrix .levels span { position: absolute; right: 6px; transform: translateY(-50%); }
+    .matrix .scroll { flex: 1; min-width: 0; overflow-x: auto; }
+    .matrix canvas { display: block; cursor: pointer; }
+    #matrix-charts.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; }
+    #matrix-charts > div { min-width: 0; }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } }
   </style>
 </head>
@@ -41,8 +54,22 @@
     <h1>Scores des prévisions</h1>
     <p class="note">Les prévisions terminées (24 h observées) sont comparées aux observations de la station. Le modèle est comparé à la <strong>persistance</strong> (la dernière heure observée prolongée). Les définitions sont dans la page <a href="./methode.html#scores" style="color:#8ecbff">Méthode</a>.</p>
     <p id="status" class="note">Chargement…</p>
+    <section id="matrices">
+      <h2>Matrices par date et par échéance</h2>
+      <p class="note">En bas la date d'émission, sur le côté l'échéance. Touche une case pour voir le détail.</p>
+      <div class="pickers">
+        <label>Matrice <select id="matrix-view"></select></label>
+        <label>Variable <select id="matrix-variable"></select></label>
+        <label>Mois <select id="matrix-month"></select></label>
+        <label>Réseau <select id="matrix-run"></select></label>
+      </div>
+      <div id="matrix-legend"></div>
+      <div id="matrix-charts"></div>
+      <p id="matrix-detail" class="note" aria-live="polite"></p>
+    </section>
     <div id="content"></div>
   </main>
   <script src="./scores.js?v=5"></script>
+  <script src="./matrices.js?v=1"></script>
 </body>
 </html>

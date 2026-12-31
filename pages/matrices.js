@@ -1,0 +1,232 @@
+// Matrices date d'émission × échéance (data/previsions/matrices/AAAA-MM.json, écrits par scripts/forecast.py)
+(() => {
+    const FOLDER = "../data/previsions/matrices";
+    const LEADS = 25;
+    const ROW = 9; // hauteur d'une échéance (px)
+    const AXIS = 20; // hauteur réservée aux dates (px)
+    const MONTH_NAMES = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+    // scale : écart affiché en couleur pleine ; tolerance : écart maximal d'une heure « juste »
+    const VARS = {
+        Temperature: { label: "Température", short: "Temp.", unit: "°C", scale: 8, tolerance: 2, low: "Trop froid", high: "Trop chaud" },
+        Humidity: { label: "Humidité", short: "Hum.", unit: "%", scale: 30, tolerance: 10, low: "Trop sec", high: "Trop humide" },
+        Pressure: { label: "Pression", short: "Pres.", unit: "hPa", scale: 10, tolerance: 2, low: "Trop bas", high: "Trop haut" },
+        WindStrength: { label: "Vent moyen", short: "Vent", unit: "km/h", scale: 6, tolerance: 2, low: "Trop faible", high: "Trop fort" },
+        GustStrength: { label: "Rafales", short: "Raf.", unit: "km/h", scale: 20, tolerance: 5, low: "Trop faible", high: "Trop fort" },
+        WindAngle: { label: "Direction du vent", unit: "°", scale: 180, tolerance: 45, low: "Trop à gauche", high: "Trop à droite", angle: true },
+        Rain: { label: "Pluie horaire", short: "Pluie", unit: "mm", scale: 2, tolerance: 0.5, low: "Pas assez", high: "Trop" }
+    };
+    const EVENTS = {
+        "pluie-0.1": { label: "Pluie ≥ 0,1 mm/h", key: "Rain", test: v => v >= 0.1 },
+        "pluie-1": { label: "Pluie ≥ 1 mm/h", key: "Rain", test: v => v >= 1 },
+        "rafale-20": { label: "Rafale ≥ 20 km/h", key: "GustStrength", test: v => v >= 20 },
+        "rafale-30": { label: "Rafale ≥ 30 km/h", key: "GustStrength", test: v => v >= 30 },
+        "gel": { label: "Gel (≤ 0 °C)", key: "Temperature", test: v => v <= 0 },
+        "chaleur": { label: "Chaleur (≥ 30 °C)", key: "Temperature", test: v => v >= 30 }
+    };
+    const VIEWS = { erreur: "Erreur", juste: "Juste / fausse", seuil: "Seuils", correlation: "Corrélation" };
+    const MISSING = "#8a8f95", WHITE = "#ffffff", BLUE = "#3b3bff", RED = "#ff3b3b";
+    const HIT = "#1a8a5a", MISS = "#d6336c", FALSE_ALARM = "#f2a600";
+
+    const byId = id => document.getElementById(id);
+    const viewEl = byId("matrix-view"), variableEl = byId("matrix-variable"), monthEl = byId("matrix-month"), runEl = byId("matrix-run");
+    const chartsEl = byId("matrix-charts"), legendEl = byId("matrix-legend"), detailEl = byId("matrix-detail");
+    const cache = {};
+    const french = (value, digits = 1) => value.toFixed(digits).replace(".", ",");
+    const known = value => value !== null && value !== undefined;
+    const time = text => Date.UTC(+text.slice(0, 4), +text.slice(5, 7) - 1, +text.slice(8, 10), +text.slice(11, 13)) / 3600000;
+
+    // bleu – blanc – rouge pour x dans [-1, 1]
+    const bwr = x => {
+        const v = Math.max(-1, Math.min(1, x));
+        const fade = Math.round(255 * (1 - Math.abs(v)));
+        return v < 0 ? `rgb(${fade},${fade},255)` : `rgb(255,${fade},${fade})`;
+    };
+    const gap = (variable, a, b) => {
+        const diff = a - b;
+        return variable.angle ? ((diff + 180) % 360 + 360) % 360 - 180 : Math.round(diff * 100) / 100;
+    };
+
+    // Une ligne par émission : prévu, observé et persistance (dernière heure observée) pour les 25 échéances
+    function rowsOf(data, key, run) {
+        const start = time(data.debut), observed = data.observe[key];
+        return data.emissions.map((emission, i) => ({ emission, i })).filter(({ emission }) => !run || emission.slice(11, 13) === run)
+            .map(({ emission, i }) => {
+                const first = time(emission) - start;
+                return {
+                    emission, model: data.prevu[key][i], persistence: new Array(LEADS).fill(observed[first - 1]),
+                    observed: Array.from({ length: LEADS }, (_, lead) => observed[first + lead])
+                };
+            });
+    }
+
+    function pairs(rows, source) {
+        return rows.flatMap(row => row[source].map((value, lead) => [value, row.observed[lead]]).filter(([a, b]) => known(a) && known(b)));
+    }
+
+    function legend(items) {
+        legendEl.replaceChildren(...items.map(([color, text]) => {
+            const item = document.createElement("span"), box = document.createElement("i");
+            box.style.background = color;
+            if (color.startsWith("linear")) box.className = "scale";
+            item.append(box, text);
+            return item;
+        }));
+    }
+
+    // Dessine une matrice ; colour(col, lead) donne la couleur, labels[col] un texte sous la colonne, lines[col] un trait avant elle
+    function draw(title, columns, colour, { labels = {}, lines = {}, minWidth = 3, detail }) {
+        const box = document.createElement("div"), heading = document.createElement("h3"), matrix = document.createElement("div");
+        const levels = document.createElement("div"), scroll = document.createElement("div"), canvas = document.createElement("canvas");
+        heading.textContent = title;
+        matrix.className = "matrix"; levels.className = "levels"; scroll.className = "scroll";
+        [0, 6, 12, 18, 24].forEach(lead => {
+            const label = document.createElement("span");
+            label.textContent = `+${lead} h`;
+            label.style.top = `${(LEADS - lead - 0.5) * ROW}px`;
+            levels.append(label);
+        });
+        scroll.append(canvas); matrix.append(levels, scroll); box.append(heading, matrix); chartsEl.append(box);
+        const width = Math.max(minWidth, Math.floor(scroll.clientWidth / columns * 100) / 100);
+        const total = Math.floor(width * columns), height = LEADS * ROW, ratio = window.devicePixelRatio || 1;
+        canvas.width = total * ratio; canvas.height = (height + AXIS) * ratio;
+        canvas.style.width = `${total}px`; canvas.style.height = `${height + AXIS}px`;
+        canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", title);
+        const g = canvas.getContext("2d");
+        g.scale(ratio, ratio);
+        for (let col = 0; col < columns; col++) {
+            const x = Math.round(col * width * ratio) / ratio, next = Math.round((col + 1) * width * ratio) / ratio;
+            for (let lead = 0; lead < LEADS; lead++) {
+                g.fillStyle = colour(col, lead);
+                g.fillRect(x, (LEADS - 1 - lead) * ROW, next - x, ROW);
+            }
+        }
+        g.fillStyle = "rgba(40,48,57,.45)";
+        Object.keys(lines).forEach(col => g.fillRect(col * width, 0, 0.6, height));
+        g.fillStyle = "#b7c0ca"; g.font = "12px 'Segoe UI', Arial, sans-serif"; g.textAlign = "left";
+        Object.entries(labels).forEach(([col, text]) => {
+            const size = g.measureText(text).width, centre = width / 2;
+            g.fillText(text, Math.max(0, Math.min(total - size, col * width + centre - size / 2)), height + 15);
+        });
+        canvas.addEventListener("click", event => {
+            const area = canvas.getBoundingClientRect();
+            const col = Math.min(columns - 1, Math.floor((event.clientX - area.left) / width));
+            const lead = LEADS - 1 - Math.floor((event.clientY - area.top) / ROW);
+            if (lead >= 0 && lead < LEADS) detailEl.textContent = detail(col, lead);
+        });
+    }
+
+    function dateAxis(rows) {
+        const labels = {}, lines = {};
+        const days = [...new Set(rows.map(row => row.emission.slice(0, 10)))];
+        const step = days.length > 16 ? 5 : days.length > 8 ? 2 : 1;
+        days.forEach((day, i) => {
+            const col = rows.findIndex(row => row.emission.startsWith(day));
+            if (col > 0) lines[col] = true;
+            if (i % step === 0) labels[col] = `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+        });
+        return { labels, lines };
+    }
+
+    const rmse = list => Math.sqrt(list.reduce((sum, d) => sum + d * d, 0) / list.length);
+    const describe = (row, lead, source, variable) => {
+        const target = new Date((time(row.emission) + lead) * 3600000).toISOString();
+        const show = value => known(value) ? `${french(value, variable.angle ? 0 : 1)} ${variable.unit}` : "pas de donnée";
+        return `Émise le ${row.emission.slice(8, 10)}/${row.emission.slice(5, 7)} à ${row.emission.slice(11, 13)} h, pour le ${target.slice(8, 10)}/${target.slice(5, 7)} à ${target.slice(11, 13)} h (+${lead} h) : `
+            + `${source === "model" ? "prévu" : "persistance"} ${show(row[source][lead])}, observé ${show(row.observed[lead])}.`;
+    };
+    const SOURCES = [["model", "Modèle"], ["persistence", "Persistance"]];
+
+    function drawVariable(data, view) {
+        const event = EVENTS[variableEl.value], key = view === "seuil" ? event.key : variableEl.value, variable = VARS[key];
+        const rows = rowsOf(data, key, runEl.value);
+        if (view === "erreur") {
+            legend([[`linear-gradient(90deg, #00f, #fff, #f00)`, `prévu − observé, de −${variable.scale} à +${variable.scale} ${variable.unit} (blanc = juste)`], [MISSING, "Pas observé"]]);
+        } else if (view === "juste") {
+            legend([[WHITE, `Juste (± ${String(variable.tolerance).replace(".", ",")} ${variable.unit})`], [BLUE, variable.low], [RED, variable.high], [MISSING, "Pas observé"]]);
+        } else {
+            legend([[WHITE, "Rien, bien prévu"], [HIT, "Détecté"], [MISS, "Manqué"], [FALSE_ALARM, "Fausse alerte"], [MISSING, "Pas observé"]]);
+        }
+        SOURCES.forEach(([source, name]) => {
+            const list = pairs(rows, source);
+            let score = "aucune observation";
+            if (list.length && view === "erreur") score = `RMSE ${french(rmse(list.map(([a, b]) => gap(variable, a, b))), variable.angle ? 0 : 2)} ${variable.unit}`;
+            if (list.length && view === "juste") score = `${Math.round(100 * list.filter(([a, b]) => Math.abs(gap(variable, a, b)) <= variable.tolerance).length / list.length)} % d'heures justes`;
+            if (list.length && view === "seuil") {
+                const hits = list.filter(([a, b]) => event.test(a) && event.test(b)).length;
+                const any = list.filter(([a, b]) => event.test(a) || event.test(b)).length;
+                score = any ? `CSI ${Math.round(100 * hits / any)} %` : "ni prévu ni observé";
+            }
+            draw(`${name} : ${score}`, rows.length, (col, lead) => {
+                const a = rows[col][source][lead], b = rows[col].observed[lead];
+                if (!known(a) || !known(b)) return MISSING;
+                if (view === "seuil") return event.test(b) ? (event.test(a) ? HIT : MISS) : event.test(a) ? FALSE_ALARM : WHITE;
+                const d = gap(variable, a, b);
+                if (view === "erreur") return bwr(d / variable.scale);
+                return Math.abs(d) <= variable.tolerance ? WHITE : d > 0 ? RED : BLUE;
+            }, { ...dateAxis(rows), detail: (col, lead) => describe(rows[col], lead, source, variable) });
+        });
+    }
+
+    function correlation(list) {
+        if (list.length < 12) return null;
+        const mean = i => list.reduce((sum, pair) => sum + pair[i], 0) / list.length;
+        const ma = mean(0), mb = mean(1);
+        let ab = 0, aa = 0, bb = 0;
+        list.forEach(([a, b]) => { ab += (a - ma) * (b - mb); aa += (a - ma) ** 2; bb += (b - mb) ** 2; });
+        return aa > 1e-9 && bb > 1e-9 ? ab / Math.sqrt(aa * bb) : null;
+    }
+
+    function drawCorrelation(data) {
+        legend([["linear-gradient(90deg, #00f, #fff, #f00)", "de −1 (inversée) à +1 (bonne)"], [MISSING, "Non calculable"]]);
+        const keys = Object.keys(VARS).filter(key => !VARS[key].angle);
+        const rows = Object.fromEntries(keys.map(key => [key, rowsOf(data, key, runEl.value)]));
+        SOURCES.forEach(([source, name]) => {
+            const values = keys.map(key => Array.from({ length: LEADS }, (_, lead) => correlation(rows[key]
+                .map(row => [row[source][lead], row.observed[lead]]).filter(([a, b]) => known(a) && known(b)))));
+            draw(name, keys.length, (col, lead) => known(values[col][lead]) ? bwr(values[col][lead]) : MISSING, {
+                labels: Object.fromEntries(keys.map((key, i) => [i, VARS[key].short])),
+                detail: (col, lead) => `${name}, ${VARS[keys[col]].label} à +${lead} h : corrélation ${known(values[col][lead]) ? french(values[col][lead], 2) : "non calculable"}.`
+            });
+        });
+    }
+
+    function fillVariables() {
+        const seuil = viewEl.value === "seuil", options = seuil ? EVENTS : VARS, previous = variableEl.value;
+        variableEl.replaceChildren(...Object.entries(options).map(([value, item]) => new Option(item.label, value)));
+        if (options[previous]) variableEl.value = previous;
+        variableEl.parentElement.firstChild.textContent = seuil ? "Seuil " : "Variable ";
+        variableEl.parentElement.hidden = viewEl.value === "correlation";
+        variableEl.parentElement.style.display = viewEl.value === "correlation" ? "none" : "";
+    }
+
+    let request = 0;
+    async function show() {
+        const mine = ++request, month = monthEl.value;
+        cache[month] ??= fetch(`${FOLDER}/${month}.json`, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error("Mois indisponible."); return r.json(); });
+        let data;
+        try { data = await cache[month]; } catch (error) { delete cache[month]; if (mine === request) detailEl.textContent = error.message; return; }
+        if (mine !== request) return;
+        chartsEl.replaceChildren(); detailEl.textContent = "";
+        chartsEl.className = viewEl.value === "correlation" ? "pair" : "";
+        if (viewEl.value === "correlation") drawCorrelation(data); else drawVariable(data, viewEl.value);
+        // montre la fin du mois, où sont les prévisions les plus récentes
+        chartsEl.querySelectorAll(".scroll").forEach(node => { node.scrollLeft = month === monthEl.options[0].value ? node.scrollWidth : 0; });
+    }
+
+    async function start() {
+        const response = await fetch(`${FOLDER}/index.json`, { cache: "no-cache" });
+        if (!response.ok) throw new Error("Les matrices seront disponibles après la prochaine prévision.");
+        const months = (await response.json()).sort().reverse();
+        viewEl.append(...Object.entries(VIEWS).map(([value, label]) => new Option(label, value)));
+        monthEl.append(...months.map(month => new Option(`${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`, month)));
+        runEl.append(new Option("Tous", ""), ...["00", "03", "06", "09", "12", "15", "18", "21"].map(run => new Option(`${run} h`, run)));
+        fillVariables();
+        viewEl.addEventListener("change", () => { fillVariables(); show(); });
+        [variableEl, monthEl, runEl].forEach(select => select.addEventListener("change", show));
+        let width = window.innerWidth;
+        window.addEventListener("resize", () => { if (window.innerWidth !== width) { width = window.innerWidth; show(); } });
+        await show();
+    }
+
+    start().catch(error => { detailEl.textContent = error.message; });
+})();
