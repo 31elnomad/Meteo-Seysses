@@ -27,6 +27,7 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`.
 | Observations | `pages/graphiques.html`, `graphiques.js` |
 | Scores | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
 | Méthode | `pages/methode.html` |
+| Heure de Paris, commune à toutes les pages | `pages/heure.js` |
 | Bandeau « Données en retard » (toutes les pages de données) | `pages/alerte.js` |
 
 ## Par où commencer

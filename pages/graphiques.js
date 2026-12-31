@@ -48,14 +48,10 @@ function pad(value) {
     return String(value).padStart(2, "0");
 }
 
-// Date, mois et année d'aujourd'hui
+// Date, mois et année d'aujourd'hui, à Paris
 function todayParts() {
-    const now = new Date();
-    return {
-        date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-        month: `${now.getFullYear()}-${pad(now.getMonth() + 1)}`,
-        year: String(now.getFullYear())
-    };
+    const date = PARIS.day(Date.now());
+    return { date, month: date.slice(0, 7), year: date.slice(0, 4) };
 }
 
 // Période au chargement : celle de l'adresse de la page, sinon la journée en cours
