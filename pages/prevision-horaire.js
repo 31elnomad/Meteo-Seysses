@@ -1,5 +1,5 @@
 // Prévisions heure par heure (data/previsions, générées par scripts/forecast.py toutes les 3 h)
-// et statistiques d'erreur des prévisions passées.
+// Les scores des prévisions passées sont dans la page Scores.
 const FORECAST_ROOT = "../data/previsions";
 const MODELS_ROOT = "../data/modeles";
 // Modèles de Météo-France superposés à notre prévision (scripts/modeles.py)
@@ -24,7 +24,6 @@ const MIN_WIND_VECTOR = 2;
 const compass = degrees => COMPASS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
 const angleText = degrees => `${Math.round(degrees)}° (${compass(degrees)})`;
 const hasVariable = (rows, variable) => rows.some(row => Number.isFinite(row[variable.key]));
-const STAT_LEADS = [0, 1, 3, 6, 12, 18, 24];
 const RAIN_HOURS = 24; // le point H+24 ouvre l'heure suivante : le cumul porte sur H … H+23
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -36,10 +35,11 @@ const stateEl = document.getElementById("forecast-state");
 const chartsEl = document.getElementById("hourly-charts");
 const seriesEl = document.getElementById("hourly-series");
 const tableEl = document.getElementById("hourly-table");
-const statsEl = document.getElementById("hourly-stats");
-const balanceEl = document.getElementById("forecast-balance");
 const summaryEl = document.getElementById("forecast-summary");
+const moreEl = document.getElementById("forecast-more");
+const variableEl = document.getElementById("variable");
 const dayPicker = document.getElementById("day-picker");
+const dayBox = document.getElementById("day-box");
 const dayChartsEl = document.getElementById("day-charts");
 const dayLegendEl = document.getElementById("day-legend");
 const hourlyStatus = document.getElementById("hourly-status");
@@ -333,13 +333,16 @@ function showSummary(rows) {
         const dominant = (Math.atan2(u, v) * 180 / Math.PI + 360) % 360;
         cards.push(["Direction dominante du vent", angleText(dominant), `${angleText(rows[0].WindAngle)} au début, ${angleText(rows[rows.length - 1].WindAngle)} à la fin`]);
     }
-    summaryEl.replaceChildren(...cards.map(([label, value, detail]) => {
+    const build = ([label, value, detail]) => {
         const card = el("div", undefined, "card");
         card.append(el("span", label, "label"), el("strong", value));
         if (detail) card.append(el("span", detail, "label"));
         return card;
-    }));
-    summaryEl.previousElementSibling.textContent = `Bilan de la prévision du ${rows[0].heure.slice(8, 10)}/${rows[0].heure.slice(5, 7)} à ${hour(rows[0])} au ${rows[rows.length - 1].heure.slice(8, 10)}/${rows[rows.length - 1].heure.slice(5, 7)} à ${hour(rows[rows.length - 1])}`;
+    };
+    const first = ["Température minimale", "Température maximale", "Pluie cumulée sur 24 h", "Rafale maximale"];
+    summaryEl.replaceChildren(...first.map(label => cards.find(card => card[0] === label)).filter(Boolean).map(build));
+    moreEl.replaceChildren(...cards.filter(([label]) => !first.includes(label)).map(build));
+    summaryEl.previousElementSibling.textContent = `Du ${rows[0].heure.slice(8, 10)}/${rows[0].heure.slice(5, 7)} à ${hour(rows[0])} au ${rows[rows.length - 1].heure.slice(8, 10)}/${rows[rows.length - 1].heure.slice(5, 7)} à ${hour(rows[rows.length - 1])}`;
 }
 
 // Ensemble PE-AROME (scripts/ensembles.py) : dernier réseau publié à l'émission, soit parti au moins 5 h avant
@@ -377,7 +380,7 @@ async function loadEnsemble(rows) {
                 return { x: (new Date(heure.replace(" ", "T")).getTime() - t0) / 3600000 - 0.5, heure, members: data[key][i], ...spread(data[key][i]) };
             }).filter(point => point.x >= -0.5 && point.x <= rows.length - 0.5);
         });
-        return { depart: data.depart, bands };
+        return { depart: data.depart, run: run[1].slice(-8, -5), bands };
     } catch { return null; }
 }
 
@@ -545,6 +548,7 @@ async function loadModels(path, rows) {
 }
 
 const hiddenModels = new Set();
+const scenarioKnown = rows => Boolean(rows.scenarios && rows.scenarios[chosen().key]);
 function showSeries(rows, redraw) {
     const item = (label, color, style) => {
         const node = el("span", label, "legend-item");
@@ -552,7 +556,7 @@ function showSeries(rows, redraw) {
         if (style) node.classList.add(style);
         return node;
     };
-    const runText = text => { const [date, hour] = text.split(" "); return `${date.slice(8, 10)}/${date.slice(5, 7)} ${hour.slice(0, 2)} h UTC`; };
+    const runText = text => `${text.slice(11, 13)}Z`; // réseau, en UTC
     const toggle = (key, label, color) => {
         const control = el("button");
         control.type = "button";
@@ -566,11 +570,33 @@ function showSeries(rows, redraw) {
         return control;
     };
     seriesEl.replaceChildren(
-        item("Notre prévision", FORECAST_COLOR), item("Observations", "#fff"),
-        ...(rows.margins ? [toggle("marge", "Marge d'erreur (8 cas sur 10)", FORECAST_COLOR)] : []),
-        ...(rows.ensemble ? [toggle(ENSEMBLE.key, `PE-AROME, 25 scénarios (parti le ${rows.ensemble.depart.slice(8, 10)}/${rows.ensemble.depart.slice(5, 7)} à ${Number(rows.ensemble.depart.slice(11, 13))} h)`, ENSEMBLE.color)] : []),
-        ...rows.models.map(model => toggle(model.key, `${model.label} (passage du ${runText(model.rows[0].passage)})`, model.color)));
+        item("Prévi V1.1", FORECAST_COLOR), item("Observations", "#fff"),
+        ...(rows.margins && rows.margins[chosen().key] ? [toggle("marge", scenarioKnown(rows) ? "Scénarios V1.1" : "Marge d'erreur (8 cas sur 10)", FORECAST_COLOR)] : []),
+        ...(rows.ensemble && rows.ensemble.bands[chosen().key] ? [toggle(ENSEMBLE.key, `PE-AROME ${rows.ensemble.run}`, ENSEMBLE.color)] : []),
+        ...rows.models.map(model => toggle(model.key, `${model.label} ${runText(model.rows[0].passage)}`, model.color)));
     if (!rows.models.length) seriesEl.append(el("span", "AROME et ARPEGE ne sont pas disponibles pour cette prévision.", "note"));
+}
+
+// Tout ce qui dépend de la variable choisie dans le menu : graphiques et tableau
+let currentRows = null;
+const chosen = () => VARIABLES.find(variable => variable.key === variableEl.value) || VARIABLES[0];
+function drawVariable() {
+    const rows = currentRows;
+    if (!rows) return;
+    const variable = chosen();
+    const draw = () => {
+        const sources = scenarioSources(variable, rows);
+        chartsEl.replaceChildren(...(!hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
+            : variable.angle ? [directionChart(rows)]
+                : [chart(variable, rows), ...(variable.bars ? [rainTotalChart(rows)] : []), ...sources.map((source, _, all) => scenarioChart(variable, rows, source, all)),
+                    ...(sources.length ? [boxChart(variable, rows, sources)] : [])]));
+    };
+    showSeries(rows, draw);
+    draw();
+    const format = value => !Number.isFinite(value) ? "—" : variable.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(variable.digits);
+    tableEl.replaceChildren(dataTable(["Heure", "V1.1", ...rows.models.map(model => model.label), "Observé"],
+        rows.map((row, i) => [`${row.heure.slice(8, 10)}/${row.heure.slice(5, 7)} ${Number(row.heure.slice(11, 13))} h`, format(row[variable.key]),
+            ...rows.models.map(model => format(model.rows[i][variable.key])), format(row.obs ? row.obs[variable.key] : null)])));
 }
 
 let latestRequest = 0;
@@ -586,109 +612,8 @@ async function showForecast(path) {
     rows.margins = margins;
     rows.ensemble = ensemble;
     addRainTotals(rows);
-    const shown = VARIABLES.filter(variable => hasVariable(rows, variable));
-    const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
-    const redraw = () => chartsEl.replaceChildren(...shown.flatMap(variable => variable.angle ? [directionChart(rows)] : [chart(variable, rows),
-        ...scenarioSources(variable, rows).map((source, _, all) => scenarioChart(variable, rows, source, all)),
-        ...(scenarioSources(variable, rows).length ? [boxChart(variable, rows, scenarioSources(variable, rows))] : [])]), rainTotalChart(rows));
-    showSeries(rows, redraw);
-    redraw();
-    tableEl.replaceChildren(dataTable(
-        ["Heure", ...shown.map(v => `${v.label} (${v.unit}) prévu / observé`)],
-        rows.map(row => [row.heure.slice(5, 16).replace("-", "/").replace(" ", " à "), ...shown.map(v =>
-            `${format(v, row[v.key])} / ${row.obs && Number.isFinite(row.obs[v.key]) ? format(v, row.obs[v.key]) : "—"}`)])
-    ));
-}
-
-function showStats(stats) {
-    statsEl.replaceChildren();
-    statsEl.append(el("p", `${stats.forecasts} prévisions terminées (24 h observées), comparées aux observations. Erreur moyenne absolue : modèle / persistance (dernière heure observée prolongée).`, "note"));
-    const rows = VARIABLES.filter(variable => stats.variables[variable.key]).map(variable => {
-        const leads = stats.variables[variable.key].echeances;
-        return [`${variable.label} (${variable.unit})`, ...STAT_LEADS.map(lead => {
-            const item = leads.find(l => l.echeance === lead);
-            return item && item.n ? `${item.mae.toFixed(2)} / ${item.mae_persistance.toFixed(2)}` : "—";
-        })];
-    });
-    statsEl.append(dataTable(["Variable", ...STAT_LEADS.map(lead => `+${lead} h`)], rows));
-}
-
-// Bilan : pour chaque prévision entièrement observée, extrêmes et cumuls prévus / observés
-function dayBalance(rows) {
-    const stat = (key, pick) => {
-        const predicted = rows.map(row => row[key]);
-        const observed = rows.map(row => row.obs[key]);
-        return [pick(predicted), pick(observed)];
-    };
-    const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
-    const sum = values => values.reduce((a, b) => a + b, 0);
-    return {
-        tmin: stat("Temperature", values => Math.min(...values)),
-        tmax: stat("Temperature", values => Math.max(...values)),
-        rain: stat("Rain", values => sum(values.slice(0, RAIN_HOURS))),
-        humidity: stat("Humidity", mean),
-        pressure: stat("Pressure", mean),
-        wind: stat("WindStrength", mean),
-        gust: stat("GustStrength", values => Math.max(...values))
-    };
-}
-
-// Bilan limité aux émissions récentes : chaque prévision est un fichier à télécharger
-const BALANCE_MAX = 80;
-
-async function showBalance(paths) {
-    const balances = [];
-    for (const path of paths) {
-        const response = await fetch(`${FORECAST_ROOT}/${path}`, { cache: "no-cache" });
-        if (!response.ok) continue;
-        const rows = parseCsv(await response.text());
-        await attachObservations(rows);
-        if (rows.length === 25 && rows.every(row => row.obs && ["Temperature", "Humidity", "Pressure", "WindStrength", "GustStrength", "Rain"].every(key => Number.isFinite(row.obs[key]) && Number.isFinite(row[key])))) {
-            balances.push({ path, ...dayBalance(rows) });
-        }
-    }
-    balanceEl.replaceChildren();
-    if (!balances.length) {
-        balanceEl.append(el("p", "Aucune prévision entièrement observée pour l'instant.", "note"));
-        return;
-    }
-    const metrics = [
-        { key: "tmin", label: "Température minimale", unit: "°C", digits: 1 },
-        { key: "tmax", label: "Température maximale", unit: "°C", digits: 1 },
-        { key: "rain", label: "Pluie cumulée sur 24 h", unit: "mm", digits: 1 },
-        { key: "humidity", label: "Humidité moyenne", unit: "%", digits: 0 },
-        { key: "pressure", label: "Pression moyenne", unit: "hPa", digits: 1 },
-        { key: "wind", label: "Vent moyen", unit: "km/h", digits: 1 },
-        { key: "gust", label: "Rafale maximale", unit: "km/h", digits: 1 }
-    ];
-    const average = values => values.reduce((a, b) => a + b, 0) / values.length;
-    balanceEl.append(el("p", `${balances.length} prévisions de 24 h entièrement observées, parmi les ${BALANCE_MAX} dernières émissions. Erreur = prévu − observé.`, "note"));
-    balanceEl.append(dataTable(
-        ["Variable", "Prévu moyen", "Observé moyen", "Biais", "Erreur moyenne absolue", "Écart max."],
-        metrics.map(metric => {
-            const errors = balances.map(b => b[metric.key][0] - b[metric.key][1]);
-            const fmt = value => `${value.toFixed(metric.digits === 0 ? 1 : metric.digits)} ${metric.unit}`;
-            return [
-                metric.label,
-                fmt(average(balances.map(b => b[metric.key][0]))), fmt(average(balances.map(b => b[metric.key][1]))),
-                `${average(errors) >= 0 ? "+" : ""}${fmt(average(errors))}`,
-                fmt(average(errors.map(Math.abs))), fmt(Math.max(...errors.map(Math.abs)))
-            ];
-        })
-    ));
-    const wet = balances.filter(b => b.rain[1] >= 1);
-    const rainDays = balances.filter(b => (b.rain[0] >= 1) === (b.rain[1] >= 1)).length;
-    balanceEl.append(el("p", `Pluie ≥ 1 mm sur 24 h : bien prévue (présence ou absence) dans ${rainDays} cas sur ${balances.length} ; ${wet.length} prévisions ont été suivies d'au moins 1 mm.`, "note"));
-    const detail = el("div", undefined, "table-wrap");
-    detail.append(dataTable(
-        ["Émission", ...["Tmin", "Tmax", "Pluie"].map(name => `${name} prévu / observé`)],
-        [...balances].reverse().map(b => {
-            const [date, hour] = b.path.split("/")[2].replace(".csv", "").split("_");
-            const pair = (values, unit) => `${values[0].toFixed(1)} / ${values[1].toFixed(1)} ${unit}`;
-            return [`${date.split("-").reverse().join("/")} ${hour} h`, pair(b.tmin, "°C"), pair(b.tmax, "°C"), pair(b.rain, "mm")];
-        })
-    ));
-    balanceEl.append(detail);
+    currentRows = rows;
+    drawVariable();
 }
 
 // Une journée : toutes les émissions qui la couvrent, superposées aux observations
@@ -751,6 +676,7 @@ function dayChart(variable, runs, observed, day, obs5 = []) {
     return card;
 }
 
+let drawDay = () => {};
 async function showDay(day, index) {
     dayChartsEl.replaceChildren(el("p", "Chargement…", "note"));
     const start = new Date(`${day}T00:00:00`);
@@ -773,7 +699,8 @@ async function showDay(day, index) {
     runs.sort((a, b) => a.emission - b.emission);
     const observations = await loadObservations(day);
     const observed = Object.fromEntries(Object.entries(observations).map(([hour, o]) => [Number(hour.slice(11, 13)), o]));
-    dayChartsEl.replaceChildren(...VARIABLES.map(variable => dayChart(variable, runs, observed, day, fiveCache[day] || [])));
+    drawDay = () => dayChartsEl.replaceChildren(dayChart(chosen(), runs, observed, day, fiveCache[day] || []));
+    drawDay();
     dayLegendEl.replaceChildren(...runs.map((run, i) => {
         const item = el("span", `Émission ${run.label}`, "legend-item");
         item.style.setProperty("--c", RUN_COLORS[i % RUN_COLORS.length]);
@@ -832,6 +759,8 @@ function cascade(container, levels, keys, onChange) {
 }
 
 async function init() {
+    variableEl.append(...VARIABLES.map(variable => new Option(variable.label.replace(" (maximum horaire)", ""), variable.key)));
+    variableEl.addEventListener("change", () => { drawVariable(); drawDay(); });
     const index = await (await fetch(`${FORECAST_ROOT}/index.json`, { cache: "no-cache" })).json();
     if (!index.length) {
         hourlyStatus.textContent = "Aucune prévision archivée pour l'instant.";
@@ -873,20 +802,18 @@ async function init() {
     const old = all.filter(key => !valid(key));
     if (old.length) {
         const archive = cascade(picker, [LEVELS.year, LEVELS.month, LEVELS.day, LEVELS.run], old, key => show(key).catch(report));
-        archiveButton.addEventListener("click", () => show(archive.current()).catch(report));
+        archiveButton.addEventListener("click", () => show(archive.current()).then(() => stateEl.scrollIntoView({ behavior: "smooth", block: "center" })).catch(report));
     } else {
         archiveButton.hidden = true;
     }
     await show(all[0]);
+    hourlyStatus.textContent = "";
 
     const days = [...new Set(sorted.map(path => path.split("/")[2].slice(0, 10)))];
     cascade(dayPicker, [LEVELS.year, LEVELS.month, LEVELS.day], days.map(day => day.split("-")),
         key => showDay(key.join("-"), index).catch(report));
-    await showDay(days[0], index);
-    hourlyStatus.textContent = "";
-    const statsResponse = await fetch(`${FORECAST_ROOT}/stats.json`, { cache: "no-cache" });
-    if (statsResponse.ok) showStats(await statsResponse.json());
-    await showBalance(sorted.slice(0, BALANCE_MAX).reverse());
+    // ces prévisions ne sont téléchargées qu'à l'ouverture de la section
+    dayBox.addEventListener("toggle", () => { if (dayBox.open && !dayChartsEl.childElementCount) showDay(days[0], index).catch(report); });
 }
 
 init().catch(error => { hourlyStatus.textContent = error.message; });
