@@ -378,7 +378,7 @@ async function loadEnsemble(rows) {
         VARIABLES.filter(variable => data[variable.key]).forEach(({ key }) => {
             bands[key] = data.heures.map((heure, i) => {
                 // valeur à l'instant H : début de la case de l'heure H
-                return { x: (new Date(heure.replace(" ", "T")).getTime() - t0) / 3600000 - 0.5, heure, ...spread(data[key][i]) };
+                return { x: (new Date(heure.replace(" ", "T")).getTime() - t0) / 3600000 - 0.5, heure, members: data[key][i], ...spread(data[key][i]) };
             }).filter(point => point.x >= -0.5 && point.x <= rows.length - 0.5);
         });
         return { depart: data.depart, bands };
@@ -423,31 +423,32 @@ function dispersionChart(variable, rows) {
     return card;
 }
 
-// Les 25 scénarios de la V1.1 (scripts/forecast.py, scenarios) : dégradé, trajectoires et probabilités
+// Les 25 scénarios d'une source, V1.1 ou PE-AROME : dégradé, trajectoires et probabilités.
+// source : { name, color, light, points: [{ x, members }], main: [[x, valeur]], note }
 const RISKS = { Temperature: [["gel (0 °C ou moins)", members => Math.min(...members) <= 0], ["plus de 30 °C", members => Math.max(...members) >= 30], ["plus de 35 °C", members => Math.max(...members) >= 35]] };
-function scenarioChart(variable, rows) {
-    const hours = rows.scenarios[variable.key], count = hours[0].length;
+function scenarioChart(variable, rows, source) {
+    const hours = source.points.map(point => point.members), count = hours[0].length;
     const width = 420, height = 210, margin = { top: 14, right: 12, bottom: 28, left: 46 };
     const seen = rows.map((row, i) => [i, row.obs ? row.obs[variable.key] : null]).filter(([, value]) => Number.isFinite(value));
     const values = [...hours.flat(), ...seen.map(([, value]) => value)];
     const { lo, hi, ticks } = niceScale(Math.min(...values), Math.max(...values), variable);
     const px = i => margin.left + (i + 0.5) / rows.length * (width - margin.left - margin.right);
     const py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
-    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : 25 scénarios de la V1.1` });
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : ${count} scénarios de ${source.name}` });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     rows.forEach((row, i) => { if (i % 3 === 0) svg.append(svgEl("text", { x: px(i), y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`)); });
-    drawFan(svg, hours.map((members, x) => ({ x, ...spread(members) })), px, py, FORECAST_COLOR);
+    drawFan(svg, source.points.map(({ x, members }) => ({ x, ...spread(members) })), px, py, source.color);
     const line = (points, attrs) => svg.append(svgEl("polyline", { points: points.map(([i, value]) => `${px(i)},${py(value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }));
-    for (let k = 0; k < count; k += 1) line(hours.map((members, i) => [i, members[k]]), { stroke: "#ffc38a", "stroke-width": 0.7, opacity: 0.55 });
-    line(rows.map((row, i) => [i, row[variable.key]]), { stroke: FORECAST_COLOR, "stroke-width": 2.5 });
+    for (let k = 0; k < count; k += 1) line(source.points.map(({ x, members }) => [x, members[k]]), { stroke: source.light, "stroke-width": 0.7, opacity: 0.55 });
+    line(source.main, { stroke: source.color, "stroke-width": 2.5 });
     if (seen.length) line(seen, { stroke: "#fff", "stroke-width": 2.5 });
     const card = el("article", undefined, "chart");
-    card.append(el("h3", `${variable.label} : 25 scénarios de la V1.1 (${variable.unit})`), svg);
+    card.append(el("h3", `${variable.label} : ${count} scénarios de ${source.name} (${variable.unit})`), svg);
     // une probabilité n'est affichée que si au moins un scénario atteint le seuil
     const paths = Array.from({ length: count }, (_, k) => hours.map(members => members[k]));
     const risks = (RISKS[variable.key] || []).map(([label, test]) => [label, paths.filter(test).length / count]).filter(([, share]) => share > 0);
-    card.append(el("p", `${risks.length ? `Probabilité sur 24 h : ${risks.map(([label, share]) => `${label} ${Math.round(share * 100)} %`).join(" · ")}. ` : ""}Traits fins : les scénarios, tirés des erreurs passées de la V1.1. Trait épais : la prévision.`, "note"));
+    card.append(el("p", `${risks.length ? `Probabilité sur 24 h : ${risks.map(([label, share]) => `${label} ${Math.round(share * 100)} %`).join(" · ")}. ` : ""}${source.note}`, "note"));
     return card;
 }
 
@@ -547,7 +548,14 @@ async function showForecast(path) {
     const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
     const redraw = () => chartsEl.replaceChildren(...shown.flatMap(variable => variable.angle ? [directionChart(rows)] : [chart(variable, rows),
         ...(rows.ensemble && !hiddenModels.has(ENSEMBLE.key) && (rows.ensemble.bands[variable.key] || []).length ? [dispersionChart(variable, rows)] : []),
-        ...(rows.scenarios && rows.scenarios[variable.key] && !hiddenModels.has("marge") ? [scenarioChart(variable, rows)] : [])]), rainTotalChart(rows));
+        ...(rows.scenarios && rows.scenarios[variable.key] && !hiddenModels.has("marge") ? [scenarioChart(variable, rows, {
+            name: "la V1.1", color: FORECAST_COLOR, light: "#ffc38a", points: rows.scenarios[variable.key].map((members, x) => ({ x, members })), main: rows.map((row, i) => [i, row[variable.key]]),
+            note: "Traits fins : les scénarios, tirés des erreurs passées de la V1.1. Trait épais : la prévision."
+        })] : []),
+        ...(rows.ensemble && !hiddenModels.has(ENSEMBLE.key) && (rows.ensemble.bands[variable.key] || []).length ? [scenarioChart(variable, rows, {
+            name: "PE-AROME", color: ENSEMBLE.color, light: "#e6d0ff", points: rows.ensemble.bands[variable.key], main: rows.ensemble.bands[variable.key].map(point => [point.x, point.median]),
+            note: "Traits fins : les 25 simulations d'AROME, un point toutes les 3 h. Trait épais : la médiane."
+        })] : [])]), rainTotalChart(rows));
     showSeries(rows, redraw);
     redraw();
     tableEl.replaceChildren(dataTable(

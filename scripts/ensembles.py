@@ -13,6 +13,7 @@ import os
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +26,7 @@ OUT = Path(__file__).resolve().parent.parent / "data" / "modeles" / "pe-arome"
 API = "https://public-api.meteofrance.fr/public/pearome/1.0/wcs/MF-NWP-HIGHRES-PEARO{member:03d}-0025-FRANCE-WCS/GetCoverage"
 LAT, LON = 43.50, 1.31  # Seysses (approximatif)
 MEMBERS = 25  # contrôle et 24 scénarios perturbés
+MIN_MEMBERS = 15  # en dessous, le réseau n'est pas enregistré
 LEADS = range(3, 37, 3)  # h
 DELAY = 4  # h : délai au bout duquel un réseau est supposé publié
 WORKERS = 3
@@ -58,33 +60,42 @@ def fetch(run, member, lead, column, key):
 
 
 def download(run, key, end):
-    """Tableau {variable: [échéance][scénario]} complet, ou None si le réseau manque ou si le temps est écoulé."""
-    todo = [(member, lead, column) for column in VARIABLES for lead in LEADS for member in range(MEMBERS)]
-    found, missing = {}, 0
+    """{variable: [échéance][scénario]} avec les scénarios reçus en entier, ou None s'il y en a moins de MIN_MEMBERS.
+    On avance scénario par scénario : si le temps manque, ceux déjà complets sont gardés."""
+    todo = [(member, lead, column) for member in range(MEMBERS) for column in VARIABLES for lead in LEADS]
+    found, tries, seen, shown = {}, Counter(), Counter(), time.monotonic()
     with ThreadPoolExecutor(WORKERS) as pool:
-        while todo:
-            if time.monotonic() > end:
-                print(f"{run:%d/%m %H} UTC : temps écoulé, {len(found)} valeurs sur {len(found) + len(todo)}")
-                return None
+        while todo and time.monotonic() < end:
             batch, todo = todo[:WORKERS], todo[WORKERS:]
             results = list(pool.map(lambda job: fetch(run, *job, key), batch))
+            codes = [status for status, _ in results]
+            seen.update(codes)
+            again = []
             for job, (status, number) in zip(batch, results):
                 if status == 200:
                     found[job] = number
-                else:
-                    todo.append(job)
-            codes = [status for status, _ in results]
+                    continue
+                tries[job] += status not in (0, 429)  # refus réseau et quota : on insiste ; autre erreur : 5 essais
+                if tries[job] < 5:
+                    again.append(job)
+            todo = again + todo
             if 401 in codes or 403 in codes:
                 raise SystemExit("PE-AROME : clé refusée ou abonnement manquant.")
-            missing += codes.count(404)
-            if missing > 20:
-                print(f"{run:%d/%m %H} UTC : pas encore publié en entier")
+            if not found and seen[404] > 20:
+                print(f"{run:%d/%m %H} UTC : pas encore publié", flush=True)
                 return None
+            if time.monotonic() - shown > 60:
+                shown = time.monotonic()
+                print(f"  {run:%d/%m %H} UTC : {len(found)} valeurs reçues, réponses {dict(seen)}", flush=True)
             if 429 in codes:
                 time.sleep(61 - time.time() % 60)
             elif 0 in codes:
-                time.sleep(0.5)
-    return {column: [[found[(member, lead, column)] for member in range(MEMBERS)] for lead in LEADS] for column in VARIABLES}
+                time.sleep(0.3)
+    whole = [member for member in range(MEMBERS) if all((member, lead, column) in found for lead in LEADS for column in VARIABLES)]
+    print(f"{run:%d/%m %H} UTC : {len(whole)} scénarios complets, réponses {dict(seen)}", flush=True)
+    if len(whole) < MIN_MEMBERS:
+        return None
+    return {column: [[found[(member, lead, column)] for member in whole] for lead in LEADS] for column in VARIABLES}
 
 
 def paris(moment):
