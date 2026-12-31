@@ -100,7 +100,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           [ -d data/modeles ] || exit 0
           git add data/modeles/
-          if [ -f data/controle.json ]; then git add data/controle.json; fi
+          for file in data/controle.json data/calme.csv; do if [ -f "$file" ]; then git add "$file"; fi; done
           git diff --cached --quiet && echo "rien de nouveau" && exit 0
           git commit -m "AROME et ARPEGE du $(date '+%Y-%m-%d %H:%M') (heure de Paris)"
           git pull --rebase
