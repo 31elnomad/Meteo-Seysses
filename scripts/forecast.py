@@ -239,6 +239,7 @@ def update_index_and_stats(hourly):
 
 LEAD_GROUPS = [("0–6 h", 0, 6), ("7–12 h", 7, 12), ("13–24 h", 13, 24), ("0–24 h", 0, 24)]
 RAIN_THRESHOLDS = (0.1, 1.0)
+DETAIL_MAX = 240  # émissions détaillées dans scores.json (30 jours)
 GUST_THRESHOLDS = (20.0, 30.0)  # km/h
 
 
@@ -305,7 +306,10 @@ def compute_scores(allf, hourly):
     leads = allf["echeance"].to_numpy()
     events = {"Rain": ("pluie", RAIN_THRESHOLDS), "GustStrength": ("rafales", GUST_THRESHOLDS)}
     scores["rafales"] = {}
-    scores["detail"] = forecast_details(allf, hourly)
+    # Le détail est limité aux émissions récentes (fichier léger) ; « terminees » liste toutes les émissions terminées
+    emissions = sorted(allf["emission"].unique())
+    scores["terminees"] = [pd.Timestamp(e).strftime("%Y-%m-%d %H") for e in emissions]
+    scores["detail"] = forecast_details(allf[allf["emission"].isin(emissions[-DETAIL_MAX:])].reset_index(drop=True), hourly)
     for column in SCORED:
         pred, obs, pers = series(allf, hourly, column)
         circular = column == WIND_ANGLE

@@ -138,7 +138,7 @@ async function init() {
     }
 
     content.append(el("h2", "Score de chaque prévision terminée"));
-    content.append(el("p", "RMSE de chaque variable sur les 24 h (modèle / persistance), puis extrêmes et cumul 24 h (prévu / observé). En vert : le meilleur des deux. Direction : écart angulaire quadratique moyen en °.", "note"));
+    content.append(el("p", "Les 240 dernières au plus. RMSE de chaque variable sur les 24 h (modèle / persistance), puis extrêmes et cumul 24 h (prévu / observé). En vert : le meilleur des deux. Direction : écart angulaire quadratique moyen en °.", "note"));
     const details = [...(scores.detail || [])].reverse();
     if (details.length) {
         const rmse = (entry, column, digits) => {
