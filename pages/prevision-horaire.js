@@ -26,19 +26,6 @@ const angleText = degrees => `${Math.round(degrees)}° (${compass(degrees)})`;
 const hasVariable = (rows, variable) => rows.some(row => Number.isFinite(row[variable.key]));
 const STAT_LEADS = [0, 1, 3, 6, 12, 18, 24];
 const RAIN_HOURS = 24; // le point H+24 ouvre l'heure suivante : le cumul porte sur H … H+23
-// Direction : couleur et taille selon la vitesse du vent (mêmes classes que la rose des vents des observations)
-const SPEED_CLASSES = [
-    { label: "< 5", min: 0, color: "#b3e5fc" },
-    { label: "5–10", min: 5, color: "#4fc3f7" },
-    { label: "10–15", min: 10, color: "#1e88e5" },
-    { label: "15–20", min: 15, color: "#43a047" },
-    { label: "20–30", min: 20, color: "#ffd23f" },
-    { label: "30–40", min: 30, color: "#ff8c1a" },
-    { label: "40–50", min: 40, color: "#e53935" },
-    { label: "> 50", min: 50, color: "#7b1fa2" }
-];
-const speedColor = speed => SPEED_CLASSES.reduce((color, c) => speed >= c.min ? c.color : color, SPEED_CLASSES[0].color);
-const speedRadius = speed => 1.5 + 4 * Math.min(1, Math.max(0, speed) / 50);
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const hourlyEl = document.getElementById("hourly");
@@ -144,38 +131,16 @@ async function attachObservations(rows) {
     rows.obs5 = days.flatMap(day => fiveCache[day] || []);
 }
 
-// Relevés 5 min : ligne blanche fine (courbes) ou points colorés selon la vitesse (direction)
+// Relevés 5 min : ligne blanche fine
 function addFiveMinutes(svg, variable, points, px, py) {
     const valid = points.filter(p => Number.isFinite(p.value));
     if (!valid.length) return;
-    if (variable.angle) {
-        valid.forEach(p => {
-            const dot = svgEl("circle", { cx: px(p.x), cy: py(p.value), r: speedRadius(p.speed), fill: speedColor(p.speed), stroke: "#252b33", "stroke-width": 0.4, opacity: "0.9" });
-            dot.append(svgEl("title", {}, `${p.label} : ${angleText(p.value)}, vent ${p.speed.toFixed(1)} km/h`));
-            svg.append(dot);
-        });
-    } else {
-        svg.append(svgEl("polyline", { points: valid.map(p => `${px(p.x)},${py(p.value)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 1, opacity: "0.8", "stroke-linejoin": "round" }));
-    }
+    svg.append(svgEl("polyline", { points: valid.map(p => `${px(p.x)},${py(p.value)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 1, opacity: "0.8", "stroke-linejoin": "round" }));
 }
 
 function fivePoints(variable, obs5, toX) {
     return obs5.map(o => ({ x: toX(variable.bars ? o.t - 1800000 : o.t), value: o[variable.key], speed: o.WindStrength, label: new Date(o.t).toTimeString().slice(0, 5) }))
         .filter(p => p.x !== null && (!variable.angle || Number.isFinite(p.speed)));
-}
-
-function speedLegend() {
-    const legend = el("div", undefined, "speed-legend");
-    SPEED_CLASSES.forEach(c => {
-        const item = el("span", `${c.label} km/h`);
-        const dot = el("i");
-        dot.style.cssText = `display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;background:${c.color}`;
-        item.prepend(dot);
-        item.style.cssText = "margin-right:8px;white-space:nowrap;display:inline-block";
-        legend.append(item);
-    });
-    legend.style.cssText = "font-size:11px;color:#b7c0ca;margin:2px 0";
-    return legend;
 }
 
 // Graduations rondes (pas de 1, 2 ou 5 × 10^n) qui encadrent les valeurs
@@ -268,7 +233,52 @@ function chart(variable, rows) {
     });
     const card = el("article", undefined, "chart");
     card.append(el("h3", `${variable.label} (${variable.unit})`), svg);
-    if (variable.angle && five.length) card.append(speedLegend());
+    return card;
+}
+
+// Direction du vent : une ligne de flèches par source, sans superposition ni saut entre 360° et 0°.
+// La flèche montre où va le vent : vers le bas = vent de nord. sources : [{ label, color, angles: [{ at, angle, title }] }]
+function arrowChart(title, sources, columns, hourLabels) {
+    const width = 420, left = 66, right = 6, top = 6, row = sources.length > 6 ? 19 : 32;
+    const height = top + sources.length * row + 24, slot = (width - left - right) / columns, size = Math.min(slot * 0.92, row * 0.72, 15);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${title} : flèches heure par heure` });
+    const px = at => left + (at + 0.5) * slot;
+    hourLabels.forEach(([at, text]) => svg.append(svgEl("line", { x1: px(at), x2: px(at), y1: top, y2: height - 22, stroke: "#3b4652", "stroke-width": 0.5 }),
+        svgEl("text", { x: px(at), y: height - 7, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, text)));
+    sources.forEach(({ label, color, angles, observed }, i) => {
+        const y = top + (i + 0.5) * row;
+        if (observed) svg.prepend(svgEl("rect", { x: 0, y: y - row / 2, width, height: row, fill: "#3a434d" }));
+        svg.append(svgEl("text", { x: 4, y: y + 4, "font-size": sources.length > 6 ? 11 : 13, fill: color }, label));
+        angles.forEach(({ at, angle, title: text }) => {
+            // dessin pour un vent de nord (vers le bas), puis rotation
+            const h = size / 2, arrow = svgEl("path", { d: `M0 ${-h} L0 ${h} M${-h * 0.5} ${h * 0.35} L0 ${h} L${h * 0.5} ${h * 0.35}`, transform: `translate(${px(at)} ${y}) rotate(${angle})`,
+                fill: "none", stroke: color, "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" });
+            arrow.append(svgEl("title", {}, `${text} : ${label} ${angleText(angle)}`));
+            svg.append(arrow);
+        });
+        if (!angles.length) svg.append(svgEl("text", { x: left + 4, y: y + 4, "font-size": 11, fill: "#b7c0ca" }, "pas de données"));
+    });
+    const card = el("article", undefined, "chart");
+    card.append(el("h3", title), svg, el("p", "La flèche montre où va le vent : ↓ vent de nord, → vent d'ouest, ↑ vent de sud, ← vent d'est. Pas de flèche observée quand le vent est trop faible.", "note"));
+    return card;
+}
+
+// Écart moyen (0 à 180°) entre une source et les observations, aux heures observées
+function meanGap(angles, observed) {
+    const seen = new Map(observed.map(({ at, angle }) => [at, angle]));
+    const gaps = angles.filter(({ at }) => seen.has(at)).map(({ at, angle }) => Math.abs(((angle - seen.get(at) + 540) % 360) - 180));
+    return gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null;
+}
+
+function directionChart(rows) {
+    const angles = (list, value) => list.map((item, at) => ({ at, angle: value(item), title: rows[at].heure })).filter(item => Number.isFinite(item.angle));
+    const observed = angles(rows, row => row.obs ? row.obs.WindAngle : null);
+    const forecasts = [{ label: "V1.1", color: FORECAST_COLOR, angles: angles(rows, row => row.WindAngle) },
+        ...rows.models.filter(model => !hiddenModels.has(model.key)).map(model => ({ label: model.label, color: model.color, angles: angles(model.rows, row => row.WindAngle) }))];
+    const card = arrowChart("Direction du vent", [{ label: "Observé", color: "#ffffff", angles: observed, observed: true }, ...forecasts], rows.length,
+        rows.map((row, i) => [i, `${row.heure.slice(11, 13)} h`]).filter(([i]) => i % 3 === 0));
+    const gaps = forecasts.map(source => [source.label, meanGap(source.angles, observed)]).filter(([, gap]) => gap !== null);
+    if (gaps.length) card.append(el("p", `Écart moyen avec les observations (${observed.length} h) : ${gaps.map(([label, gap]) => `${label} ${Math.round(gap)}°`).join(" · ")}`, "note"));
     return card;
 }
 
@@ -412,7 +422,7 @@ async function showForecast(path) {
     addRainTotals(rows);
     const shown = VARIABLES.filter(variable => hasVariable(rows, variable));
     const format = (v, value) => v.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(v.digits);
-    const redraw = () => chartsEl.replaceChildren(...shown.map(variable => chart(variable, rows)), rainTotalChart(rows));
+    const redraw = () => chartsEl.replaceChildren(...shown.map(variable => variable.angle ? directionChart(rows) : chart(variable, rows)), rainTotalChart(rows));
     showSeries(rows, redraw);
     redraw();
     tableEl.replaceChildren(dataTable(
@@ -517,6 +527,13 @@ async function showBalance(paths) {
 const RUN_COLORS = Array.from({ length: 16 }, (_, i) => `hsl(${Math.round(i * 22)}, 80%, 60%)`);
 
 function dayChart(variable, runs, observed, day, obs5 = []) {
+    if (variable.angle) {
+        const angles = list => list.filter(p => Number.isFinite(p.angle)).map(p => ({ at: p.hour, angle: p.angle, title: `${p.hour} h` }));
+        return arrowChart("Direction du vent", [
+            { label: "Observé", color: "#ffffff", angles: angles(Object.entries(observed).map(([hour, o]) => ({ hour: Number(hour), angle: o.WindAngle }))), observed: true },
+            ...runs.map((run, i) => ({ label: run.label, color: RUN_COLORS[i % RUN_COLORS.length], angles: angles(run.points.map(p => ({ hour: p.hour, angle: p.WindAngle }))) }))
+        ], 24, [0, 3, 6, 9, 12, 15, 18, 21].map(hour => [hour, `${hour} h`]));
+    }
     const width = 420;
     const height = 220;
     const margin = { top: 14, right: 12, bottom: 28, left: 46 };
@@ -551,8 +568,6 @@ function dayChart(variable, runs, observed, day, obs5 = []) {
                 bar.append(svgEl("title", {}, `${run.label} — ${p.hour} h : ${p[variable.key]} mm`));
                 svg.append(bar);
             });
-        } else if (variable.angle) {
-            points.forEach(p => svg.append(svgEl("circle", { cx: px(p.hour), cy: py(p[variable.key]), r: 2, fill: color })));
         } else {
             svg.append(svgEl("polyline", { points: points.map(p => `${px(p.hour)},${py(p[variable.key])}`).join(" "), fill: "none", stroke: color, "stroke-width": 1.6 }));
         }
@@ -560,14 +575,11 @@ function dayChart(variable, runs, observed, day, obs5 = []) {
     const observedHours = Object.entries(observed).filter(([, o]) => Number.isFinite(o[variable.key])).map(([hour, o]) => ({ hour: Number(hour), value: o[variable.key] }));
     if (variable.bars) {
         observedHours.forEach(({ hour, value }) => svg.append(svgEl("circle", { cx: px(hour), cy: py(value), r: 2.5, fill: "#fff" })));
-    } else if (variable.angle) {
-        observedHours.forEach(({ hour, value }) => svg.append(svgEl("circle", { cx: px(hour), cy: py(value), r: 3, fill: "none", stroke: "#fff", "stroke-width": 1.5 })));
     } else if (observedHours.length) {
         svg.append(svgEl("polyline", { points: observedHours.map(o => `${px(o.hour)},${py(o.value)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 2.5 }));
     }
     addFiveMinutes(svg, variable, five, px, py);
     card.append(svg);
-    if (variable.angle && five.length) card.append(speedLegend());
     return card;
 }
 
@@ -601,7 +613,7 @@ async function showDay(day, index) {
     }));
     const obsItem = el("span", "Observations", "legend-item");
     obsItem.style.setProperty("--c", "#fff");
-    const fiveItem = el("span", "Relevés toutes les 5 min (direction : couleur selon la vitesse du vent)", "legend-item");
+    const fiveItem = el("span", "Relevés toutes les 5 min", "legend-item");
     fiveItem.style.setProperty("--c", "#bbb");
     dayLegendEl.append(obsItem, fiveItem);
 }
