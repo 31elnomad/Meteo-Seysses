@@ -221,6 +221,7 @@
         monthEl.append(...months.map(month => new Option(`${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`, month)));
         runEl.append(new Option("Tous", ""), ...["00", "03", "06", "09", "12", "15", "18", "21"].map(run => new Option(`${run} h`, run)));
         fillVariables();
+        byId("matrix-menus").hidden = false;
         viewEl.addEventListener("change", () => { fillVariables(); show(); });
         [variableEl, monthEl, runEl].forEach(select => select.addEventListener("change", show));
         let width = window.innerWidth;
