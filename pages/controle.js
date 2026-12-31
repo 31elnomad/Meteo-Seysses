@@ -176,12 +176,87 @@
         byId("charts").replaceChildren(...nodes);
     }
 
+    // --- vent par direction ---
+    const SECTORS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"], FEW = 10; // moins de 10 heures : pas de valeur
+    // Moyennes par direction sur des mois : [heures, vent station, vent AROME, rafales station, rafales AROME], null s'il y a trop peu d'heures
+    const averages = months => SECTORS.map((_, i) => {
+        const sums = months.reduce((total, rows) => total.map((value, k) => value + rows[i][k]), [0, 0, 0, 0, 0]);
+        return sums[0] < FEW ? null : [sums[0], ...sums.slice(1).map(value => value / sums[0])];
+    });
+
+    // Rose : la distance au centre est la vitesse moyenne, une ligne pour la station et une pour AROME
+    function rose(title, sectors, own, other) {
+        const box = el("div", undefined, "box"), size = 300, center = size / 2, radius = 112;
+        const top = Math.max(...sectors.filter(Boolean).map(row => Math.max(row[own], row[other]))), step = [2, 5, 10, 20].find(value => top / value <= 4) || 25, rings = Math.ceil(top / step);
+        // Direction et vitesse -> position ; le nord est en haut
+        const point = (i, value) => { const angle = i * Math.PI / 4, length = value / (rings * step) * radius; return [center + length * Math.sin(angle), center - length * Math.cos(angle)]; };
+        const svg = svgEl("svg", { viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": title });
+        for (let ring = 1; ring <= rings; ring++) svg.append(svgEl("circle", { cx: center, cy: center, r: ring / rings * radius, fill: "none", stroke: GRID, "stroke-width": 0.8 }));
+        SECTORS.forEach((name, i) => {
+            const [x, y] = point(i, rings * step), [tx, ty] = point(i, rings * step * 1.13);
+            svg.append(svgEl("line", { x1: center, y1: center, x2: x, y2: y, stroke: GRID, "stroke-width": 0.6 }), svgEl("text", { x: tx, y: ty + 4, "text-anchor": "middle", "font-size": 13, fill: "#e6e6e6" }, name));
+        });
+        [[other, "#4da3ff", "AROME"], [own, "#ffffff", "Station"]].forEach(([column, color, name]) => {
+            const points = sectors.map((row, i) => row && point(i, row[column]));
+            // la courbe ne se ferme que si toutes les directions ont une valeur ; sinon on ne relie que les voisines
+            if (points.every(Boolean)) svg.append(svgEl("polygon", { points: points.map(p => p.join(",")).join(" "), fill: color, "fill-opacity": 0.15, stroke: color, "stroke-width": 2 }));
+            else points.forEach((p, i) => { const next = points[(i + 1) % 8]; if (p && next) svg.append(svgEl("line", { x1: p[0], y1: p[1], x2: next[0], y2: next[1], stroke: color, "stroke-width": 2 })); });
+            points.forEach((p, i) => { if (p) { const dot = svgEl("circle", { cx: p[0], cy: p[1], r: 3.5, fill: color }); dot.append(svgEl("title", {}, `${name}, vent de ${SECTORS[i]} : ${number(sectors[i][column], 1)} km/h`)); svg.append(dot); } });
+        });
+        for (let ring = 1; ring <= rings; ring++) svg.append(svgEl("text", { x: center + ring / rings * radius * Math.sin(Math.PI / 8) + 2, y: center - ring / rings * radius * Math.cos(Math.PI / 8) + 4, "font-size": 11, fill: TEXT }, ring * step));
+        const legend = el("div", undefined, "legend");
+        [["Station", "#ffffff"], ["AROME", "#4da3ff"]].forEach(([name, color]) => { const item = el("span", name); item.style.setProperty("--c", color); legend.append(item); });
+        box.append(el("h3", title), svg, legend);
+        return box;
+    }
+
+    // Tableau : part du vent d'AROME mesurée par la station, sur la période et sur toutes les données
+    function shares(sectors, usual, own, other, title, whole) {
+        const box = el("div", undefined, "box"), table = el("table"), head = el("tr"), share = row => row ? row[own] / row[other] * 100 : null;
+        // Une case de pourcentage
+        const cell = value => el("td", value === null ? "—" : `${number(value, 0)} %`);
+        ["Vent de", "Heures", "Station / AROME", ...(whole ? [] : ["D'habitude"])].forEach(name => head.append(el("th", name)));
+        table.append(head, ...SECTORS.map((name, i) => {
+            const row = el("tr");
+            row.append(el("td", name), el("td", sectors[i] ? sectors[i][0].toLocaleString("fr-FR") : `< ${FEW}`), cell(share(sectors[i])), ...(whole ? [] : [cell(share(usual[i]))]));
+            return row;
+        }));
+        box.append(el("h3", title), table);
+        return box;
+    }
+
+    // Section « Vent par direction » : menu des périodes, roses et tableaux
+    function showDirections(data, journal) {
+        const select = byId("wind-period"), months = Object.keys(data), years = [...new Set(months.map(month => month.slice(0, 4)))];
+        // périodes : tout, chaque année, puis avant et après chaque intervention datée au mois ou au jour près
+        const periods = [["Toutes les données", () => true], ...years.map(year => [year, month => month.startsWith(year)])];
+        journal.filter(({ date }) => date.length >= 7).forEach(({ date }) => {
+            const month = date.slice(0, 7), n = journal.findIndex(entry => entry.date === date) + 1;
+            const same = months.filter(item => item >= month).map(item => item.slice(5)); // mêmes mois, les années d'avant
+            if (!same.length) return;
+            periods.push([`Depuis ${monthName(month)} (journal n° ${n})`, item => item >= month]);
+            if (same.length < 12) periods.push([`Avant ${monthName(month)}, mêmes mois`, item => item < month && same.includes(item.slice(5))]);
+        });
+        select.replaceChildren(...periods.map(([name], i) => new Option(name, i)));
+        const usual = averages(Object.values(data));
+        // Affiche la période choisie
+        const show = () => {
+            const i = Number(select.value), sectors = averages(months.filter(periods[i][1]).map(month => data[month]));
+            if (!sectors.some(Boolean)) { byId("roses").replaceChildren(el("p", "Pas assez d'heures de vent sur cette période.", "note")); return; }
+            const pair = el("div", undefined, "pair");
+            pair.append(rose("Vent moyen (km/h)", sectors, 1, 2), rose("Rafales (km/h)", sectors, 3, 4), shares(sectors, usual, 1, 2, "Vent moyen", i === 0), shares(sectors, usual, 3, 4, "Rafales", i === 0));
+            byId("roses").replaceChildren(pair, el("p", `Moyenne des heures où AROME prévoit au moins 5 km/h. AROME donne le vent à 10 m en terrain dégagé : la station mesure toujours moins. Ce qui compte, c'est une direction beaucoup plus basse que les autres, ou qui change après une intervention. « D'habitude » : toutes les données depuis janvier 2024.`, "note"));
+        };
+        select.addEventListener("change", show);
+        show();
+    }
+
     // Point de départ : charge le fichier et remplit la page
     async function init() {
         const [response, journal] = await Promise.all([fetch("../data/controle.json", { cache: "no-cache" }),
             fetch("../data/journal.json", { cache: "no-cache" }).then(answer => answer.ok ? answer.json() : []).catch(() => [])]);
         if (!response.ok) throw new Error("Le contrôle des capteurs n'est pas encore disponible.");
-        const { jour, capteurs, alertes, mois } = await response.json(), select = byId("sensor");
+        const { jour, capteurs, alertes, mois, secteurs } = await response.json(), select = byId("sensor");
         const good = capteurs.filter(sensor => sensor.etat === "ok").length;
         byId("status").textContent = `${good} contrôles sur ${capteurs.length} sont bons. Dernière journée contrôlée : ${french(jour)}.`;
         byId("content").hidden = false;
@@ -193,6 +268,7 @@
         const show = () => showCharts(capteurs.find(({ cle }) => cle === select.value), mois[select.value], alertes.filter(({ cle }) => cle === select.value));
         select.addEventListener("change", show);
         show();
+        if (secteurs) showDirections(secteurs, journal);
     }
     init().catch(error => { byId("status").textContent = error.message; });
 })();

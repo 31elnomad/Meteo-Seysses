@@ -62,7 +62,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `modeles/passages/` | Réseaux complets d'AROME et d'ARPEGE, avec les niveaux d'altitude |
 | `modeles/pe-arome/`, `modeles/arome-pi/` | Un fichier par réseau, nommé par son heure de départ (UTC, « Z ») |
 | `modeles/historique/` | AROME et ARPEGE heure par heure, de fin 2023 à novembre 2026, pour le contrôle des capteurs |
-| `controle.json` | État des capteurs, alertes et suivi mensuel |
+| `controle.json` | État des capteurs, alertes, suivi mensuel et vent par direction |
 | `calme.csv` | Part des heures calmes de chaque jour selon AROME, pour le graphique « Vent faible » |
 | `journal.json` | Interventions sur la station (piles, abri…), écrites à la main |
 
