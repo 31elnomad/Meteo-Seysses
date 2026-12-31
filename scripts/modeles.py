@@ -61,9 +61,9 @@ def download(run, model, names=HOURLY):
         time.sleep(10 * (attempt + 1))
 
 
-def convert(table, issue):
+def convert(table, issue, points=fc.POINTS):
     """Mêmes grandeurs que la station : l'heure H couvre [H, H+1[."""
-    hours = pd.date_range(to_utc(issue), periods=fc.POINTS + 1, freq="h")
+    hours = pd.date_range(to_utc(issue), periods=points + 1, freq="h")
     t = table.reindex(hours)
     angle = np.radians(t["wind_direction_10m"])
     t["u"], t["v"] = t["wind_speed_10m"] * np.sin(angle), t["wind_speed_10m"] * np.cos(angle)
@@ -77,8 +77,8 @@ def convert(table, issue):
 
     out = pd.DataFrame({
         "emission": issue.strftime("%Y-%m-%d %H:%M"),
-        "heure": pd.date_range(issue, periods=fc.POINTS, freq="h").strftime("%Y-%m-%d %H:%M"),
-        "echeance": range(fc.POINTS),
+        "heure": pd.date_range(issue, periods=points, freq="h").strftime("%Y-%m-%d %H:%M"),
+        "echeance": range(points),
         "Temperature": mean("temperature_2m"), "Humidity": mean("relative_humidity_2m"),
         "Pressure": mean("pressure_msl"), "WindStrength": mean("wind_speed_10m"),
         "GustStrength": after("wind_gusts_10m"), "Rain": after("precipitation"),
@@ -90,14 +90,14 @@ def convert(table, issue):
     return out
 
 
-def fetch(name, issue):
+def fetch(name, issue, points=fc.POINTS):
     """Prévision du dernier passage disponible à l'émission ; à défaut, d'un des deux passages précédents."""
     model = MODELS[name]
     last = (to_utc(issue) - pd.Timedelta(hours=model["delay"])).floor(f"{model['step']}h")
     for back in range(3):
         run = last - pd.Timedelta(hours=back * model["step"])
         table = download(run, model["id"])
-        result = convert(table, issue) if table is not None else None
+        result = convert(table, issue, points) if table is not None else None
         if result is not None:
             result.insert(1, "passage", run.strftime("%Y-%m-%d %H:%M UTC"))
             return result
