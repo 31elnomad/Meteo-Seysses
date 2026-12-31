@@ -63,16 +63,24 @@
         }))).filter(Boolean);
         show("alerte", "⚠️ Données en retard", late);
     }
+    // Modules dont la pile est à 15 % ou moins au dernier relevé (data/modules.csv)
+    async function lowBatteries() {
+        try {
+            const rows = (await (await get("modules.csv")).text()).trim().split(/\r?\n/).slice(1).map(line => line.split(","));
+            return rows.filter(([date, , battery]) => date === last(rows)[0] && battery !== "" && Number(battery) <= 15).map(([, name, battery]) => ({ name, battery }));
+        } catch { return []; } // pas encore de relevé
+    }
     // Capteurs en alerte d'après le contrôle de la nuit
     async function checkSensors() {
         try {
             const { capteurs } = await (await get("controle.json")).json(), found = capteurs.filter(sensor => sensor.texte);
+            const batteries = (await lowBatteries()).map(({ name, battery }) => `${name} : pile à ${battery} %`), lines = [...batteries, ...found.map(sensor => sensor.texte)];
             const link = document.createElement("a");
             link.href = SENSORS_PAGE;
             link.textContent = "Voir le contrôle des capteurs";
             link.style.color = "#8ecbff";
             if (location.pathname.endsWith("/capteurs.html")) return; // la page le dit déjà
-            show("alerte-capteurs", found.length > 1 ? "⚠️ Capteurs à vérifier" : "⚠️ Capteur à vérifier", found.length ? [...found.map(sensor => sensor.texte), link] : []);
+            show("alerte-capteurs", lines.length > 1 ? "⚠️ Capteurs à vérifier" : "⚠️ Capteur à vérifier", lines.length ? [...lines, link] : []);
         } catch { /* pas encore de contrôle, ou réseau coupé */ }
     }
     // Affiche, met à jour ou retire un bandeau
