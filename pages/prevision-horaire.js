@@ -334,6 +334,9 @@ function dayBalance(rows) {
     };
 }
 
+// Bilan limité aux émissions récentes : chaque prévision est un fichier à télécharger
+const BALANCE_MAX = 80;
+
 async function showBalance(paths) {
     const balances = [];
     for (const path of paths) {
@@ -360,7 +363,7 @@ async function showBalance(paths) {
         { key: "gust", label: "Rafale maximale", unit: "km/h", digits: 1 }
     ];
     const average = values => values.reduce((a, b) => a + b, 0) / values.length;
-    balanceEl.append(el("p", `${balances.length} prévisions de 24 h entièrement observées. Erreur = prévu − observé.`, "note"));
+    balanceEl.append(el("p", `${balances.length} prévisions de 24 h entièrement observées, parmi les ${BALANCE_MAX} dernières émissions. Erreur = prévu − observé.`, "note"));
     balanceEl.append(dataTable(
         ["Variable", "Prévu moyen", "Observé moyen", "Biais", "Erreur moyenne absolue", "Écart max."],
         metrics.map(metric => {
@@ -489,7 +492,8 @@ async function showDay(day, index) {
 async function loadFinished() {
     const response = await fetch(`${FORECAST_ROOT}/scores.json`, { cache: "no-cache" });
     if (!response.ok) return new Set();
-    const { detail = [] } = await response.json();
+    const { detail = [], terminees } = await response.json();
+    if (terminees) return new Set(terminees);
     return new Set(detail.map(item => `${item.emission.slice(0, 10)} ${item.emission.slice(11, 13)}`));
 }
 
@@ -502,7 +506,7 @@ async function init() {
     const sorted = [...index].sort().reverse();
     const finished = await loadFinished();
     const current = document.createElement("optgroup");
-    current.label = "En cours";
+    current.label = "En cours ou observations incomplètes";
     const archives = document.createElement("optgroup");
     archives.label = "Archives (prévisions terminées)";
     sorted.forEach(path => {
@@ -525,7 +529,7 @@ async function init() {
     hourlyStatus.textContent = "";
     const statsResponse = await fetch(`${FORECAST_ROOT}/stats.json`, { cache: "no-cache" });
     if (statsResponse.ok) showStats(await statsResponse.json());
-    await showBalance(sorted.slice().reverse());
+    await showBalance(sorted.slice(0, BALANCE_MAX).reverse());
 }
 
 init().catch(error => { hourlyStatus.textContent = error.message; });

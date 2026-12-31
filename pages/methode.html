@@ -169,7 +169,7 @@
     </table>
 
     <h2 id="exemples">Mise en place et exemples</h2>
-    <p><strong>Date de mise en place :</strong> les prévisions horaires ont été mises en service le <strong>27/12/2026</strong>. Les émissions du <strong>20/12/2026</strong> au 27/12/2026 ont été reconstituées après coup (rétroactives) avec les seules données disponibles avant chaque heure d'émission ; l'automatisation toutes les 3 heures date du 28/12/2026. Les scores ne couvrent donc qu'un historique très court.</p>
+    <p><strong>Date de mise en place :</strong> les prévisions horaires ont été mises en service le <strong>27/12/2026</strong>. Les émissions du <strong>01/01/2026</strong> au 27/12/2026 ont été reconstituées après coup (rétroactives) avec les seules données disponibles avant chaque heure d'émission ; l'automatisation toutes les 3 heures date du 28/12/2026. Les 25 émissions sans observation juste avant (absence de données du 23 au 26/08/2026, passage à l'heure d'été) n'existent pas. Les scores portent donc surtout sur des prévisions reconstituées.</p>
     <p>Exemples : les dernières prévisions terminées, comparées aux observations.</p>
     <div id="exemples-prevision">Chargement…</div>
     <script>
@@ -192,7 +192,7 @@
       <li>Le modèle est <strong>linéaire</strong> et ne voit que la station : il ne connaît ni les fronts qui approchent, ni les cartes météo. Au-delà de 12 à 24 h, il ne fait guère mieux que la persistance.</li>
       <li>Les rafales fortes sont rares et sous-estimées par une régression qui tend vers la moyenne ; la direction n'est bien prévue qu'à courte échéance, car elle est surtout stable d'une heure à l'autre.</li>
       <li>La pluie est le point faible : le modèle tend à lisser vers de petites valeurs et sous-estime les fortes pluies, ce que montrent le biais et le taux de détection pour les seuils élevés.</li>
-      <li>Les scores portent sur un historique court de prévisions archivées : ils gagneront en fiabilité avec le temps.</li>
+      <li>Les scores portent sur une seule année, 2026, reconstituée pour l'essentiel : une autre année pourrait donner des résultats différents.</li>
     </ul>
     <p>Pistes d'amélioration : données d'autres stations, radar, prévisions de modèles numériques comme variables explicatives, modèle de pluie en deux étapes (occurrence puis quantité), arbres boostés.</p>
   </main>
