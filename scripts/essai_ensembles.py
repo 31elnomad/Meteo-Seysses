@@ -28,37 +28,33 @@ def get(path, show=300):
     return code, body
 
 
-print("== quota et découpage, PE-AROME")
+import concurrent.futures as cf
+from collections import Counter
 S = "pearome/1.0/wcs/MF-NWP-HIGHRES-PEARO{m}-0025-FRANCE-WCS"
 T = "TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___2026-12-31T09.00.00Z"
-forms = ["&subset=time(2026-12-31T12:00:00Z)&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)",
-         "&subset=time(10800)&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)",
-         "&subset=time(2026-12-31T12:00:00Z)&subset=height(2)&subset=long(1.3)&subset=lat(43.5)",
-         "&subset=time(2026-12-31T12:00:00Z,2026-12-31T18:00:00Z)&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)",
-         "&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)"]
-wait = 0
-for form in forms:
-    for attempt in range(6):
-        code, body = get(f"{S.format(m='001')}/GetCoverage?service=WCS&version=2.0.1&coverageid={T}{form}&format=application%2Fwmo-grib", 700)
-        if code == 200:
-            print("     ", form, "->", body[:4], "messages", body.count(b"GRIB"))
-            break
-        time.sleep(20)
-print("== rafale d'appels : combien passent ?")
-import concurrent.futures as cf
-def one(k):
-    r = urllib.request.Request(f"{BASE}/{S.format(m='%03d' % (k % 25))}/GetCoverage?service=WCS&version=2.0.1&coverageid={T}&subset=time(2026-12-31T{12 + k // 25}:00:00Z)&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)&format=application%2Fwmo-grib", headers={"apikey": KEY})
+jobs = [(m, h) for h in range(12, 24) for m in range(25)]
+def one(job):
+    m, h = job
+    r = urllib.request.Request(f"{BASE}/{S.format(m='%03d' % m)}/GetCoverage?service=WCS&version=2.0.1&coverageid={T}&subset=time(2026-12-31T{h}:00:00Z)&subset=height(2)&subset=long(1.2,1.4)&subset=lat(43.4,43.6)&format=application%2Fwmo-grib", headers={"apikey": KEY})
     try:
         with urllib.request.urlopen(r, timeout=60) as x:
-            return x.status, len(x.read())
+            return x.status, x.read()
     except urllib.error.HTTPError as e:
-        return e.code, 0
+        return e.code, e.read()
     except OSError as e:
-        return str(e)[:40], 0
-for workers in (1, 4):
-    time.sleep(60)
-    t = time.time()
+        return "refus réseau", b""
+done, k = [], 0
+for minute, workers in enumerate((1, 1, 1, 2, 2, 5)):
+    time.sleep(61 - time.time() % 60)  # début de la minute suivante
+    start, codes = time.time(), Counter()
     with cf.ThreadPoolExecutor(workers) as pool:
-        out = list(pool.map(one, range(60)))
-    from collections import Counter
-    print(workers, "en parallèle :", Counter(c for c, _ in out), "en", round(time.time() - t, 1), "s", [n for _, n in out[:6]])
+        while time.time() - start < 50 and k < len(jobs):
+            batch = jobs[k:k + workers]
+            out = list(pool.map(one, batch))
+            codes.update(c for c, _ in out)
+            done += [j for j, (c, _) in zip(batch, out) if c == 200]
+            if any(c == 429 for c, _ in out):
+                break
+            k += workers
+    print(f"minute {minute}, {workers} à la fois : {dict(codes)} en {time.time() - start:.0f} s")
+print("réussis :", len(done), done[:30])
