@@ -1,0 +1,38 @@
+name: AROME-PI
+
+on:
+  schedule:
+    # un réseau par heure, publié environ 40 min après son départ ; le second passage rattrape un retard
+    - cron: "43,58 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arome-pi
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas
+      - run: python scripts/arome_pi.py
+      - name: Enregistrer dans le dépôt
+        run: |
+          [ -d data/modeles/arome-pi ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/modeles/arome-pi
+          git diff --cached --quiet && echo "rien de nouveau" && exit 0
+          git commit -m "AROME-PI du $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M') (heure de Paris)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
