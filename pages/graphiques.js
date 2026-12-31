@@ -1510,6 +1510,91 @@ const ALERT_COLOR = "#ff8c1a";
 const SENSOR_NAMES = { T: "Température", A: "Température de l'après-midi", N: "Température de la nuit", C: "Vent faible", H: "Humidité", P: "Pression", W: "Vent moyen", G: "Rafales", D: "Direction du vent", R: "Pluie" };
 const SERIES_SENSORS = { Temperature: ["T", "A", "N"], Humidity: ["H"], Pressure: ["P"], WindStrength: ["W", "C", "G"] };
 
+let calmPromise = null;
+// Part des heures calmes de chaque jour selon AROME (data/calme.csv), chargée une seule fois : date -> %
+const loadCalm = () => calmPromise ||= fetch(`${DATA_ROOT}/calme.csv`, { cache: "no-cache" }).then(response => response.ok ? response.text() : "").then(text => new Map(parseCsv(text).map(row => [row.date, row.calme]))).catch(() => new Map());
+
+// Regroupe les jours affichés : un par un, par semaine au-delà de deux mois, ou par mois ; indices du premier et du dernier jour
+function lowWindBins(dates, period) {
+    if (period !== "annuel") {
+        const size = dates.length > 62 ? 7 : 1;
+        return Array.from({ length: Math.ceil(dates.length / size) }, (_, i) => [i * size, Math.min(dates.length, (i + 1) * size) - 1]);
+    }
+    return [...new Set(dates.map(date => date.slice(0, 7)))].map(month => [dates.findIndex(date => date.startsWith(month)), dates.findLastIndex(date => date.startsWith(month))]);
+}
+
+// Vent faible : part des relevés à 0 ou 1 km/h (barres), et part des heures calmes selon AROME (points)
+function lowWindData(dates, dailyRows, calm, period) {
+    return lowWindBins(dates, period).map(([from, to]) => {
+        const wind = dailyRows.slice(from, to + 1).flatMap(rows => finiteValues(rows || [], "WindStrength"));
+        const still = dates.slice(from, to + 1).map(date => calm.get(date)).filter(Number.isFinite);
+        const full = date => date.split("-").reverse().join("/");
+        return {
+            from, to, label: period === "annuel" ? monthLabel(dates[from].slice(0, 7)) : from === to ? full(dates[from]) : `${full(dates[from])} au ${full(dates[to])}`,
+            low: wind.length ? wind.filter(value => value <= 1).length / wind.length * 100 : null,
+            calm: still.length ? still.reduce((sum, value) => sum + value, 0) / still.length : null
+        };
+    });
+}
+
+// Dessine ce graphique ; les barres vides sous des points hauts signalent un anémomètre à vérifier
+function createLowWindChart(dates, data, period) {
+    const width = chartWidth(), height = 230, margin = isNarrow() ? { top: 16, right: 14, bottom: 36, left: 42 } : { top: 16, right: 20, bottom: 42, left: 58 };
+    const plotWidth = width - margin.left - margin.right, plotHeight = height - margin.top - margin.bottom;
+    const card = document.createElement("article"), heading = document.createElement("h2"), legend = document.createElement("div");
+    card.className = "chart-card";
+    heading.textContent = "Vent faible (% du temps)";
+    legend.className = "legend";
+    for (const [label, color, dot] of [["Station : relevés à 0 ou 1 km/h", "#4d8fc4", false], ["AROME : heures sous 5 km/h", "#ffffff", true]].slice(0, data.some(bin => Number.isFinite(bin.calm)) ? 2 : 1)) {
+        const item = document.createElement("span"), swatch = document.createElement("i");
+        swatch.style.cssText = dot ? `width:9px;height:9px;border-radius:50%;background:${color}` : `width:10px;height:12px;background:${color}`;
+        item.append(swatch, document.createTextNode(label));
+        legend.append(item);
+    }
+    card.append(heading, legend);
+    const values = data.flatMap(bin => [bin.low, bin.calm]).filter(Number.isFinite);
+    if (!data.some(bin => Number.isFinite(bin.low))) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Aucun relevé de vent disponible pour cette période.";
+        card.append(empty);
+        return card;
+    }
+    const maximum = Math.max(20, Math.ceil(Math.max(...values) / 20) * 20), days = dates.length;
+    // Position verticale d'un pourcentage
+    const y = value => margin.top + (1 - value / maximum) * plotHeight;
+    // Bords gauche et droit d'une barre ; en vue par mois, toutes les cases ont la même largeur
+    const edges = (bin, i) => (period === "annuel" ? [i / data.length, (i + 1) / data.length] : [bin.from / days, (bin.to + 1) / days]).map(share => margin.left + share * plotWidth);
+    const svg = element("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Part du temps avec un vent faible, à la station et selon AROME" });
+    svg.plot = { left: margin.left, top: margin.top, width: plotWidth, height: plotHeight };
+    for (let tick = 0; tick <= maximum; tick += maximum > 60 ? 20 : 10) {
+        svg.append(element("line", { x1: margin.left, y1: y(tick), x2: width - margin.right, y2: y(tick), class: "grid-line" }), element("text", { x: margin.left - 8, y: y(tick) + 4, "text-anchor": "end", class: "axis-label" }, String(tick)));
+    }
+    const short = data.map(bin => ({ label: period === "annuel" ? bin.label : dates[0].slice(0, 7) === dates[days - 1].slice(0, 7) ? dates[bin.from].slice(8) : `${dates[bin.from].slice(8)}/${dates[bin.from].slice(5, 7)}` }));
+    axisLabels(short, period, plotWidth).forEach(({ index, text }) => {
+        const [left, right] = edges(data[index], index);
+        svg.append(element("text", { x: (left + right) / 2, y: height - 12, "text-anchor": "middle", class: "axis-label" }, text));
+    });
+    data.forEach((bin, i) => {
+        const [left, right] = edges(bin, i), gap = (right - left) * 0.12, title = `${bin.label} — station : ${formatCell(bin.low, 0)} % ; AROME : ${formatCell(bin.calm, 0)} %`;
+        if (Number.isFinite(bin.low)) {
+            const bar = element("rect", { x: left + gap, y: Math.min(y(bin.low), y(0) - 1), width: right - left - 2 * gap, height: Math.max(1, y(0) - y(bin.low)), fill: "#4d8fc4" });
+            bar.append(element("title", {}, title));
+            svg.append(bar);
+        }
+        if (Number.isFinite(bin.calm)) {
+            const dot = element("circle", { cx: (left + right) / 2, cy: y(bin.calm), r: Math.min(3.8, Math.max(2.2, (right - left) / 3)), fill: "#ffffff", stroke: "#1b1f24", "stroke-width": 1 });
+            dot.append(element("title", {}, title));
+            svg.append(dot);
+        }
+    });
+    const note = document.createElement("p");
+    note.className = "chart-note";
+    note.textContent = !data.some(bin => Number.isFinite(bin.calm)) ? "Pas de valeurs d'AROME pour cette période : elles commencent fin 2023." : "Des points hauts sans barres pendant des semaines : l'anémomètre ne voit plus le calme, il est à vérifier.";
+    card.append(svg, note);
+    return card;
+}
+
 // Ajoute à un graphique les alertes de ses capteurs : trait pointillé au jour estimé de la rupture,
 // bande orange pendant l'alerte, et une phrase dessous. `dates` : jours affichés ; `period` : comme pour le graphique
 function markAlerts(card, sensors, dates, period) {
@@ -1767,7 +1852,7 @@ async function render() {
     }
     status.textContent = `Chargement des relevés — ${description}…`;
     try {
-        const [dailyRows, past, alerts] = await Promise.all([loadPeriod(dates), loadHistory(), loadAlerts()]);
+        const [dailyRows, past, alerts, calm] = await Promise.all([loadPeriod(dates), loadHistory(), loadAlerts(), loadCalm()]);
         if (token !== renderToken) return;
         sensorAlerts = alerts;
         const points = buildPoints(period, dates, dailyRows);
@@ -1777,9 +1862,14 @@ async function render() {
             createSummary(dates, dailyRows, days, past),
             temperatureCard(points, period, dates),
             ...yearCharts(dates, days, past),
-            ...SERIES.filter(series => !["Temperature", "Windchill"].includes(series.key)).map(series => {
+            ...SERIES.filter(series => !["Temperature", "Windchill"].includes(series.key)).flatMap(series => {
                 const shown = series.key === "WindStrength" && period === "quotidien" ? halfHours(points) : points;
-                return makeEnlargeable(markAlerts(createChart(series, shown, period), SERIES_SENSORS[series.key] || [], dates, period), chartData({ series }, shown, period));
+                const card = sensors => makeEnlargeable(markAlerts(createChart(series, shown, period), sensors, dates, period), chartData({ series }, shown, period));
+                if (series.key !== "WindStrength" || dates.length < 2) return [card(SERIES_SENSORS[series.key] || [])];
+                // au-delà d'une journée, le vent faible a son propre graphique, avec ses alertes
+                const low = lowWindData(dates, dailyRows, calm, period);
+                return [card(["W", "G"]), makeEnlargeable(markAlerts(createLowWindChart(dates, low, period), ["C"], dates, period),
+                    { headers: ["", "Station : 0 ou 1 km/h (%)", "AROME : sous 5 km/h (%)"], rows: low.map(bin => [bin.label, formatCell(bin.low, 0), formatCell(bin.calm, 0)]) })];
             }),
             makeEnlargeable(markAlerts(createRainChart(points, period), ["R"], dates, period), chartData({ rain: true }, points, period)),
             dates.length > 62 ? makeEnlargeable(createMonthlyRoses(dates, dailyRows), monthlyRosesTable(dates, dailyRows))

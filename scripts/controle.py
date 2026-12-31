@@ -32,6 +32,7 @@ import forecast as fc
 MODELS = ("arome", "arpege")
 FOLDER = fc.DATA / "modeles"
 OUT = fc.DATA / "controle.json"
+CALM_DAYS = fc.DATA / "calme.csv"
 RECENT, PAST, MONTH = 14, 90, 30  # jours
 SHOWN = 200  # jours rejoués à chaque lancement ; les alertes plus anciennes sont déjà dans le fichier
 START = pd.Timestamp("2024-04-01")  # premier jour jugé : AROME commence fin 2023, et il faut 90 jours de passé
@@ -289,11 +290,22 @@ def follow(hourly, models, last, old):
     return result
 
 
+def save_calm(model, last):
+    """data/calme.csv : part des heures calmes de chaque jour (vent sous 5 km/h, en %) selon AROME, pour la page Observations."""
+    days = (model["W"] < 5).groupby(model.index.normalize()).agg(["mean", "size"])
+    share = (100 * days.loc[days["size"] >= 18, "mean"]).loc[:last].round().astype(int)
+    rows = {f"{day:%Y-%m-%d}": str(value) for day, value in share.items()}
+    if CALM_DAYS.exists():
+        old = dict(line.split(",") for line in CALM_DAYS.read_text().split()[1:])
+        rows = {**old, **rows}
+    CALM_DAYS.write_text("date,calme\n" + "".join(f"{day},{rows[day]}\n" for day in sorted(rows)))
+
+
 def main():
     """Contrôle la dernière journée terminée, si ce n'est pas déjà fait."""
     last = pd.Timestamp(datetime.now(ZoneInfo("Europe/Paris")).date()) - DAY
     known = json.loads(OUT.read_text()) if OUT.exists() else {}
-    everything = "--tout" in sys.argv or set(known.get("mois", [])) != set(SENSORS)
+    everything = "--tout" in sys.argv or set(known.get("mois", [])) != set(SENSORS) or not CALM_DAYS.exists()
     if known.get("jour") == f"{last:%Y-%m-%d}" and not everything and "--force" not in sys.argv:
         print("Contrôle déjà fait pour cette journée")
         return
@@ -303,6 +315,7 @@ def main():
     hourly = fc.load_hourly().join(low_wind(first))
     sensors, episodes = check(hourly, models, last, shown, () if everything else known["alertes"])
     months = follow(hourly, models, last, {} if everything else known["mois"])
+    save_calm(models[0], last)
     # une ligne par capteur, par alerte et par paramètre : fichier court et lisible
     line = lambda items: "[\n" + ",\n".join(json.dumps(item, ensure_ascii=False) for item in items) + "\n]"
     track = ",\n".join(f"{json.dumps(key)}: {json.dumps(rows)}" for key, rows in months.items())

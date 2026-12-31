@@ -63,6 +63,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `modeles/pe-arome/`, `modeles/arome-pi/` | Un fichier par réseau, nommé par son heure de départ (UTC, « Z ») |
 | `modeles/historique/` | AROME et ARPEGE heure par heure, de fin 2023 à novembre 2026, pour le contrôle des capteurs |
 | `controle.json` | État des capteurs, alertes et suivi mensuel |
+| `calme.csv` | Part des heures calmes de chaque jour selon AROME, pour le graphique « Vent faible » |
 | `journal.json` | Interventions sur la station (piles, abri…), écrites à la main |
 
 Unités : °C, %, hPa, km/h et mm. Les directions sont en lettres dans les relevés (N, NNE…) et en degrés dans les prévisions. Certains anciens fichiers de relevés ont des noms de colonnes en français : les scripts et les pages lisent les deux.

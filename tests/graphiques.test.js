@@ -63,8 +63,8 @@ const context = vm.createContext({
     }
 });
 const source = ["heure.js", "graphiques.js"].map(name => fs.readFileSync(path.join(__dirname, "../pages", name), "utf8")).join("\n");
-vm.runInContext(source + "\nglobalThis.chartTest = { SERIES, PARIS, buildPoints, createChart, markAlerts, render, shownExtras, setAlerts: list => { sensorAlerts = list; } };", context);
-const { PARIS, buildPoints, createChart, markAlerts, render, shownExtras, setAlerts } = context.chartTest;
+vm.runInContext(source + "\nglobalThis.chartTest = { SERIES, PARIS, buildPoints, createChart, lowWindData, markAlerts, render, shownExtras, setAlerts: list => { sensorAlerts = list; } };", context);
+const { PARIS, buildPoints, createChart, lowWindData, markAlerts, render, shownExtras, setAlerts } = context.chartTest;
 const series = Object.fromEntries(context.chartTest.SERIES.map(item => [item.key, item]));
 const BANDS = ["Temperature", "WindStrength", "Humidity", "Pressure"]; // graphiques avec bandes minimum → maximum
 
@@ -194,6 +194,18 @@ test("les ruptures d'un capteur sont placées au bon jour, sur son graphique seu
     assert.deepEqual(marks("Temperature", "T").map(Math.round), [5, 7]); // début du 6e jour, puis du 8e
     assert.deepEqual(marks("Humidity", "H"), []);
     setAlerts([]);
+});
+
+test("le vent faible est compté par jour, par semaine ou par mois", () => {
+    const day = [{ WindStrength: 0 }, { WindStrength: 1 }, { WindStrength: 2 }, { WindStrength: "" }];
+    const days = count => Array.from({ length: count }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
+    const calm = new Map([["2026-01-01", 40], ["2026-01-02", 20]]);
+    const month = lowWindData(days(31), [day, null, ...Array(29).fill(day)], calm, "mensuel");
+    assert.equal(month.length, 31);
+    assert.deepEqual([Math.round(month[0].low), month[0].calm, month[1].low, month[2].calm], [67, 40, null, null]);
+    const weeks = lowWindData(days(90), Array(90).fill(day), calm, "mensuel");
+    assert.deepEqual([weeks.length, weeks[0].calm, weeks[12].to], [13, 30, 89]);
+    assert.deepEqual(Array.from(lowWindData(days(90), Array(90).fill(day), calm, "annuel"), bin => [bin.from, bin.to]).join("|"), "0,30|31,58|59,89");
 });
 
 test("la page entière se dessine avec de vrais relevés, pour chaque période", async () => {
