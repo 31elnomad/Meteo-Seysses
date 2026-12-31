@@ -239,7 +239,7 @@
       <tr><th>Échéances</th><td>de 6 à 36 h après le départ, toutes les 3 h</td></tr>
       <tr><th>Variables</th><td>température, humidité, pression, vent moyen, direction, pluie (cumul sur 3 h) ; pas les rafales</td></tr>
       <tr><th>Récupération</th><td>API de Météo-France, avec une clé personnelle gardée secrète dans GitHub</td></tr>
-      <tr><th>Quand</th><td>à 1 h 10, 7 h 10, 13 h 10 et 19 h 10 UTC, puis 45 min plus tard en rattrapage (<code>ensembles.yml</code>)</td></tr>
+      <tr><th>Quand</th><td>à partir de 1 h 10, 7 h 10, 13 h 10 et 19 h 10 UTC (<code>ensembles.yml</code>)</td></tr>
       <tr><th>Durée</th><td>environ 1 h par réseau : chaque valeur demande un appel, soit 1&nbsp;650 appels, et le service en accepte une cinquantaine par minute</td></tr>
       <tr><th>Script</th><td><code>scripts/ensembles.py</code></td></tr>
       <tr><th>Fichiers</th><td><code>data/modeles/pe-arome/</code></td></tr>
@@ -261,7 +261,7 @@
       <tr><th>Échéances</th><td>6 h, toutes les 15 min</td></tr>
       <tr><th>Variables</th><td>température, humidité, vent moyen, rafales, direction, pluie (cumul sur 15 min) ; pas la pression</td></tr>
       <tr><th>Récupération</th><td>Open-Meteo (<code>meteofrance_arome_france_hd_15min</code>), sans clé</td></tr>
-      <tr><th>Quand</th><td>toutes les heures à h 43, puis h 58 en rattrapage (<code>arome-pi.yml</code>)</td></tr>
+      <tr><th>Quand</th><td>dès que le réseau est publié, vers h 40 : on vérifie toutes les 5 min, après chaque relevé Netatmo (<code>arome-pi.yml</code>)</td></tr>
       <tr><th>Script</th><td><code>scripts/arome_pi.py</code></td></tr>
       <tr><th>Fichiers</th><td><code>data/modeles/arome-pi/</code> : tous les réseaux sont conservés</td></tr>
     </table>
@@ -272,7 +272,7 @@
       <li><strong>AROME-PI sur 24 h : pluie</strong> : une ligne par réseau, nommée par son heure de départ (heure de Paris), et une case par quart d'heure, colorée selon la quantité. Fond gris : période couverte, sans pluie prévue. Une averse qui reste à la même place d'une ligne à l'autre est plus sûre. AROME, ARPEGE et la V1.1 y ont chacun une ligne, avec pour chaque heure le dernier réseau disponible à ce moment-là ; leur pluie est horaire, donc répartie sur quatre quarts d'heure.</li>
       <li><strong>AROME-PI sur 24 h : pluie cumulée</strong> : total depuis le début de la fenêtre, pour les observations et chaque modèle. Pour AROME-PI, on met bout à bout les réseaux les plus récents ; les heures sans réseau comptent comme sèches, et le graphique le signale. Ces cumuls suivent donc plusieurs réseaux, pas une seule prévision.</li>
     </ul>
-    <p><strong>Réseaux manquants.</strong> Ceux de 0, 6, 12 et 18 h UTC sont rattrapés s'ils manquent depuis moins de 36 h. Les autres ne sont en général plus disponibles : leur ligne est absente.</p>
+    <p><strong>Réseaux manquants.</strong> Un réseau sur trois (0, 3, 6, … 21 h UTC) est rattrapé s'il manque depuis moins de 36 h. Les autres ne sont plus disponibles : leur ligne est absente.</p>
     <p><strong>Attention à la comparaison.</strong> Un réseau d'AROME-PI est souvent plus récent que la V1.1 affichée à côté : il est donc avantagé. AROME-PI n'a pas encore de scores.</p>
 
     <h2 id="scores">6. Scores</h2>

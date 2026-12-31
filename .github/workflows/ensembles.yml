@@ -4,17 +4,49 @@ on:
   schedule:
     # Réseaux de 3, 9, 15 et 21 h UTC, publiés environ 4 h plus tard ; un second passage rattrape un retard.
     - cron: "10,55 1,7,13,19 * * *"
+  workflow_run:
+    # le planificateur de GitHub saute des lancements : on suit aussi la tâche Netatmo, lancée toutes les 5 min
+    workflows: ["Netatmo"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
-
-concurrency:
-  group: ensembles
-  cancel-in-progress: false
+  actions: read
 
 jobs:
+  check:
+    # dernier réseau attendu incomplet, et aucun téléchargement en cours ?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          T=$(( $(date -u +%s) - 4 * 3600 - 600 ))                      # publié environ 4 h après son départ
+          T=$(( (T - 10800) / 21600 * 21600 + 10800 ))                   # réseaux de 3, 9, 15 et 21 h UTC
+          F="data/modeles/pe-arome/$(date -u -d @$T '+%Y/%m/%Y-%m-%d_%H')Z.json"
+          if [ -f "$F" ] && grep -q '"Pressure"' "$F"; then echo "$F : complet"; exit 0; fi   # la pression est téléchargée en dernier
+          # un téléchargement dure environ 1 h : on n'en lance pas un second
+          BUSY=$(gh api "repos/${{ github.repository }}/actions/workflows/ensembles.yml/runs?status=in_progress&per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select((now - (.run_started_at | fromdate)) > 120)] | length")
+          echo "$F : incomplet ; téléchargements en cours : $BUSY"
+          [ "$BUSY" = "0" ] && echo "run=true" >> "$GITHUB_OUTPUT" || true
+
   run:
+    needs: check
+    if: needs.check.outputs.run == 'true'
+    concurrency:
+      group: ensembles
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 130
     steps:

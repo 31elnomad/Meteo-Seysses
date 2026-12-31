@@ -4,6 +4,11 @@ on:
   schedule:
     # un réseau par heure, publié environ 40 min après son départ ; le second passage rattrape un retard
     - cron: "43,58 * * * *"
+  workflow_run:
+    # le planificateur de GitHub saute des lancements : on suit aussi la tâche Netatmo, lancée toutes les 5 min
+    workflows: ["Netatmo"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,12 +26,22 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.ref_name }}
+      - name: Un nouveau réseau est-il attendu ?
+        id: check
+        run: |
+          RUN=$(date -u -d '37 minutes ago' '+%Y-%m-%d_%H')   # publié environ 37 min après son départ
+          F="data/modeles/arome-pi/${RUN:0:4}/${RUN:5:2}/${RUN}Z.csv"
+          if [ -f "$F" ] && [ "${{ github.event_name }}" = "workflow_run" ]; then echo "$F : déjà enregistré"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-python@v6
+        if: steps.check.outputs.run == 'true'
         with:
           python-version: "3.12"
-      - run: pip install -q pandas
-      - run: python scripts/arome_pi.py
+      - if: steps.check.outputs.run == 'true'
+        run: pip install -q pandas
+      - if: steps.check.outputs.run == 'true'
+        run: python scripts/arome_pi.py
       - name: Enregistrer dans le dépôt
+        if: steps.check.outputs.run == 'true'
         run: |
           [ -d data/modeles/arome-pi ] || exit 0
           git config user.name "github-actions[bot]"

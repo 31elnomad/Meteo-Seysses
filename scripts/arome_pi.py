@@ -54,7 +54,7 @@ def fetch(model, variables, run):
 
 
 def fetch_old(run):
-    """Réseau passé, s'il a été gardé par Open-Meteo (surtout ceux de 0, 6, 12 et 18 h UTC), sinon None."""
+    """Réseau passé, s'il a été gardé par Open-Meteo (un toutes les 3 h : 0, 3, 6, … 21 h UTC), sinon None."""
     names = {**VARIABLES, **WIND_VARIABLES}
     parts = []
     for model, variables in ((MODEL, VARIABLES), (WIND, WIND_VARIABLES)):
@@ -100,7 +100,7 @@ def main():
     # réseaux manqués depuis 36 h, parmi ceux qu'Open-Meteo conserve
     for back in range(1, 37):
         old = run - pd.Timedelta(hours=back)
-        if old.hour % 6 == 0 and not path_of(old).exists():
+        if old.hour % 3 == 0 and not path_of(old).exists():
             try:
                 save(old, fetch_old(old))
             except OSError as error:  # le dernier réseau est déjà enregistré : on n'échoue pas pour un ancien
