@@ -69,6 +69,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `previsions/v1-2-1/AAAA/MM/` | V1.2.1 en direct, 2e chaîne en double jusqu'au 31/01/2027 à 21 h (`scripts/forecast_v121.py`). `modeles/` : modèles appris sur les relevés d'avant 2027 ; `moyennes-fin-2026.csv.gz` : prévisions passées, pour corriger les erreurs récentes |
 | `previsions/v1-6/membres/AAAA/MM/` | Les 25 scénarios de la V1.1.6, même format que `previsions/marges/`, gardés 30 jours ; scores par émission dans `previsions/v1-6/scores-membres.csv`, comparaison avec la V1.1.1 dans `previsions/membres-v117.json` (`pages/membres.js`). `previsions/v1-5/rejeu-2026.csv.gz` : V1.1.6 rejouée sur 2026, pour ses erreurs passées |
 | `previsions/v1-2-1/membres/AAAA/MM/` | Les 25 scénarios de la V1.2.1 (`scripts/membres_v121.py`), gardés 30 jours : ses propres erreurs passées, et les pluies de la V1.1.6. Scores par émission dans `previsions/v1-2-1/scores-membres.csv`, comparaison avec la V1.1.1 et la V1.1.6 dans `previsions/membres-v121.json` |
+| `previsions/poids.json` | Poids des régressions (V1.1.1 et V1.1.6), refaits une fois par jour, et influence des relevés sur l'arbre et les réseaux de la V1.2.1 (`scripts/poids.py`, avec `--methodes` quand ils sont réappris). Affichés par `pages/poids.js` |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1.1 (scénarios gardés 30 jours) |
 | `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période |
 | `modeles/arome/`, `modeles/arpege/` | AROME et ARPEGE, aux mêmes heures et avec les mêmes colonnes que la V1.1.1 |
@@ -112,7 +113,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_membres tests.test_v121
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121
 node --test tests/graphiques.test.js
 ```
 
