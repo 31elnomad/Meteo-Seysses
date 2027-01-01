@@ -1,5 +1,5 @@
 // Risque de dépasser 0,1, 1 et 5 mm sur 24 h, V1.1.1 et V1.1.7 (data/previsions/risques-24h.json, scripts/forecast_v16.py) :
-// 2026 rejouée dans la page Essais, et test en vrai de janvier 2027 dans la page Janvier 2027
+// 2026 rejouée dans la page Essais, et test en vrai de janvier 2027 dans la page Double
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", VERSIONS = [["V1.1.1", "#ff8c1a"], ["V1.1.7", "#ff5252"]], byId = id => document.getElementById(id);
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
@@ -58,7 +58,7 @@
         draw();
         byId("risk-note").textContent = `${periodes.total[0].n.toLocaleString("fr-FR")} prévisions, depuis le ${debut.split("-").reverse().join("/")} : avant, la V1.1.1 n'avait pas assez de prévisions passées pour faire ses scénarios. Sur un seul mois, la fourchette est large. De juillet à décembre, période qui n'a pas servi à régler la V1.1.7, le gain est de ${seuils.map((limit, k) => `${signed(periodes.fin[k].gain)} % pour ${list([limit])}`).join(", ")}.`;
     }
-    // Page Janvier 2027 : les deux versions en vrai
+    // Page Double : les deux versions en vrai
     function drawLive({ seuils, direct }) {
         const count = direct.terminees;
         byId("risk-live").textContent = count ? `${count} prévision${count > 1 ? "s" : ""} terminée${count > 1 ? "s" : ""} sur ${direct.prevues}.${direct.seuils[0].fourchette ? "" : " Trop tôt pour conclure : il faut au moins 7 jours."}` : `Aucune prévision terminée sur ${direct.prevues} pour l'instant : la première l'est 24 h après son départ.`;
