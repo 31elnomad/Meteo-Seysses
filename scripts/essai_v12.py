@@ -1,10 +1,12 @@
-"""Essai d'une V1.2 : la même régression ridge que la V1.1, avec le soleil en plus. La V1.1 n'est pas modifiée.
+"""Essais V1.2 et V1.3 : la même régression ridge que la V1.1, avec le soleil puis la saison. La V1.1 n'est pas modifiée.
 
 Toutes les émissions archivées depuis janvier 2026 sont rejouées : à chaque fois, la régression n'apprend que sur les
-observations disponibles avant l'émission. Les trois versions sont jugées sur les mêmes heures :
+observations disponibles avant l'émission. Les versions sont jugées sur les mêmes heures :
   V1.1            les variables actuelles ;
   V1.2            + heure du lever, heure du coucher et durée du jour (à la date prévue) ;
-  V1.2 soleil     + course du soleil : hauteur à l'émission, à l'heure prévue, et somme des hauteurs entre les deux.
+  V1.2 soleil     + course du soleil : hauteur à l'émission, à l'heure prévue, et somme des hauteurs entre les deux ;
+  V1.3            les variables de la V1.2 soleil, dont le poids change avec la saison : chacune est aussi multipliée par le
+                  cosinus et le sinus de la date. Forme choisie sur janvier à juin 2026, à vérifier sur juillet à décembre.
 Résultat : data/previsions/essai-v1-2.json, affiché par pages/essai-v1-2.html.
 
 Refaire une régression complète à chaque émission prendrait des heures. On additionne donc les sommes (moyennes,
@@ -22,7 +24,7 @@ import pandas as pd
 import forecast as fc
 
 LATITUDE, LONGITUDE = 43.515, 1.337  # Seysses
-VERSIONS = ("v11", "v12", "v12s")
+VERSIONS = ("v11", "v12", "v12s", "v13")
 HOUR = pd.Timedelta(hours=1)
 TARGETS = [(column, key, transform) for column, (key, transform) in fc.VARIABLES.items()] + [(key, key, None) for key in fc.WIND_COMPONENTS]
 
@@ -53,10 +55,16 @@ def inputs(base, first, lead, version):
     if version != "v11":
         rise, fall, length, height = sun(target)
         columns.append(np.column_stack([rise, fall, length]))
-        if version == "v12s":
+        if version in ("v12s", "v13"):
             heights = [sun(first + k * HOUR)[3] for k in range(lead + 1)]
             columns.append(np.column_stack([heights[0], height, np.sum(heights, axis=0)]))
     return np.column_stack(columns)
+
+
+def by_season(x, target):
+    """Poids variables dans l'année : chaque variable, puis la même multipliée par le cosinus et par le sinus de la date."""
+    year = 2 * np.pi * target.dayofyear.to_numpy() / 366
+    return np.column_stack([x, x * np.cos(year)[:, None], x * np.sin(year)[:, None]])
 
 
 def run_lead(job):
@@ -70,8 +78,14 @@ def run_lead(job):
         x = inputs(base, features.index + HOUR, lead, version)
         now = inputs(filled[position], issues, lead, version)
         known = ~np.isnan(x).any(axis=1)
-        offset = x[known].mean(axis=0)  # simple décalage, pour garder de la précision dans les sommes
-        x, now, size = x - offset, now - offset, x.shape[1]
+        # variables centrées et réduites d'après le passé antérieur au premier essai
+        before = known & (np.arange(len(x)) <= position[0])
+        center, width = x[before].mean(axis=0), x[before].std(axis=0)
+        width[~(width > 1e-9)] = 1
+        x, now = (x - center) / width, (now - center) / width
+        if version == "v13":
+            x, now = by_season(x, features.index + HOUR + lead * HOUR), by_season(now, issues + lead * HOUR)
+        size = x.shape[1]
         predictions = {}
         for name, key, transform in TARGETS:
             y = hourly[key].shift(-step).to_numpy()
@@ -159,6 +173,10 @@ def compare(tables, hourly):
             if version != "v11":
                 entry["versions"][version]["gain"] = round(100 * (1 - rmse(error) / rmse(errors["v11"])), 2)
                 entry["versions"][version]["fourchette"] = spread(errors["v11"], error, weeks)
+                # seconde moitié de l'année, qui n'a pas servi à choisir la forme de la V1.3
+                late = months >= "2026-07"
+                entry["versions"][version]["second"] = [round(100 * (1 - rmse(error[late]) / rmse(errors["v11"][late])), 2),
+                                                        *spread(errors["v11"][late], error[late], weeks[late])]
         # AROME et ARPEGE, sur les émissions où ils existent
         keys = first[["emission", "echeance"]]
         others = {name: keys.merge(table, on=["emission", "echeance"], how="left")[column].to_numpy(dtype=float) for name, table in models.items()}

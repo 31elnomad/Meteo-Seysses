@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Essai V1.2 | Météo Seysses</title>
+  <title>Essais V1.2 et V1.3 | Météo Seysses</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
@@ -49,8 +49,8 @@
     <a href="./methode.html">Méthode</a>
   </nav>
   <main>
-    <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./essai-v1-2.html" aria-current="page">Essai V1.2</a></p>
-    <h1>Essai V1.2 : ajouter le soleil</h1>
+    <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./essai-v1-2.html" aria-current="page">Essais V1.2 et V1.3</a></p>
+    <h1>Essais V1.2 et V1.3</h1>
     <p id="status" class="note" role="status">Chargement…</p>
     <div id="verdict"></div>
     <div id="gains"></div>
@@ -67,14 +67,15 @@
     <p id="common-note" class="note"></p>
     <div class="wrap"><table id="common"></table></div>
     <h2>Comment c'est testé</h2>
-    <p class="note" style="text-align:left">Les trois versions utilisent la même régression ridge, avec le même réglage.<br><br>
+    <p class="note" style="text-align:left">Toutes les versions utilisent la même régression ridge, avec le même réglage.<br><br>
       <strong>V1.1</strong> : les derniers relevés, leurs tendances, l'heure et la saison.<br>
       <strong>V1.2</strong> : + heure du lever du soleil, heure du coucher et durée du jour, à la date prévue.<br>
-      <strong>V1.2 soleil</strong> : + la course du soleil, c'est-à-dire sa hauteur à l'émission, sa hauteur à l'heure prévue, et la somme des hauteurs entre les deux (le soleil possible d'ici là, sans tenir compte des nuages).<br><br>
+      <strong>V1.2 soleil</strong> : + la course du soleil, c'est-à-dire sa hauteur à l'émission, sa hauteur à l'heure prévue, et la somme des hauteurs entre les deux (le soleil possible d'ici là, sans tenir compte des nuages).<br>
+      <strong>V1.3</strong> : les mêmes variables que la V1.2 soleil, mais leur poids change au fil de l'année. Dans les autres versions, 1 °C de plus maintenant a le même effet en janvier et en juillet ; ici, non.<br><br>
       Toutes les émissions de 2026 sont rejouées une par une. À chaque fois, la régression n'apprend que sur ce qui était déjà observé. La V1.1 rejouée redonne les prévisions archivées, ce qui vérifie le calcul.<br><br>
-      <strong>Limites</strong> : plusieurs façons d'utiliser la course du soleil ont été essayées sur cette même année 2026, donc son gain peut être un peu optimiste ; seules de nouvelles prévisions le confirmeront. C'est un essai : la prévision du site reste la V1.1.</p>
+      <strong>Limites</strong> : pour la V1.2 soleil, plusieurs façons de faire ont été essayées sur cette même année 2026, donc son gain peut être un peu optimiste. Pour la V1.3, onze réglages ont été comparés, et le choix a été fait sur janvier à juin. Seules de nouvelles prévisions confirmeront ces gains. Il n'y a que trois ans et demi de relevés : chaque saison n'a été vue que trois ou quatre fois. C'est un essai : la prévision du site reste la V1.1.</p>
   </main>
-  <script src="./essai-v1-2.js?v=1"></script>
+  <script src="./essai-v1-2.js?v=2"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>
