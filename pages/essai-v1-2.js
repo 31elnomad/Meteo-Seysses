@@ -1,12 +1,13 @@
-// Page Essais V1.1.2 à V1.1.6 : compare six versions de la prévision (data/previsions/essai-v1-2.json, scripts/essai_v12.py)
+// Page Essais : compare sept versions de la prévision (data/previsions/essai-v1-2.json, scripts/essai_v12.py)
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", byId = id => document.getElementById(id);
-    const VERSIONS = [["v11", "V1.1.1", "#b7c0ca", ""], ["v12", "V1.1.2", "#ffd166", "6 4"], ["v12s", "V1.1.3", "#ff8c1a", ""], ["v13", "V1.1.4", "#5ee0a0", ""], ["v14", "V1.1.5", "#4da3ff", ""], ["v15", "V1.1.6", "#ff5252", ""]];
+    const VERSIONS = [["v11", "V1.1.1", "#b7c0ca", ""], ["v12", "V1.1.2", "#ffd166", "6 4"], ["v12s", "V1.1.3", "#ff8c1a", ""], ["v13", "V1.1.4", "#5ee0a0", ""], ["v14", "V1.1.5", "#4da3ff", ""], ["v15", "V1.1.6", "#ff5252", ""], ["v121", "V1.2.1", "#c6ff4a", ""]];
+    const TABLED = VERSIONS.filter(([version]) => version !== "v12"); // la V1.1.2 n'apporte rien : sans elle, les tableaux tiennent sur un téléphone
     const MODELS = [["arome", "AROME", "#c792ff", ""], ["arpege", "ARPEGE", "#ff9ecb", ""]];
-    // Versions tracées : la V1.1.2 se confond avec la V1.1.1, et la V1.1.6 ne change que la pluie
-    const linesFor = key => VERSIONS.filter(([version]) => version !== "v12" && (version !== "v15" || key === "Rain"));
-    // Résultats d'une version ; la V1.1.6 est la V1.1.5 pour tout sauf la pluie
-    const resultOf = (entry, version) => entry.versions[version] || entry.versions.v14;
+    // Versions tracées : la V1.1.2 se confond avec la V1.1.1, la V1.1.6 ne change que la pluie, et la V1.2.1 tout sauf la pluie
+    const linesFor = key => VERSIONS.filter(([version]) => version !== "v12" && (version !== "v15" || key === "Rain") && (version !== "v121" || key !== "Rain"));
+    // Résultats d'une version ; la V1.1.6 est la V1.1.5 pour tout sauf la pluie, et la V1.2.1 garde la pluie de la V1.1.6
+    const resultOf = (entry, version) => entry.versions[version] || (version === "v121" ? entry.versions.v15 : null) || entry.versions.v14;
     const VARIABLES = { Temperature: ["Température", "°C", 2], Humidity: ["Humidité", "%", 2], Pressure: ["Pression", "hPa", 2], WindStrength: ["Vent moyen", "km/h", 2], GustStrength: ["Rafales", "km/h", 2], WindAngle: ["Direction du vent", "°", 1], Rain: ["Pluie horaire", "mm", 3] };
     const SEASONS = { hiver: "Hiver", printemps: "Printemps", ete: "Été", automne: "Automne" }, MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
     const OBSERVED = "#e6e6e6", BAND_LABELS = ["< 0", "0", "5", "10", "15", "20", "25", "30", "≥ 35"];
@@ -51,7 +52,7 @@
         const rows = Object.entries(VARIABLES), shown = VERSIONS.slice(1), width = 420, left = 96, right = 50, bar = 10, top = 26, height = top + rows.length * 58 + 12 + 4;
         const entries = rows.flatMap(([key]) => shown.map(([version]) => data.variables[key].versions[version]).filter(Boolean));
         const { lo, hi, ticks } = scale(Math.min(-1, ...entries.map(e => e.fourchette[0])), Math.max(...entries.map(e => e.fourchette[1]))), px = value => left + (value - lo) / (hi - lo) * (width - left - right);
-        const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Gain des versions V1.1.2 à V1.1.6 sur la V1.1.1, par variable" });
+        const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Gain de chaque version sur la V1.1.1, par variable" });
         ticks.forEach(value => svg.append(svgEl("line", { x1: px(value), x2: px(value), y1: top - 6, y2: height - 4, stroke: value ? "#3b4652" : "#b7c0ca", "stroke-width": value ? 0.5 : 1.5 }), svgEl("text", { x: px(value), y: 14, "text-anchor": "middle", "font-size": 12, fill: "#b7c0ca" }, `${signed(value, 0)} %`)));
         rows.forEach(([key, [name]], i) => {
             const y = top + i * 58;
@@ -150,6 +151,8 @@
         const sum = version => [list(version) ? `mieux que la V1.1.1 : ${list(version)}.` : "pas d'amélioration nette.", worse(version) ? `Moins bien : ${worse(version)}.` : ""].join(" ");
         const late = version => Object.entries(VARIABLES).filter(([key]) => variables[key].versions[version].second[1] > 0).map(([key, [name]]) => `${name.toLowerCase()} ${signed(variables[key].versions[version].second[0], 1)} %`).join(", ");
         const rain = variables.Rain.versions, often = name => `${num(toutes[name].heure_pluie[0], 1)} %`;
+        const swap = variables.Temperature.versions.v121 && Object.entries(VARIABLES).filter(([key]) => key !== "Rain").map(([key, [name]]) => `${name.toLowerCase()} ${signed(100 * (1 - resultOf(variables[key], "v121").rmse / variables[key].versions.v14.rmse), 1)} %`).join(", ");
+        if (swap) say("V1.2.1 (moyenne de trois méthodes) : ", `face à la V1.1.6, ${swap}. Pluie : celle de la V1.1.6, sauf le risque des deux premières heures. Fourchettes : plus bas, « La V1.2.1 face à la V1.1.6 ».`);
         say("V1.1.6 (la V1.1.5, avec la pluie en deux étapes) : ", `elle prévoit de la pluie ${often("v15")} des heures, pour ${often("obs")} observées (V1.1.1 : ${often("v11")}). Erreur moyenne sur la quantité : ${num(rain.v15.mae, 3)} mm par heure (V1.1.1 : ${num(rain.v11.mae, 3)}) ; RMSE, qui pèse surtout les fortes pluies : ${signed(rain.v15.gain, 1)} %.`);
         say("V1.1.5 (une régression par réseau) : ", sum("v14") + (kind === "total" ? ` De juillet à décembre seulement, période qui n'a pas servi à choisir l'effet du réseau : ${late("v14") || "pas de gain net"}.` : ""));
         say("V1.1.4 (les poids changent avec la saison) : ", sum("v13"));
@@ -175,16 +178,16 @@
         function drawPeriods() {
             const [name, unit, digits] = VARIABLES[select.value];
             byId("periods-note").textContent = `${name} : erreur (RMSE, ${unit}) de 0 à 24 h. En vert : la plus faible. Touche une période pour l'ouvrir.`;
-            [["saison", "seasons", "Saison"], ["mois", "months", "Mois"]].forEach(([kind, id, label]) => fill(byId(id), [label, ...VERSIONS.map(([, text]) => text)], of(kind).map(period => {
+            [["saison", "seasons", "Saison"], ["mois", "months", "Mois"]].forEach(([kind, id, label]) => fill(byId(id), [label, ...TABLED.map(([, text]) => text)], of(kind).map(period => {
                 const link = el("a", kind === "mois" ? periodName(period).replace(/ \d+$/, "") : periodName(period).replace(/20(\d\d)-20(\d\d)/, "$1-$2")); link.href = `#${period}`;
-                return [link, ...cells(VERSIONS.map(([version]) => resultOf(all.periodes[period].variables[select.value], version).rmse), digits)];
+                return [link, ...cells(TABLED.map(([version]) => resultOf(all.periodes[period].variables[select.value], version).rmse), digits)];
             })));
         }
         // Taux d'occurrence : avec AROME et ARPEGE sur les prévisions où ils existent, ou sans eux sur toute la période
         let withModels = true;
         function drawRates(data) {
             const count = data.variables.Temperature.communes.previsions, both = withModels && Boolean(count), rates = data.occurrences[both ? "communes" : "toutes"];
-            const shown = key => [...linesFor(key), ...(both ? MODELS : [])], columns = key => both ? shown(key) : VERSIONS.filter(([version]) => version !== "v15" || key === "Rain");
+            const shown = key => [...linesFor(key), ...(both ? MODELS : [])], columns = key => shown(key);
             byId("rates-choice").replaceChildren(...[[true, `Avec AROME et ARPEGE (${count || 0} prévisions)`], [false, `Sans eux (${data.previsions} prévisions)`]].map(([value, label]) => {
                 const button = el("button", label); button.type = "button"; button.disabled = value && !count; button.setAttribute("aria-pressed", String(value === both));
                 button.addEventListener("click", () => { withModels = value; drawRates(data); });
@@ -202,11 +205,11 @@
             byId("rain-chance").replaceChildren(...(data.occurrences.fiabilite.classes.length > 1 ? [reliabilityChart(data.occurrences.fiabilite)] : []));
         }
         function drawCommon(data) {
-            const count = data.variables.Temperature.communes.previsions, sources = [...linesFor("Rain"), ...MODELS];
+            const count = data.variables.Temperature.communes.previsions, sources = [...TABLED.filter(([version]) => version !== "v12s"), ...MODELS];
             document.querySelectorAll(".common").forEach(node => { node.hidden = !count; });
             byId("common-note").textContent = count ? `Erreur (RMSE) sur les ${count} prévisions de la période où AROME et ARPEGE sont archivés (ils le sont depuis fin novembre 2026). Pour le vent, AROME et ARPEGE prévoient en terrain dégagé et la station est abritée : la comparaison n'est pas juste pour eux.` : "AROME et ARPEGE ne sont archivés que depuis fin novembre 2026 : pas de comparaison sur cette période.";
             if (!count) return;
-            fill(byId("common"), ["", ...sources.map(([, name]) => name)], Object.entries(VARIABLES).map(([key, [name, unit, digits]]) => [`${name} (${unit})`, ...cells(sources.map(([source]) => data.variables[key].communes[source] ?? data.variables[key].communes.v14), digits === 3 ? 2 : 1)]));
+            fill(byId("common"), ["", ...sources.map(([, name]) => name)], Object.entries(VARIABLES).map(([key, [name, unit, digits]]) => [`${name} (${unit})`, ...cells(sources.map(([source]) => data.variables[key].communes[source] ?? (source === "v121" ? data.variables[key].communes.v15 : data.variables[key].communes.v14)), digits === 3 ? 2 : 1)]));
         }
         function drawAll() {
             const period = fromHash(), kind = kindOf(period), data = all.periodes[period], { variables, extremes } = data;
@@ -217,7 +220,7 @@
             byId("verdict").replaceChildren(verdict(data, kind));
             byId("gains").replaceChildren(gainChart(data));
             draw(data, select.value, kind);
-            fill(byId("scores"), ["", ...VERSIONS.map(([, name]) => name)], Object.entries(VARIABLES).map(([key, [name, unit, digits]]) => [`${name} (${unit})`, ...cells(VERSIONS.map(([version]) => resultOf(variables[key], version).rmse), digits)]));
+            fill(byId("scores"), ["", ...TABLED.map(([, name]) => name)], Object.entries(VARIABLES).map(([key, [name, unit, digits]]) => [`${name} (${unit})`, ...cells(TABLED.map(([version]) => resultOf(variables[key], version).rmse), digits)]));
             const days = { tmin: "Minimum", tmax: "Maximum", chaud: `Maximum, si 35 °C ou plus (${extremes.chaud.n} prévisions)`, froid: `Minimum, s'il gèle (${extremes.froid.n} prévisions)` };
             fill(byId("extremes"), ["", ...linesFor("Temperature").map(([, name]) => name)], Object.entries(days).filter(([key]) => extremes[key].n).map(([key, name]) => [name, ...cells(linesFor("Temperature").map(([version]) => extremes[key][version].rmse), 2, linesFor("Temperature").map(([version]) => ` (${signed(extremes[key][version].biais, 1)})`))]));
             drawRates(data);
@@ -228,6 +231,16 @@
         addEventListener("hashchange", () => { drawAll(); byId("period").scrollIntoView({ block: "start" }); });
         drawAll();
         drawPeriods();
+        drawOther(all.v121);
+    }
+    // La V1.2.1 face à la V1.1.6, sur toute l'année puis de juillet à décembre
+    function drawOther(result) {
+        byId("v1-2-1").hidden = !result;
+        if (!result) return;
+        const range = ([gain, low, high]) => ({ text: `${signed(gain, 1)} % (${signed(low, 0)} à ${signed(high, 0)})`, best: low > 0 });
+        fill(byId("other-gains"), ["Variable", "Année 2026", "Juillet à décembre"], Object.entries(VARIABLES).filter(([key]) => result.variables[key]).map(([key, [name]]) => [name, ...result.variables[key].map(range)]));
+        fill(byId("other-rain"), ["Risque de pluie", "V1.1.6", "V1.2.1", "Gain"], result.risque.map(({ echeance, brier, gain, fourchette }) => [["1re heure", "2e heure"][echeance], ...brier.map((value, i) => ({ text: num(value, 3), best: value < brier[1 - i] })), range([gain, ...fourchette])]));
+        if (location.hash === "#v1-2-1") setTimeout(() => byId("v1-2-1").scrollIntoView(), 600);
     }
     init().catch(error => { byId("status").textContent = error.message; });
 })();
