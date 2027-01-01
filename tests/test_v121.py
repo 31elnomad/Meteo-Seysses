@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import essai_v121 as v121  # noqa: E402
 import forecast as fc  # noqa: E402
 import forecast_v121 as live  # noqa: E402
+import membres_v121 as membres  # noqa: E402
 
 
 class OtherMethod(unittest.TestCase):
@@ -18,6 +19,20 @@ class OtherMethod(unittest.TestCase):
         noise = np.random.default_rng(3)
         self.hourly = pd.DataFrame({key: 10 + np.cumsum(noise.normal(0, 0.3, len(index))) for key in "TPWGUV"}, index=index)
         self.hourly["H"], self.hourly["R"] = 60 + noise.normal(0, 5, len(index)), np.where(noise.random(len(index)) < 0.1, 1.0, 0)
+
+    def test_scenarios_de_pluie_de_la_v116(self):
+        rain = np.random.default_rng(4).random((25, 25))
+        ordered = membres.sorted_rain(rain.tolist())
+        totals = ordered[:fc.HORIZON].sum(axis=0)
+        self.assertTrue((np.diff(totals) >= 0).all())  # du plus sec au plus arrosé
+        self.assertEqual(sorted(map(tuple, ordered.T)), sorted(map(tuple, rain.T)))  # les 25 mêmes pluies, entières
+
+    def test_duels(self):
+        names = {"v11": 3.0, "v116": 2.0, "v121": 1.0}
+        table = pd.DataFrame([{"emission": f"2026-01-{day:02d} 00:00", **{f"{key}_{name}": value for name, value in names.items() for key in [f"crps_{column}" for column in membres.base.SCORES] + [f"dans_{column}" for column in membres.base.SCORES[:-1]]},
+                               **{f"risque_{event}_{name}": 0.5 for event in membres.base.EVENTS for name in names}, **{f"vu_{event}": 0.0 for event in membres.base.EVENTS}} for day in range(1, 29)])
+        found = membres.duels(table, 7)
+        self.assertEqual([found[duel]["erreur"]["Temperature"][place] for duel in ("v121_v11", "v121_v116") for place in ("v11", "v117")], [3.0, 1.0, 2.0, 1.0])
 
     def test_variables_sans_le_futur(self):
         last = 600  # dernière heure connue

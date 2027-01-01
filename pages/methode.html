@@ -86,7 +86,7 @@
       <tr><th><a href="#v1-1-4">V1.1.4</a><br><small>01/01/2027</small></th><td>Les poids changent avec la saison</td><td>Température +9,3 %, humidité +9,2 %</td></tr>
       <tr><th><a href="#v1-1-5">V1.1.5</a><br><small>01/01/2027</small></th><td>Une régression par réseau (heure de départ)</td><td>Température +15,4 %, humidité +14,4 %, direction +3,2 %</td></tr>
       <tr><th><a href="#v1-1-6">V1.1.6</a><br><small>01/01/2027</small></th><td>Pluie en deux étapes : pleut-il, puis combien ; <a href="#v1-1-6-risque">risque</a> de dépasser 0,1, 1 et 5 mm sur 24 h, et 25 scénarios. Affichée dans Prévision</td><td>Bonne fréquence de pluie ; quantité : −0,9 %. Risque : 29 % d'erreur en moins pour 0,1 mm, 16 % pour 1 mm ; rien de prouvé pour 5 mm</td></tr>
-      <tr><th style="color:#c6ff4a"><a href="#v1-2-2">V1.2.2</a><br><small>01/01/2027</small></th><td>Autre méthode : moyenne de la V1.1.6, d'un arbre boosté et d'un réseau de neurones ; <a href="#v1-2-2-pluie">quantité de pluie</a> à partir des risques. En double</td><td>Température +18 %, humidité +18 %, vent +13 %, pression et direction +7 %, rafales +5 %. Pluie sur 24 h : pas de gain prouvé, mais 6 % d'erreur en moins que la V1.1.6</td></tr>
+      <tr><th style="color:#c6ff4a"><a href="#v1-2-2">V1.2.2</a><br><small>01/01/2027</small></th><td>Autre méthode : moyenne de la V1.1.6, d'un arbre boosté et d'un réseau de neurones ; <a href="#v1-2-2-pluie">quantité de pluie</a> à partir des risques ; 25 scénarios. En double</td><td>Température +18 %, humidité +18 %, vent +13 %, pression et direction +7 %, rafales +5 %. Pluie sur 24 h : pas de gain prouvé, mais 6 % d'erreur en moins que la V1.1.6</td></tr>
     </table>
     <p>Les versions ont changé de nom le 1er janvier 2027. Anciens noms, dans l'ordre : V1.1, V1.2, V1.2 soleil, V1.3, V1.4, V1.5 et V1.6. Ils sont devenus V1.1.1, V1.1.2, V1.1.3, V1.1.4, V1.1.5, V1.1.6 et V1.1.7. Le même jour, la V1.1.7 a été réunie avec la V1.1.6, et son nom n'est plus utilisé. Les fichiers gardent les anciens noms : <code>v1-5</code> contient les prévisions heure par heure de la V1.1.6, et <code>v1-6</code> ses risques sur 24 h et ses scénarios. La V1.2.1 est aussi devenue, le même jour, la V1.2.2 : ses fichiers restent dans <code>v1-2-1</code>.</p>
     <p>Un gain de + 10 % veut dire que l'erreur (RMSE) baisse de 10 %.</p>
@@ -292,7 +292,7 @@
       <tr><th>Méthodes</th><td>la V1.1.6, un arbre boosté, un réseau de neurones</td></tr>
       <tr><th>Apprend sur</th><td>toutes les heures du passé (une sur deux pour l'arbre)</td></tr>
       <tr><th>Refaite</th><td>tous les trois mois dans le rejeu, sur le passé seulement (deux mois pour la pluie des premières heures). En direct : une seule fois, avec les relevés d'avant le 1er janvier 2027 à 0 h ; les modèles appris sont enregistrés, et chaque départ ne fait que les appliquer</td></tr>
-      <tr><th>Script</th><td><code>scripts/essai_v121.py</code> (méthode et rejeu), <code>scripts/forecast_v121.py</code> (en direct)</td></tr>
+      <tr><th>Script</th><td><code>scripts/essai_v121.py</code> (méthode et rejeu), <code>scripts/forecast_v121.py</code> (en direct), <code>scripts/membres_v121.py</code> (scénarios)</td></tr>
     </table>
     <h3>Les deux nouvelles méthodes</h3>
     <ol>
@@ -307,6 +307,9 @@
       <tr><th>Direction</th><td>Moyenne de la V1.1.6 et de l'arbre</td></tr>
       <tr><th>Pluie</th><td>Quantité : à partir des risques sur 24 h, voir la suite. Risque heure par heure : celui de la V1.1.6, sauf les deux premières heures : un arbre lit les relevés par tranches de 10 minutes, et voit donc si la pluie commence, faiblit ou s'arrête</td></tr>
     </table></div>
+    <h3>Ses 25 scénarios</h3>
+    <p>Ils sont faits comme ceux de la <a href="#v1-1-6-risque">V1.1.6</a>, mais avec les erreurs passées de la V1.2.2 elle-même : on prend les prévisions terminées des 60 derniers jours, à la même heure à 3 h près. Pour la pluie, ce sont exactement les 25 pluies de la V1.1.6, puisque les deux versions ont les mêmes risques sur 24 h. Seul change le scénario auquel chacune est associée.</p>
+    <p>Sur 2026, face aux scénarios de la V1.1.6, l'erreur (CRPS) baisse de 3 % pour la température et l'humidité, de 4 % pour la pression, les rafales et la direction, et de 6 % pour le vent. Face à ceux de la V1.1.1 : 16 % pour la température, 17 % pour l'humidité, 8 % pour la pression et le vent, 3 % pour les rafales, 7 % pour la direction. Le défaut reste le même : la fourchette 8 cas sur 10 ne contient que 76 % des températures. Détail : page <a href="./essai-v1-2.html#membres">Essais</a>. Test en vrai : page <a href="./comparaison.html#membres">Double</a>.</p>
     <h3>Résultat et limites</h3>
     <p>Sur 2026, face à la V1.1.6, l'erreur baisse de 3 % pour la température, 4 % pour l'humidité, la pression et la direction, 5 % pour les rafales et 11 % pour le vent. De juillet à décembre, période qui n'a pas servi aux réglages principaux : 4 % pour la température, 5 à 6 % pour l'humidité, la pression et la direction, 8 % pour les rafales et 15 % pour le vent. L'erreur du risque de pluie baisse de 14 % la première heure et de 8 % la deuxième ; au-delà, les relevés par 10 minutes n'apportent rien de sûr. Détail : page <a href="./essai-v1-2.html#v1-2-2">Essais</a>.</p>
     <p><strong>Les limites.</strong> L'arbre et le réseau, pris seuls, ne font pas mieux que la V1.1.6 en température : c'est la moyenne qui gagne. Le gain sur le vent vient sans doute en partie de l'adaptation aux changements de l'anémomètre. Le gel reste mal prévu : les jours où il gèle, le minimum est annoncé environ 3 °C trop haut, comme avec les autres versions. La règle des fortes chaleurs a été ajoutée après avoir vu toute l'année 2026 : son effet reste à confirmer. Pour la quantité de pluie, l'arbre a été essayé sans gain net : il prévoit de la pluie trop souvent.</p>
@@ -345,6 +348,7 @@
     <h3>01/01/2027</h3>
     <ul>
       <li>V1.2.2 en double à la place de la V1.2.1, avec sa quantité de pluie, dans Résumé, Détail et Double</li>
+      <li>V1.2.1 : 25 scénarios, dans Résumé et Détail, comparés à ceux de la V1.1.1 et de la V1.1.6 dans Essais et Double</li>
       <li>V1.2.2 : quantité de pluie sur 24 h à partir des risques, dans Essais</li>
       <li>Prévision : la V1.2.1 dans Résumé et Détail</li>
       <li>Double : la V1.2.1 devient la 2e chaîne, jusqu'au 31 janvier à 21 h</li>
@@ -655,7 +659,7 @@
     <h3>Lire les graphiques</h3>
     <ul>
       <li><strong>Dégradé violet</strong> (température, humidité, pression, vent moyen, rafales, pluie cumulée) : la courbe est la médiane des scénarios. La bande la plus pâle va du scénario le plus bas au plus haut, les suivantes contiennent 80 %, 60 %, 40 % puis 20 % des scénarios.</li>
-      <li><strong>Boîtes à moustaches</strong> : la boîte contient la moitié des scénarios, le trait est la médiane, les moustaches vont jusqu'aux extrêmes. Une boîte toutes les 3 h par source, côte à côte ; pour la V1.1.1 et la V1.1.6, c'est l'heure qui contient l'échéance de PE-AROME.</li>
+      <li><strong>Boîtes à moustaches</strong> : la boîte contient la moitié des scénarios, le trait est la médiane, les moustaches vont jusqu'aux extrêmes. Une boîte toutes les 3 h par source, côte à côte ; pour mes versions, c'est l'heure qui contient l'échéance de PE-AROME.</li>
       <li><strong>Pluie</strong> : le pourcentage est la part des scénarios avec au moins 0,2 mm en 3 h.</li>
       <li><strong>Pluie cumulée</strong> : la pluie de chaque scénario est additionnée depuis le début. Pour PE-AROME, seules les tranches de 3 h entières comptent : le cumul peut donc commencer une ou deux heures après l'émission.</li>
       <li><strong>Rafales</strong> : seule l'heure avant chaque échéance est connue, soit une heure sur trois ; un pic entre deux points n'apparaît pas.</li>
