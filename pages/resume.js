@@ -273,7 +273,8 @@ const arrow = (direction, size, color) => { const svg = svgEl("svg", { viewBox: 
 const arrowPath = (x, y, h, direction, color) => svgEl("path", { d: `M0 ${-h} L0 ${h} M${-h * 0.55} ${h * 0.35} L0 ${h} L${h * 0.55} ${h * 0.35}`, transform: `translate(${x} ${y}) rotate(${direction})`, stroke: color, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" });
 
 // --- affichage ---
-function hourStrip({ hours: next, past }, own, seen) {
+function hourStrip({ hours: next, past }, own, seen, second) {
+    const amounts = new Map((second ? second.all : []).map(row => [row.t, row.Rain])); // pluie de la V1.1.6
     const hours = [...past, ...next], mine = new Map([...(own ? own.past : []).map(row => [row.t, row]), ...(own ? own.rows : []).map((row, k) => [row.t, { ...row, members: own.rain && own.rain[k] }])]); // V1.1.1 : elle peut s'arrêter avant la dernière case
     const strip = document.getElementById("hours");
     let day = null;
@@ -286,6 +287,7 @@ function hourStrip({ hours: next, past }, own, seen) {
         wind.append(arrow(hour.direction, 15, "#cbd5df"), el("span", num(hour.gust)));
         tile.append(wind);
         if (own) tile.append(ownValues(mine.get(hour.t)));
+        if (second) tile.append(el("span", amounts.get(hour.t) >= 0.05 ? `${num(amounts.get(hour.t), 1)} mm` : "–", "second"));
         if (hour.t < start) tile.append(seenValues(seen && seen.hours.get(hour.t)));
         return tile;
     }));
@@ -370,22 +372,25 @@ function periods({ hours }, ensemble, own, second) {
         const rows = (second ? second.all : []).filter(row => row.t >= from && row.t < to);
         if (rows.length) {
             const values = rows.map(row => row.Temperature), [a, b] = [Math.min(...values), Math.max(...values)].map(value => num(value));
-            card.append(el("span", `V1.1.6 : ${a === b ? a : `${a} à ${b}`}°, pluie ${Math.max(...rows.map(row => row.RainChance))} %`, "second"));
+            const amount = rows.reduce((sum, row) => sum + row.Rain, 0), last = rows[rows.length - 1].t + HOUR;
+            card.append(el("span", `V1.1.6${last < to ? ` (jusqu'à ${hourText(last)})` : ""} : ${a === b ? a : `${a} à ${b}`}°`, "second"),
+                el("span", `${amount >= 0.05 ? `Pluie ${num(amount, 1)} mm` : "Sec"} (risque ${Math.max(...rows.map(row => row.RainChance))} %)`, "second"));
         }
         return card;
     }));
 }
 
-// Les quatre chiffres clés : la fourchette de 8 membres sur 10, la médiane, et la valeur d'AROME
+// Les quatre chiffres clés : du plus bas au plus haut des 25 membres, la médiane, la prévision de la version et la valeur d'AROME
 function cards(arome, source) {
     const hours = arome ? arome.hours : [], best = (key, how) => hours.length ? Math[how](...hours.map(hour => hour[key])) : null;
     const list = [["Minimum", lowest, "°", 0, best("temperature", "min")], ["Maximum", highest, "°", 0, best("temperature", "max")], ["Pluie", fallen, " mm", 1, hours.length ? hours.reduce((sum, hour) => sum + hour.rain, 0) : null], [source.key === "pe" ? "Rafale (terrain dégagé)" : "Rafale (à la station)", strongest, " km/h", 0, best("gust", "max")]];
     document.getElementById("cards").replaceChildren(...list.map(([label, pick, unit, digits, model]) => {
         const values = pick(source, start, end), card = el("div", undefined, "card");
         if (!values) { card.append(el("span", label, "label"), el("strong", "–")); return card; }
-        const [low, middle, high] = [0.1, 0.5, 0.9].map(q => quantile(values, q)), a = num(low), b = num(high), value = el("strong", a === b ? `${a}${unit}` : `${a} à ${b}${unit}`);
+        const [low, middle, high] = [0, 0.5, 1].map(q => quantile(values, q)), a = num(low, low ? digits : 0), b = num(high, digits), value = el("strong", a === b ? `${a}${unit}` : `${a} à ${b}${unit}`);
         value.style.color = source.color;
         card.append(el("span", label, "label"), value, el("span", `médiane ${num(middle, digits)}${unit}`, "label"));
+        if (label === "Pluie" && source.key !== "pe") card.append(el("span", `prévue : ${num(source.data.rows.reduce((sum, row) => sum + row.Rain, 0), 1)} mm`, "label"));
         if (model !== null) card.append(el("span", `AROME : ${num(model, digits)}${unit}`, "label arome"));
         return card;
     }));
@@ -567,7 +572,9 @@ async function init() {
     const status = document.getElementById("status"), [arome, ensemble, own, seen, second] = await Promise.all([loadArome(), loadEnsemble(), loadOwn(), loadSeen().catch(() => null), loadSecond().catch(() => null), VIGILANCE.current().then(card => { vigilance = card; })]);
     document.getElementById("period").textContent = `De ${hourText(start)} aujourd'hui à ${hourText(end)} demain, à Seysses.`;
     showSeen(seen);
-    if (arome) { periods(arome, ensemble, own, second); hourStrip(arome, own, seen); }
+    if (arome) { periods(arome, ensemble, own, second); hourStrip(arome, own, seen, second); }
+    // à partir de l'orange, la vigilance passe en tête ; sinon elle reste sous les prochaines heures
+    if (vigilance && vigilance.parts.some(part => part.color >= 3 && part.to > now)) document.getElementById("period").after(document.getElementById("vigilance"));
     const sources = sourcesOf(own, second, ensemble);
     confidence(sources);
     showMembers(sources, arome, seen);

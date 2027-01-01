@@ -1,13 +1,6 @@
 // Prévision statistique : régression ridge entraînée dans le navigateur sur l'historique
 // de la station (journée J -> journée J+1).
 const DATA_ROOT = "../data";
-const FIRST_DATE = "2023-06-19";
-const CACHE_KEY = "meteo-seysses-daily-v1";
-const DIRECTIONS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
-const LEGACY_COLUMNS = {
-    "Date": "heure", "Température": "Temperature", "Humidité": "Humidity", "Direction": "WindAngle",
-    "Vent": "WindStrength", "Rafales": "GustStrength", "Pression": "Pressure", "Pluie 5min": "Rain"
-};
 const RIDGE = 5;
 const TEST_SHARE = 0.2;
 
@@ -24,90 +17,14 @@ const addDays = (iso, n) => {
     return isoDate(new Date(y, m - 1, d + n));
 };
 
-// Transforme un CSV en liste d'objets ; les anciens noms de colonnes sont traduits
-function parseCsv(text) {
-    const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(Boolean);
-    if (lines.length < 2) return [];
-    const headers = lines[0].split(",").map(value => value.trim());
-    return lines.slice(1).map(line => {
-        const values = line.split(",");
-        const row = {};
-        headers.forEach((header, index) => {
-            const name = LEGACY_COLUMNS[header] || header;
-            const value = (values[index] || "").trim();
-            const number = Number(value);
-            row[name] = value !== "" && Number.isFinite(number) ? number : value;
-        });
-        return row;
-    });
-}
-
 // Moyenne, ou null pour une liste vide
 const mean = values => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
-// Valeurs numériques d'une colonne
-const numbers = (rows, key) => rows.map(row => row[key]).filter(Number.isFinite);
-
-// Résumé d'une journée à partir de ses relevés
-function summarize(rows) {
-    const temps = numbers(rows, "Temperature");
-    const pressures = numbers(rows, "Pressure");
-    if (rows.length < 100 || !temps.length || !pressures.length) return null;
-    let east = 0;
-    let north = 0;
-    let count = 0;
-    for (const row of rows) {
-        const index = DIRECTIONS.indexOf(row.WindAngle);
-        if (index < 0 || !Number.isFinite(row.WindStrength)) continue;
-        const angle = index * Math.PI / 8;
-        east += row.WindStrength * Math.sin(angle);
-        north += row.WindStrength * Math.cos(angle);
-        count++;
-    }
-    return {
-        n: rows.length,
-        lastHour: Number(String(rows[rows.length - 1].heure).slice(11, 13)),
-        tmin: Math.min(...temps),
-        tmax: Math.max(...temps),
-        tmean: mean(temps),
-        pmean: mean(pressures),
-        pdelta: pressures[pressures.length - 1] - pressures[0],
-        hmean: mean(numbers(rows, "Humidity")),
-        windE: count ? east / count : 0,
-        windN: count ? north / count : 0,
-        gust: Math.max(0, ...numbers(rows, "GustStrength")),
-        rain: numbers(rows, "Rain").reduce((a, b) => a + b, 0)
-    };
-}
-
-// Charge un jour et le résume ; null s'il n'existe pas
-async function loadDay(iso) {
-    const response = await fetch(`${DATA_ROOT}/${iso.slice(0, 4)}/${iso.slice(5, 7)}/${iso}.csv`);
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`Impossible de charger ${iso} (HTTP ${response.status}).`);
-    return summarize(parseCsv(await response.text()));
-}
-
-// Charge tous les jours depuis 2023, en gardant dans le navigateur ceux déjà lus
+// Résumés de toutes les journées terminées, calculés par scripts/bilans.py : un seul fichier
 async function loadHistory() {
-    let cache = {};
-    try { cache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { cache = {}; }
-    const today = PARIS.day(Date.now());
-    const dates = [];
-    for (let d = FIRST_DATE; d <= today; d = addDays(d, 1)) dates.push(d);
-    const missing = dates.filter(d => !(d in cache) || d >= addDays(today, -1));
-    let next = 0;
-    let done = 0;
-    // Charge les jours manquants l'un après l'autre ; 12 travaillent en même temps
-    const worker = async () => {
-        while (next < missing.length) {
-            const iso = missing[next++];
-            cache[iso] = await loadDay(iso);
-            statusEl.textContent = `Chargement de l'historique… ${++done} / ${missing.length}`;
-        }
-    };
-    await Promise.all(Array.from({ length: 12 }, worker));
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* cache facultatif */ }
-    return dates.filter(d => cache[d]).map(d => ({ date: d, ...cache[d] }));
+    const response = await fetch(`${DATA_ROOT}/resumes.csv`, { cache: "no-cache" });
+    if (!response.ok) throw new Error("Les résumés journaliers ne sont pas disponibles.");
+    const [head, ...lines] = (await response.text()).trim().split(/\r?\n/).map(line => line.split(","));
+    return lines.map(values => Object.fromEntries(head.map((name, i) => [name, name === "date" ? values[i] : Number(values[i])])));
 }
 
 // Variables explicatives : journée J, journée J-1 et saison
@@ -193,7 +110,9 @@ function table(headers, rows) {
 }
 
 // Valeur avec son unité
-const fmt = (value, target) => target.unit === "%" ? `${Math.round(value)} %` : `${value.toFixed(1)} ${target.unit}`;
+const fmt = (value, target) => target.unit === "%" ? `${Math.round(value)} %` : `${value.toFixed(1).replace(".", ",").replace("-", "−")} ${target.unit}`;
+// « 2026-12-31 » -> « 31/12/2026 »
+const french = iso => iso.split("-").reverse().join("/");
 // Date en toutes lettres
 const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -233,7 +152,7 @@ function run(days) {
 
     resultEl.append(element("h2", "Fiabilité du modèle"));
     resultEl.append(element("p",
-        `Entraîné sur ${train.length} jours (${train[0].date} → ${train[train.length - 1].date}), testé sur les ${test.length} jours suivants (${test[0].date} → ${test[test.length - 1].date}). `
+        `Entraîné sur ${train.length} jours (du ${french(train[0].date)} au ${french(train[train.length - 1].date)}), testé sur les ${test.length} jours suivants (du ${french(test[0].date)} au ${french(test[test.length - 1].date)}). `
         + "La persistance suppose que demain sera identique à aujourd'hui.", "note"));
     const persistence = {
         tmin: s => s.x[0], tmax: s => s.x[1], rain: s => Math.max(0, Math.expm1(s.x[9]))
@@ -243,7 +162,7 @@ function run(days) {
         const observed = s => target.key === "rain" ? s.target.rain : target.value(s.target);
         const mae = mean(test.map(s => Math.abs(convert(target, validation(s.x)) - observed(s))));
         const base = mean(test.map(s => Math.abs(persistence[target.key](s) - observed(s))));
-        return [target.label, `${mae.toFixed(2)} ${target.unit}`, `${base.toFixed(2)} ${target.unit}`];
+        return [target.label, `${mae.toFixed(2).replace(".", ",").replace("-", "−")} ${target.unit}`, `${base.toFixed(2).replace(".", ",").replace("-", "−")} ${target.unit}`];
     });
     resultEl.append(table(["Variable", "Erreur moyenne du modèle", "Erreur de la persistance"], rows));
 
@@ -254,18 +173,25 @@ function run(days) {
         recent.map(s => {
             const [tmin, tmax, rain] = models;
             return [
-                addDays(s.date, 1),
-                `${s.target.tmin.toFixed(1)} °C`, `${convert(tmin.target, tmin.validation(s.x)).toFixed(1)} °C`,
-                `${s.target.tmax.toFixed(1)} °C`, `${convert(tmax.target, tmax.validation(s.x)).toFixed(1)} °C`,
-                `${s.target.rain.toFixed(1)} mm`, `${convert(rain.target, rain.validation(s.x)).toFixed(1)} mm`
+                french(addDays(s.date, 1)),
+                `${s.target.tmin.toFixed(1).replace(".", ",").replace("-", "−")} °C`, `${convert(tmin.target, tmin.validation(s.x)).toFixed(1).replace(".", ",").replace("-", "−")} °C`,
+                `${s.target.tmax.toFixed(1).replace(".", ",").replace("-", "−")} °C`, `${convert(tmax.target, tmax.validation(s.x)).toFixed(1).replace(".", ",").replace("-", "−")} °C`,
+                `${s.target.rain.toFixed(1).replace(".", ",").replace("-", "−")} mm`, `${convert(rain.target, rain.validation(s.x)).toFixed(1).replace(".", ",").replace("-", "−")} mm`
             ];
         })
     ));
 }
 
-loadHistory().then(days => {
-    run(days);
-    statusEl.textContent = `${days.length} journées analysées.`;
-}).catch(error => {
-    statusEl.textContent = error.message;
+// Calculée seulement à l'ouverture de la section
+const box = resultEl.closest("details");
+box.addEventListener("toggle", () => {
+    if (!box.open || box.dataset.ready) return;
+    box.dataset.ready = "1";
+    loadHistory().then(days => {
+        run(days);
+        statusEl.textContent = `${days.length} journées analysées.`;
+    }).catch(error => {
+        delete box.dataset.ready; // on réessaiera à la prochaine ouverture
+        statusEl.textContent = error.message;
+    });
 });

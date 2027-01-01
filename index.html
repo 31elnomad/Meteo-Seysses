@@ -269,7 +269,7 @@ const DIRECTIONS = {
 const dirName = d => DIRECTIONS[d] || d || "--";
 
 const $ = id => document.getElementById(id);
-const fmt = (v, n = 1) => Number.isFinite(v) ? v.toFixed(n) : "--";
+const fmt = (v, n = 1) => Number.isFinite(v) ? v.toFixed(n).replace(".", ",") : "--";
 
 // ===== Lecture du CSV =====
 function parseCSV(text) {
@@ -309,7 +309,7 @@ function latestMeasurementRow(rows, key) {
     return null;
 }
 
-// « 5.1 °C (21:32) »
+// « 5,1 °C (21:32) »
 function formatExtreme(row, key, unit, precision = 1) {
     return row ? `${fmt(row[key], precision)} ${unit} (${row.heure.slice(11, 16)})` : `-- ${unit} (--)`;
 }
@@ -469,6 +469,6 @@ update();
 setInterval(update, REFRESH_MINUTES * 60 * 1000);
 </script>
 
-  <script src="./pages/alerte.js?v=8"></script>
+  <script src="./pages/alerte.js?v=9"></script>
 </body>
 </html>

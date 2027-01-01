@@ -59,6 +59,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 |---|---|
 | `AAAA/MM/AAAA-MM-JJ.csv` | Relevés de la station, un toutes les 5 min |
 | `journaliers.csv` | Un bilan par jour : extrêmes de chaque paramètre, température moyenne, pluie |
+| `resumes.csv` | Moyennes de chaque journée, pour l'ancienne prévision du lendemain |
 | `jour.csv` | Bilan provisoire de la journée en cours, mêmes colonnes |
 | `previsions/AAAA/MM/AAAA-MM-JJ_HH.csv` | Une prévision V1.1.1, nommée par son heure de départ (Paris) |
 | `previsions/v1-5/AAAA/MM/` | Prévisions V1.1.6 (ancien nom : V1.5), avec la probabilité de pluie (`RainChance`) ; comparaison dans `previsions/comparaison-2027-01.json` |

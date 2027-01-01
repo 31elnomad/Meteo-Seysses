@@ -75,13 +75,13 @@
     async function checkSensors() {
         try {
             const { capteurs } = await (await get("controle.json")).json(), found = capteurs.filter(sensor => sensor.texte);
-            const batteries = (await lowBatteries()).map(({ name, battery }) => `${name} : pile à ${battery} %`), lines = [...batteries, ...found.map(sensor => sensor.texte)];
-            const link = document.createElement("a");
-            link.href = SENSORS_PAGE;
-            link.textContent = "Voir le contrôle des capteurs";
-            link.style.color = "#8ecbff";
             if (location.pathname.endsWith("/capteurs.html")) return; // la page le dit déjà
-            show("alerte-capteurs", lines.length > 1 ? "⚠️ Capteurs à vérifier" : "⚠️ Capteur à vérifier", lines.length ? [...lines, link] : []);
+            // une seule ligne : les noms, et le détail dans la page Capteurs
+            const names = [...(await lowBatteries()).map(({ name }) => `pile de ${name}`), ...found.map(sensor => sensor.nom.toLowerCase())], link = document.createElement("a");
+            link.href = SENSORS_PAGE;
+            link.textContent = `⚠️ À vérifier : ${names.join(", ")}`;
+            link.style.color = "inherit";
+            show("alerte-capteurs", "", names.length ? [link] : [], "background:#5a3a10;border-bottom:1px solid #ff8c1a;color:#ffe0b8;padding:5px 12px;font-size:13px");
         } catch { /* pas encore de contrôle, ou réseau coupé */ }
     }
     // Records battus : ceux de toute la période pendant deux jours, ceux du mois pendant une journée
@@ -121,7 +121,7 @@
         }
         const title = document.createElement("strong");
         title.textContent = heading;
-        banner.replaceChildren(title, ...lines.map(text => { const line = document.createElement("div"); line.append(text); return line; }));
+        banner.replaceChildren(...(heading ? [title] : []), ...lines.map(text => { const line = document.createElement("div"); line.append(text); return line; }));
     }
     check();
     checkSensors();

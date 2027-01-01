@@ -59,6 +59,18 @@ class Journee(unittest.TestCase):
         self.assertEqual(reader.fieldnames, bilans.FIELDS)
         self.assertEqual([(row["date"], row["pluie"]) for row in rows], [("2027-01-01", "1.0")])
 
+    def test_moyennes_d_une_journee(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "2027-01-01.csv"
+            line = "2027-01-01 {:02d}:{:02d}:00+01:00,{},1010.0,80,E,10,20,0.1\n"
+            head = "heure,Temperature,Pressure,Humidity,WindAngle,WindStrength,GustStrength,Rain\n"
+            path.write_text(head + "".join(line.format(i // 5, i % 5 * 12, 5 if i < 60 else 15) for i in range(120)), encoding="utf-8")
+            day = bilans.daily(path)
+            path.write_text(head + line.format(0, 0, 5), encoding="utf-8")
+            self.assertIsNone(bilans.daily(path))  # trop peu de relevés
+        self.assertEqual([day[key] for key in ("date", "n", "lastHour", "tmin", "tmax", "tmean", "windE", "windN", "gust", "rain")],
+                         ["2027-01-01", 120, 23, 5, 15, 10, 10, 0, 20, 12])
+
 
 if __name__ == "__main__":
     unittest.main()

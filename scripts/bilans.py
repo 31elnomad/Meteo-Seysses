@@ -3,6 +3,7 @@
 Les pages Observations et Records s'en servent pour éviter de charger tous les relevés.
 Seuls les jours nouveaux, et les sept derniers jours, sont recalculés. Aucune dépendance.
 
+data/resumes.csv : moyennes de chaque journée terminée, pour l'ancienne prévision du lendemain.
 data/jour.csv : bilan provisoire de la journée en cours, pour la page Records.
 data/records.json : records battus depuis deux mois, journée en cours comprise, pour le bandeau et la page Records.
 
@@ -27,6 +28,7 @@ OLD = {"Temperature": "Température", "Rain": "Pluie 5min", "GustStrength": "Raf
 
 
 RECORDS = DATA / "records.json"
+DAILY = DATA / "resumes.csv"  # résumés pour l'ancienne prévision du lendemain (pages/prevision.js)
 CURRENT = DATA / "jour.csv"  # bilan provisoire de la journée en cours, mêmes colonnes
 KEPT = 60  # jours de records battus gardés dans le fichier
 FULL_DAY = 250  # relevés pour qu'une journée soit jugée complète (même règle que pages/records.js)
@@ -88,6 +90,44 @@ def summary(path):
             "humidex_max": round(max(heat), 1) if heat else "", "vent": high("WindStrength"), "pluie_1h": high("Rain_1h")}
 
 
+DAILY_FIELDS = ["date", "n", "lastHour", "tmin", "tmax", "tmean", "pmean", "pdelta", "hmean", "windE", "windN", "gust", "rain"]
+DIRECTIONS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
+OLD_DAILY = {"heure": "Date", "Temperature": "Température", "Humidity": "Humidité", "WindAngle": "Direction", "WindStrength": "Vent",
+             "GustStrength": "Rafales", "Pressure": "Pression", "Rain": "Pluie 5min"}
+
+
+def daily(path):
+    """Moyennes d'une journée pour prévoir le lendemain ; None avec moins de 100 relevés, sans température ou sans pression."""
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    if len(rows) < 100:
+        return None
+
+    def cell(row, key):
+        """Texte d'une case, avec l'ancien nom de la colonne si besoin."""
+        return (row.get(key) or row.get(OLD_DAILY[key]) or "").strip()
+
+    def number(row, key):
+        """Nombre d'une case, ou None."""
+        try:
+            value = float(cell(row, key))
+        except ValueError:
+            return None
+        return value if math.isfinite(value) else None
+
+    column = lambda key: [value for value in (number(row, key) for row in rows) if value is not None]
+    mean = lambda values: sum(values) / len(values) if values else 0
+    temperature, pressure = column("Temperature"), column("Pressure")
+    if not temperature or not pressure:
+        return None
+    wind = [(number(row, "WindStrength"), DIRECTIONS.index(cell(row, "WindAngle")) * math.pi / 8) for row in rows
+            if cell(row, "WindAngle") in DIRECTIONS and number(row, "WindStrength") is not None]
+    values = {"tmin": min(temperature), "tmax": max(temperature), "tmean": mean(temperature), "pmean": mean(pressure), "pdelta": pressure[-1] - pressure[0],
+              "hmean": mean(column("Humidity")), "windE": mean([speed * math.sin(angle) for speed, angle in wind]), "windN": mean([speed * math.cos(angle) for speed, angle in wind]),
+              "gust": max([0, *column("GustStrength")]), "rain": sum(column("Rain"))}
+    return {"date": path.stem, "n": len(rows), "lastHour": int(cell(rows[-1], "heure")[11:13]), **{key: round(value, 4) for key, value in values.items()}}
+
+
 def beaten(days, today):
     """Records battus, jour après jour : comparés à tout ce qui précède. `days` : bilans par ordre de date.
 
@@ -138,10 +178,19 @@ def beaten(days, today):
     return found
 
 
-def write(path, rows):
+def read(path, fields):
+    """Lignes déjà calculées, par date ; rien si le fichier manque ou si ses colonnes ont changé : tout est alors recalculé."""
+    if not path.exists() or "--tout" in sys.argv:
+        return {}
+    with path.open(newline="") as file:
+        reader = csv.DictReader(file)
+        return {row["date"]: row for row in reader} if reader.fieldnames == fields else {}
+
+
+def write(path, rows, fields=FIELDS):
     """Écrit des bilans dans un fichier CSV."""
     with path.open("w", newline="") as file:
-        writer = csv.DictWriter(file, FIELDS, lineterminator="\n")
+        writer = csv.DictWriter(file, fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -149,24 +198,22 @@ def write(path, rows):
 def main():
     """Complète data/journaliers.csv avec les journées terminées."""
     today = datetime.now(ZoneInfo("Europe/Paris")).date()
-    known = {}
-    if OUT.exists() and "--tout" not in sys.argv:
-        with OUT.open(newline="") as file:
-            reader = csv.DictReader(file)
-            if reader.fieldnames == FIELDS:  # sinon, une colonne a été ajoutée : on recalcule tout
-                known = {row["date"]: row for row in reader}
+    known, means = read(OUT, FIELDS), read(DAILY, DAILY_FIELDS)
     recent = (today - timedelta(days=7)).isoformat()
     for path in sorted(DATA.glob("20[0-9][0-9]/[0-9][0-9]/*.csv")):
         try:
             date.fromisoformat(path.stem)
         except ValueError:
             continue
-        if path.stem >= today.isoformat() or (path.stem in known and path.stem < recent):
+        if path.stem >= today.isoformat():
             continue
-        result = summary(path)
-        if result:
-            known[path.stem] = result
+        for table, calculate in ((known, summary), (means, daily)):
+            if path.stem not in table or path.stem >= recent:
+                result = calculate(path)
+                if result:
+                    table[path.stem] = result
     write(OUT, [known[day] for day in sorted(known)])
+    write(DAILY, [means[day] for day in sorted(means)], DAILY_FIELDS)
     print(f"{len(known)} journées")
     # records battus : bilans terminés, plus la journée en cours si elle a commencé
     path = DATA / f"{today:%Y}" / f"{today:%m}" / f"{today:%Y-%m-%d}.csv"

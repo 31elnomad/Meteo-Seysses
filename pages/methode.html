@@ -298,6 +298,9 @@
     <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
     <h3>01/01/2027</h3>
     <ul>
+      <li>Résumé : plus court, pluie de la V1.1.6 en mm, fourchettes sur les 25 membres ; vigilance en tête à partir de l'orange</li>
+      <li>Détail : bien moins de fichiers à charger</li>
+      <li>Capteurs à vérifier : bandeau d'une ligne</li>
       <li>Records : journée en cours et cumul de pluie provisoire du mois et de l'année</li>
       <li>V1.1.7 réunie avec la V1.1.6 : même calcul, un seul nom</li>
       <li>Scores : trois onglets, Oper, Double et Essais</li>
@@ -357,7 +360,7 @@
     <p>Les <strong>périodes</strong> vont de 22 h à 6 h (nuit), 6 à 12 h, 12 à 18 h et 18 à 22 h. Le pictogramme est celui de l'heure la plus pluvieuse s'il pleut assez, sinon le temps le plus fréquent. Le risque de pluie est le plus fort des tranches de 3 h de la période. En <strong>orange</strong>, les valeurs de la V1.1.1 : elle part toutes les 3 h et ne couvre donc pas toujours la dernière période en entier ; l'heure de fin est alors indiquée. Son risque de pluie suit la même règle que celui de PE-AROME (part des 25 scénarios avec au moins 0,2 mm en 3 h, la plus forte de la période) ; dans la bande heure par heure, c'est la part des scénarios avec au moins 0,1 mm dans l'heure. Elle ne prévoit pas les nuages, donc pas de pictogramme.</p>
     <p>Les <strong>observations</strong> sont en blanc : le dernier relevé en haut de la page, puis les 6 dernières heures dans « Heure par heure » et dans « Évolution ». Pour ces heures, la prévision est celle du dernier réseau ; pour celles d'avant son départ, un réseau parti 6 h plus tôt.</p>
     <p><strong>Sources d'accord ou non</strong>, en haut de page : on compare la V1.1.6, la V1.1.1 et PE-AROME sur les heures que toutes couvrent. Pluie (0,2 mm ou plus) : d'accord si les trois risques dépassent 75 % ou restent sous 25 % ; hésitation si l'écart entre eux ne dépasse pas 25 points ; désaccord au-delà. Minimum et maximum : d'accord si les médianes sont à 2 °C près, désaccord à partir de 3 °C. Ces limites sont choisies à la main. Être d'accord ne veut pas dire avoir raison : la V1.1.6 et la V1.1.1 utilisent les mêmes relevés, donc elles peuvent se tromper ensemble. Le vent n'est pas comparé : PE-AROME le prévoit en terrain dégagé, et la station est abritée.</p>
-    <p><strong>Les 25 membres</strong> sont affichés une source à la fois : V1.1.6, V1.1.1 ou PE-AROME. Le choix est gardé sur l'appareil. Les grands chiffres donnent la fourchette qui contient 8 membres sur 10, puis la médiane et la valeur d'AROME. Pour la pluie, un carré par membre, selon son total. Les totaux, minimums et maximums portent sur les heures restantes de la prévision, pas sur la journée climatologique. PE-AROME ne donne la température que toutes les 3 h, donc un minimum ou un maximum bref peut lui échapper.</p>
+    <p><strong>Les 25 membres</strong> sont affichés une source à la fois : V1.1.6, V1.1.1 ou PE-AROME. Le choix est gardé sur l'appareil. Les grands chiffres vont du membre le plus bas au plus haut, puis viennent la médiane, la pluie prévue par la version et la valeur d'AROME. Pour la pluie, un carré par membre, selon son total. Les totaux, minimums et maximums portent sur les heures restantes de la prévision, pas sur la journée climatologique. PE-AROME ne donne la température que toutes les 3 h, donc un minimum ou un maximum bref peut lui échapper.</p>
     <p>Dans <strong>Évolution</strong>, le dégradé montre les 25 membres de la source choisie. De la bande la plus pâle à la plus foncée : tous, puis 80 %, 60 %, 40 % et 20 % d'entre eux. Les autres sources sont en tirets fins. Pour la pluie, c'est l'intensité moyenne de chaque tranche de 3 h, avec un trait pour la médiane ; pour la direction, un trait par membre.</p>
     <p>Les <strong>risques par période</strong> sont la part des membres qui dépassent le seuil au moins une fois dans la période, ou par leur total pour la pluie. Une tranche de 3 h de PE-AROME compte dans la période qui contient son milieu. Les lignes 30 et 35 °C n'apparaissent que si un membre les atteint. Les probabilités de PE-AROME n'ont pas encore été vérifiées avec la station.</p>
 
@@ -551,7 +554,7 @@
     </ul>
     <p>Pistes d'amélioration : données d'autres stations, radar, prévisions de modèles numériques comme variables explicatives. La pluie en deux étapes est testée dans la V1.1.6 (voir <a href="#versions">Mes versions</a>).</p>
     <details><summary>L'ancienne prévision du lendemain, par jour</summary>
-    <p>Sur la page Prévision, un second modèle, calculé dans le navigateur, prévoit la température minimale, la température maximale, la pluie et la probabilité d'une pluie ≥ 1 mm du lendemain. Il utilise le même type de régression ridge, entraînée sur des résumés journaliers (jour J et veille). Il est évalué sur les 20 % de jours les plus récents.</p>
+    <p>Sur la page Prévision, un second modèle, calculé dans le navigateur à l'ouverture de la section, prévoit la température minimale, la température maximale, la pluie et la probabilité d'une pluie ≥ 1 mm du lendemain. Il utilise le même type de régression ridge, entraînée sur des résumés journaliers (jour J et veille). Il est évalué sur les 20 % de jours les plus récents.</p>
     </details>
 
     <h2 id="arome">2. AROME</h2>

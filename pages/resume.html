@@ -111,15 +111,15 @@
     <p id="period" class="note"></p>
     <div id="confidence" class="confidence" hidden></div>
     <p id="seen" class="now" hidden></p>
-    <div id="vigilance"></div>
     <div id="periods" class="periods"></div>
     <h2>Heure par heure</h2>
     <div id="hours" class="hours" tabindex="0" aria-label="Temps heure par heure"></div>
-    <p class="note">Fais glisser : à gauche, les 6 dernières heures avec <strong>l'observé en blanc</strong> ; à droite, la suite. De haut en bas : température, pluie dans l'heure, direction et rafales (km/h). En blanc et bleu, AROME ; <span style="color:#ff8c1a">en orange, la V1.1.1</span>, avec son risque de pluie (part de ses 25 scénarios avec au moins 0,1 mm dans l'heure). Elle n'a pas de nuages, donc pas de pictogramme.</p>
+    <p class="note" style="margin:4px 0 0">Blanc et bleu : AROME. <span style="color:#ff8c1a">Orange : V1.1.1.</span> <span class="second">Rouge : pluie de la V1.1.6.</span></p>
+    <div id="vigilance"></div>
     <section id="members" hidden>
       <h2>Les 25 membres</h2>
       <div class="source-bar"><div id="source" class="source" role="group" aria-label="Source des 25 membres"></div></div>
-      <p class="note">Une source à la fois. Grand chiffre : 8 membres sur 10 sont dans cette fourchette.</p>
+      <p class="note">Grand chiffre : du plus bas au plus haut des 25 membres.</p>
       <div id="cards" class="cards"></div>
       <h3>Pluie : un carré par membre</h3>
       <div class="chart">
@@ -133,10 +133,10 @@
         <p id="reader" class="reader">Touche le graphique pour lire les valeurs.</p>
         <div id="meteogram" class="chart-body"></div>
         <div class="legend"><span style="--c:#fff">Observé</span><span style="--c:#4da3ff">AROME</span><span style="--c:#ff5252">V1.1.6</span><span style="--c:#ff8c1a">V1.1.1</span><span style="--c:#c792ff">PE-AROME</span></div>
-        <p class="note" style="margin:6px 0 0">Dégradé : les 25 membres de la source choisie, du plus bas au plus haut, plus foncé vers le centre. Tirets fins : les autres sources (la médiane pour PE-AROME). À gauche de « maintenant » : les 6 dernières heures, observées et prévues. Direction : des flèches, puis un trait par membre. En bas : la vigilance, une ligne par phénomène en jaune ou plus.</p>
       </div>
-      <h3>Risques par période</h3>
-      <div class="chart"><table id="period-risks" class="heat"></table><p id="period-risks-note" class="note" style="margin:8px 0 0"></p></div>
+      <details class="thresholds"><summary>Risques par période</summary>
+        <div class="chart"><table id="period-risks" class="heat"></table><p id="period-risks-note" class="note" style="margin:8px 0 0"></p></div>
+      </details>
     </section>
     <details class="thresholds"><summary>Tous les seuils sur 24 h, les trois sources</summary>
       <div class="legend" style="margin:10px 0"><span style="--c:#c792ff">PE-AROME</span><span style="--c:#ff8c1a">V1.1.1</span><span style="--c:#ff5252">V1.1.6</span></div>
@@ -144,15 +144,20 @@
       <p><button id="all-risks" type="button">Voir tous les seuils</button></p>
       <p id="risk-note" class="note"></p>
     </details>
-    <p class="note">Les fourchettes de la V1.1.1 et de la V1.1.6 sont un peu trop étroites : sur 2026, « 8 sur 10 » a contenu 76 % des températures. <a class="more" href="./essai-v1-2.html#membres">Vérification</a></p>
+    <details class="thresholds"><summary>Comment lire cette page</summary>
+      <p class="note"><strong>Heure par heure.</strong> Fais glisser : à gauche, les 6 dernières heures avec <strong>l'observé en blanc</strong> ; à droite, la suite. De haut en bas : température, pluie dans l'heure, direction et rafales (km/h). En blanc et bleu, AROME ; <span style="color:#ff8c1a">en orange, la V1.1.1</span>, avec son risque de pluie (part de ses 25 scénarios avec au moins 0,1 mm dans l'heure) ; en rouge, la pluie prévue par la V1.1.6. Elles n'ont pas de nuages, donc pas de pictogramme.</p>
+      <p class="note"><strong>Évolution.</strong> Dégradé : les 25 membres de la source choisie, du plus bas au plus haut, plus foncé vers le centre. Tirets fins : les autres sources (la médiane pour PE-AROME). À gauche de « maintenant » : les 6 dernières heures, observées et prévues. Direction : des flèches, puis un trait par membre. En bas : la vigilance, une ligne par phénomène en jaune ou plus.</p>
+      <p class="note"><strong>Les 25 membres.</strong> La fourchette va du membre le plus bas au plus haut : un seul membre extrême suffit à l'élargir, et la réalité peut quand même en sortir. « Prévue » : la quantité de pluie annoncée par la version elle-même. <a class="more" href="./essai-v1-2.html#membres">Vérification des membres</a></p>
+      <p class="note"><strong>Rafales.</strong> AROME les prévoit en terrain dégagé, la V1.1.1 pour la station, plus abritée.</p>
+      <p class="note">Ce résumé est automatique ; pour un danger, voir la <a class="more" href="https://vigilance.meteofrance.fr/fr/haute-garonne">vigilance Météo-France</a>.</p>
+    </details>
     <p id="status" class="note">Chargement…</p>
-    <p class="note">Rafales : AROME les prévoit en terrain dégagé, la V1.1.1 pour la station, plus abritée. Ce résumé est automatique ; pour un danger, voir la <a class="more" href="https://vigilance.meteofrance.fr/fr/haute-garonne">vigilance Météo-France</a>.</p>
     <p><a class="more" href="./prevision.html">Voir le détail par variable et par modèle</a></p>
   </main>
   <script src="./heure.js?v=1"></script>
   <script src="./vigilance.js?v=5"></script>
-  <script src="./resume.js?v=20"></script>
-  <script src="./alerte.js?v=8"></script>
+  <script src="./resume.js?v=21"></script>
+  <script src="./alerte.js?v=9"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>
