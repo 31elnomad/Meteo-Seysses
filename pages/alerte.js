@@ -27,9 +27,9 @@
         }
         return 0;
     }
-    // Liste des prévisions V1.1 archivées
+    // Liste des prévisions V1.1.1 archivées
     const forecasts = () => get("previsions/index.json").then(response => response.json());
-    // Heure d'émission de la dernière prévision V1.1
+    // Heure d'émission de la dernière prévision V1.1.1
     const own = async () => { const path = last(await forecasts()); return paris(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`); };
     // Prépare la recherche du dernier réseau AROME ou ARPEGE : on regarde les 4 dernières prévisions
     const model = name => async () => {
@@ -49,7 +49,7 @@
         return 0;
     };
     // âge à partir duquel le retard n'est plus normal (h) : délai de publication + intervalle + marge
-    const SOURCES = [["Station", station, 1, "dernier relevé"], ["V1.1", own, 4.5, "dernière prévision"], ["AROME", model("arome"), 13, "dernier réseau"],
+    const SOURCES = [["Station", station, 1, "dernier relevé"], ["V1.1.1", own, 4.5, "dernière prévision"], ["AROME", model("arome"), 13, "dernier réseau"],
         ["ARPEGE", model("arpege"), 18, "dernier réseau"], ["PE-AROME", ensemble, 17, "dernier réseau"], ["AROME-PI", nowcast, 5, "dernier réseau"]];
 
     // Âge d'une donnée en clair : « il y a 1 h 35 » ou « il y a 3 jours »

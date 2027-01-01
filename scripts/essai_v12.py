@@ -1,15 +1,15 @@
-"""Essais V1.1.1 à V1.1.5 : la même régression ridge que la V1.1, avec le soleil, la saison, puis le réseau. La V1.1 n'est pas modifiée.
+"""Essais V1.1.2 à V1.1.6 : la même régression ridge que la V1.1.1, avec le soleil, la saison, puis le réseau. La V1.1.1 n'est pas modifiée.
 
 Toutes les émissions archivées depuis janvier 2026 sont rejouées : à chaque fois, la régression n'apprend que sur les
 observations disponibles avant l'émission. Les versions sont jugées sur les mêmes heures :
-  V1.1            les variables actuelles ;
-  V1.1.1            + heure du lever, heure du coucher et durée du jour (à la date prévue) ;
-  V1.1.2     + course du soleil : hauteur à l'émission, à l'heure prévue, et somme des hauteurs entre les deux ;
-  V1.1.3            les variables de la V1.1.2, dont le poids change avec la saison : chacune est aussi multipliée par le
+  V1.1.1            les variables actuelles ;
+  V1.1.2            + heure du lever, heure du coucher et durée du jour (à la date prévue) ;
+  V1.1.3     + course du soleil : hauteur à l'émission, à l'heure prévue, et somme des hauteurs entre les deux ;
+  V1.1.4            les variables de la V1.1.3, dont le poids change avec la saison : chacune est aussi multipliée par le
                   cosinus et le sinus de la date. Forme choisie sur janvier à juin 2026, à vérifier sur juillet à décembre ;
-  V1.1.4            la V1.1.3, avec une régression par réseau (heure d'émission) : elle n'apprend que sur les situations parties
+  V1.1.5            la V1.1.4, avec une régression par réseau (heure d'émission) : elle n'apprend que sur les situations parties
                   de la même heure, à une heure près. Forme choisie de la même façon ;
-  V1.1.5            la V1.1.4, avec la pluie en deux étapes : une régression logistique donne la probabilité de pluie dans l'heure
+  V1.1.6            la V1.1.5, avec la pluie en deux étapes : une régression logistique donne la probabilité de pluie dans l'heure
                   (0,1 mm ou plus), une régression ridge apprise sur les seules heures de pluie donne la quantité.
 Les scores sont donnés sur toute la période, par saison et par mois, avec les taux d'occurrence des températures et de la pluie.
 Résultat : data/previsions/essai-v1-2.json, affiché par pages/essai-v1-2.html.
@@ -31,7 +31,7 @@ import forecast as fc
 LATITUDE, LONGITUDE = 43.515, 1.337  # Seysses
 VERSIONS = ("v11", "v12", "v12s", "v13", "v14", "v15")
 WET = 0.1  # mm dans l'heure : au-dessous, il ne pleut pas
-RAIN_RIDGE = 100.0  # réglage des deux régressions de la pluie (V1.1.5), choisi sur janvier à juin 2026
+RAIN_RIDGE = 100.0  # réglage des deux régressions de la pluie (V1.1.6), choisi sur janvier à juin 2026
 HOUR = pd.Timedelta(hours=1)
 # Cas dont on compte la fréquence : grandeur, sens et seuil. Les deux premières grandeurs se comptent en heures, les autres en prévisions de 24 h
 CASES = {"heure_t": ("<=", (0, 5), ">=", (20, 25, 30, 35)), "heure_pluie": ("<=", (), ">=", (0.1, 0.5, 1, 2, 5)),
@@ -60,7 +60,7 @@ def sun(index):
 
 
 def inputs(base, first, lead, version):
-    """Variables explicatives ; `first` est la première heure prévue, `lead` l'échéance. V1.1, puis le soleil selon la version."""
+    """Variables explicatives ; `first` est la première heure prévue, `lead` l'échéance. V1.1.1, puis le soleil selon la version."""
     target = first + lead * HOUR
     columns = [base, fc.calendar(target)]
     if version != "v11":
@@ -122,7 +122,7 @@ def logistic(x, y, penalty=RAIN_RIDGE):
 
 
 def two_steps(x, now, rain, ends, months):
-    """Pluie de la V1.1.5 : (quantité, probabilité) à chaque émission. Les deux régressions sont refaites au début de chaque mois."""
+    """Pluie de la V1.1.6 : (quantité, probabilité) à chaque émission. Les deux régressions sont refaites au début de chaque mois."""
     amount, chance = np.empty(len(now)), np.empty(len(now))
     for month in np.unique(months):
         mine = months == month
@@ -147,7 +147,7 @@ def two_steps(x, now, rain, ends, months):
 def run_lead(job):
     """Une échéance : prévisions de toutes les grandeurs, pour chaque version et chaque émission.
 
-    job : (relevés horaires, variables, émissions, échéance), et si besoin la liste des versions voulues ; la V1.1.5 est toujours faite."""
+    job : (relevés horaires, variables, émissions, échéance), et si besoin la liste des versions voulues ; la V1.1.6 est toujours faite."""
     hourly, features, issues, lead, *wanted = job
     wanted = wanted[0] if wanted else VERSIONS[:-1]
     step = lead + 1
@@ -167,7 +167,7 @@ def run_lead(job):
         x, now = (x - center) / width, (now - center) / width
         if version in ("v13", "v14"):
             x, now = by_season(x, features.index + HOUR + lead * HOUR), by_season(now, issues + lead * HOUR)
-        if version == "v13":  # mêmes variables pour la pluie de la V1.1.5
+        if version == "v13":  # mêmes variables pour la pluie de la V1.1.6
             rain, chance = two_steps(x, now, hourly["R"].shift(-step).to_numpy(), position - step + 1, issues.strftime("%Y-%m").to_numpy())
         if version not in wanted:
             continue
@@ -196,7 +196,7 @@ def run_lead(job):
         u, v = (predictions[key] for key in fc.WIND_COMPONENTS)
         table[fc.WIND_ANGLE] = np.round(np.degrees(np.arctan2(u, v))) % 360
         result[version] = pd.DataFrame({"emission": issues, "heure": issues + lead * HOUR, "echeance": lead, **table})
-    result["v15"] = result["v14"].assign(Rain=np.round(rain, 1), chance=chance)  # la V1.1.4, sauf la pluie
+    result["v15"] = result["v14"].assign(Rain=np.round(rain, 1), chance=chance)  # la V1.1.5, sauf la pluie
     return result
 
 
@@ -209,7 +209,7 @@ def replay(hourly, issues):
 
 
 def archive(hourly):
-    """Prévisions V1.1 archivées et terminées."""
+    """Prévisions V1.1.1 archivées et terminées."""
     frames = [pd.read_csv(path) for path in sorted(fc.OUT.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))]
     table = pd.concat(frames, ignore_index=True)
     table["emission"], table["heure"] = pd.to_datetime(table["emission"]), pd.to_datetime(table["heure"])
@@ -223,7 +223,7 @@ def rmse(errors):
 
 
 def spread(reference, other, weeks, draws=1000):
-    """Fourchette à 95 % du gain (%) d'une version sur la V1.1 : on retire au sort des semaines entières
+    """Fourchette à 95 % du gain (%) d'une version sur la V1.1.1 : on retire au sort des semaines entières
     (des blocs de trois jours pour un mois), 1000 fois."""
     if not len(reference):
         return [0.0, 0.0]
@@ -247,7 +247,7 @@ def compare(tables, hourly, models, kind="total"):
         errors = {}
         for version, table in tables.items():
             if version == "v15" and column != "Rain":
-                continue  # identique à la V1.1.4
+                continue  # identique à la V1.1.5
             predicted, observed, _ = fc.series(table, hourly, column)
             errors[version] = np.asarray(fc.wrap(predicted - observed) if column == fc.WIND_ANGLE else predicted - observed, dtype=float)
         names = sorted(set(months))
@@ -265,7 +265,7 @@ def compare(tables, hourly, models, kind="total"):
             if version != "v11":
                 entry["versions"][version]["gain"] = round(100 * (1 - rmse(error) / rmse(errors["v11"])), 2)
                 entry["versions"][version]["fourchette"] = spread(errors["v11"], error, weeks)
-                # seconde moitié de l'année, qui n'a pas servi à choisir la forme des V1.1.3 et V1.1.4
+                # seconde moitié de l'année, qui n'a pas servi à choisir la forme des V1.1.4 et V1.1.5
                 if kind == "total":
                     late = months >= "2026-07"
                     entry["versions"][version]["second"] = [round(100 * (1 - rmse(error[late]) / rmse(errors["v11"][late])), 2),
@@ -323,7 +323,7 @@ def detection(predicted, observed):
 
 
 def reliability(chance, observed):
-    """Qualité de la probabilité de pluie de la V1.1.5 : par classe, probabilité moyenne, fréquence observée et nombre d'heures."""
+    """Qualité de la probabilité de pluie de la V1.1.6 : par classe, probabilité moyenne, fréquence observée et nombre d'heures."""
     wet, chance = (np.round(observed, 1) >= WET).ravel(), chance.ravel()
     place = np.digitize(chance, [0.05, 0.1, 0.2, 0.3, 0.4, 0.5])
     groups = [[round(100 * float(chance[place == k].mean()), 1), round(100 * float(wet[place == k].mean()), 1), int((place == k).sum())]

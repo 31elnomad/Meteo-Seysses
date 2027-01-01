@@ -1,11 +1,11 @@
-// Page Essais V1.1.1 à V1.1.5 : compare six versions de la prévision (data/previsions/essai-v1-2.json, scripts/essai_v12.py)
+// Page Essais V1.1.2 à V1.1.6 : compare six versions de la prévision (data/previsions/essai-v1-2.json, scripts/essai_v12.py)
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", byId = id => document.getElementById(id);
-    const VERSIONS = [["v11", "V1.1", "#b7c0ca", ""], ["v12", "V1.1.1", "#ffd166", "6 4"], ["v12s", "V1.1.2", "#ff8c1a", ""], ["v13", "V1.1.3", "#5ee0a0", ""], ["v14", "V1.1.4", "#4da3ff", ""], ["v15", "V1.1.5", "#ff5252", ""]];
+    const VERSIONS = [["v11", "V1.1.1", "#b7c0ca", ""], ["v12", "V1.1.2", "#ffd166", "6 4"], ["v12s", "V1.1.3", "#ff8c1a", ""], ["v13", "V1.1.4", "#5ee0a0", ""], ["v14", "V1.1.5", "#4da3ff", ""], ["v15", "V1.1.6", "#ff5252", ""]];
     const MODELS = [["arome", "AROME", "#c792ff", ""], ["arpege", "ARPEGE", "#ff9ecb", ""]];
-    // Versions tracées : la V1.1.1 se confond avec la V1.1, et la V1.1.5 ne change que la pluie
+    // Versions tracées : la V1.1.2 se confond avec la V1.1.1, et la V1.1.6 ne change que la pluie
     const linesFor = key => VERSIONS.filter(([version]) => version !== "v12" && (version !== "v15" || key === "Rain"));
-    // Résultats d'une version ; la V1.1.5 est la V1.1.4 pour tout sauf la pluie
+    // Résultats d'une version ; la V1.1.6 est la V1.1.5 pour tout sauf la pluie
     const resultOf = (entry, version) => entry.versions[version] || entry.versions.v14;
     const VARIABLES = { Temperature: ["Température", "°C", 2], Humidity: ["Humidité", "%", 2], Pressure: ["Pression", "hPa", 2], WindStrength: ["Vent moyen", "km/h", 2], GustStrength: ["Rafales", "km/h", 2], WindAngle: ["Direction du vent", "°", 1], Rain: ["Pluie horaire", "mm", 3] };
     const SEASONS = { hiver: "Hiver", printemps: "Printemps", ete: "Été", automne: "Automne" }, MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -46,12 +46,12 @@
         return { lo, hi, digits: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)), ticks: Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => lo + i * step) };
     }
 
-    // Gain sur la V1.1, une paire de barres par variable, avec la fourchette à 95 %
+    // Gain sur la V1.1.1, une paire de barres par variable, avec la fourchette à 95 %
     function gainChart(data) {
         const rows = Object.entries(VARIABLES), shown = VERSIONS.slice(1), width = 420, left = 96, right = 50, bar = 10, top = 26, height = top + rows.length * 58 + 12 + 4;
         const entries = rows.flatMap(([key]) => shown.map(([version]) => data.variables[key].versions[version]).filter(Boolean));
         const { lo, hi, ticks } = scale(Math.min(-1, ...entries.map(e => e.fourchette[0])), Math.max(...entries.map(e => e.fourchette[1]))), px = value => left + (value - lo) / (hi - lo) * (width - left - right);
-        const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Gain des versions V1.1.1 à V1.1.5 sur la V1.1, par variable" });
+        const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Gain des versions V1.1.2 à V1.1.6 sur la V1.1.1, par variable" });
         ticks.forEach(value => svg.append(svgEl("line", { x1: px(value), x2: px(value), y1: top - 6, y2: height - 4, stroke: value ? "#3b4652" : "#b7c0ca", "stroke-width": value ? 0.5 : 1.5 }), svgEl("text", { x: px(value), y: 14, "text-anchor": "middle", "font-size": 12, fill: "#b7c0ca" }, `${signed(value, 0)} %`)));
         rows.forEach(([key, [name]], i) => {
             const y = top + i * 58;
@@ -65,7 +65,7 @@
             });
         });
         const card = el("article", undefined, "chart");
-        card.append(el("h3", "Gain sur la V1.1 (baisse de l'erreur, en %)"), svg, legend(shown.map(([version, name, color]) => [version === "v15" ? "V1.1.5 (pluie)" : name, color])), el("p", "À droite de zéro : mieux que la V1.1. Trait blanc : fourchette à 95 %. S'il touche zéro, on ne peut pas dire que la version est différente. Plus la période est courte, plus la fourchette est large.", "note"));
+        card.append(el("h3", "Gain sur la V1.1.1 (baisse de l'erreur, en %)"), svg, legend(shown.map(([version, name, color]) => [version === "v15" ? "V1.1.6 (pluie)" : name, color])), el("p", "À droite de zéro : mieux que la V1.1.1. Trait blanc : fourchette à 95 %. S'il touche zéro, on ne peut pas dire que la version est différente. Plus la période est courte, plus la fourchette est large.", "note"));
         return card;
     }
     // Courbes des versions : une liste de valeurs par version
@@ -100,7 +100,7 @@
         card.append(el("h3", title), svg, legend([["Observé", OBSERVED], ...shown.map(([, name, color]) => [name, color])]), el("p", note, "note"));
         return card;
     }
-    // Probabilité de pluie de la V1.1.5 : quand elle annonce 30 %, pleut-il 3 fois sur 10 ?
+    // Probabilité de pluie de la V1.1.6 : quand elle annonce 30 %, pleut-il 3 fois sur 10 ?
     function reliabilityChart({ classes, frequence }) {
         const width = 420, height = 300, left = 48, bottom = 40, top = 12, right = 14, hi = Math.min(100, Math.max(20, Math.ceil(Math.max(...classes.flatMap(([a, b]) => [a, b])) / 20) * 20));
         const px = value => left + value / hi * (width - left - right), py = value => top + (1 - value / hi) * (height - top - bottom);
@@ -109,7 +109,7 @@
         svg.append(svgEl("line", { x1: px(0), y1: py(0), x2: px(hi), y2: py(hi), stroke: "#b7c0ca", "stroke-dasharray": "5 4" }), svgEl("polyline", { points: classes.map(([a, b]) => `${px(a)},${py(b)}`).join(" "), fill: "none", stroke: "#ff5252", "stroke-width": 2 }), svgEl("text", { x: (left + width - right) / 2, y: height - 6, "text-anchor": "middle", ...small }, "probabilité annoncée (%)"));
         classes.forEach(([a, b, count]) => { const dot = svgEl("circle", { cx: px(a), cy: py(b), r: 5, fill: "#ff5252" }); dot.append(svgEl("title", {}, `Annoncé ${num(a, 0)} %, observé ${num(b, 0)} % (${count.toLocaleString("fr-FR")} heures)`)); svg.append(dot); });
         const card = el("article", undefined, "chart");
-        card.append(el("h3", "Probabilité de pluie de la V1.1.5 : pluie observée (%)"), svg, el("p", `Sur le trait pointillé : la probabilité annoncée est juste. Au-dessus : il pleut plus souvent qu'annoncé. En moyenne, il pleut ${num(frequence, 1)} % des heures.`, "note"));
+        card.append(el("h3", "Probabilité de pluie de la V1.1.6 : pluie observée (%)"), svg, el("p", `Sur le trait pointillé : la probabilité annoncée est juste. Au-dessus : il pleut plus souvent qu'annoncé. En moyenne, il pleut ${num(frequence, 1)} % des heures.`, "note"));
         return card;
     }
     // Lignes d'un tableau de taux : l'observé, puis chaque source ; en vert, la plus proche de l'observé, si l'écart ne dépasse pas la moitié de l'observé
@@ -147,15 +147,15 @@
         const { variables, extremes, occurrences: { toutes } } = data, box = el("div", undefined, "verdict"), signs = (version, test) => Object.entries(VARIABLES).filter(([key]) => test(variables[key].versions[version].fourchette)).map(([key, [name]]) => `${name.toLowerCase()} ${signed(variables[key].versions[version].gain, 1)} %`).join(", ");
         const list = version => signs(version, ([low]) => low > 0), worse = version => signs(version, ([, high]) => high < 0);
         const say = (title, text) => { const line = el("p"); line.append(el("strong", title), text); box.append(line); };
-        const sum = version => [list(version) ? `mieux que la V1.1 : ${list(version)}.` : "pas d'amélioration nette.", worse(version) ? `Moins bien : ${worse(version)}.` : ""].join(" ");
+        const sum = version => [list(version) ? `mieux que la V1.1.1 : ${list(version)}.` : "pas d'amélioration nette.", worse(version) ? `Moins bien : ${worse(version)}.` : ""].join(" ");
         const late = version => Object.entries(VARIABLES).filter(([key]) => variables[key].versions[version].second[1] > 0).map(([key, [name]]) => `${name.toLowerCase()} ${signed(variables[key].versions[version].second[0], 1)} %`).join(", ");
         const rain = variables.Rain.versions, often = name => `${num(toutes[name].heure_pluie[0], 1)} %`;
-        say("V1.1.5 (la V1.1.4, avec la pluie en deux étapes) : ", `elle prévoit de la pluie ${often("v15")} des heures, pour ${often("obs")} observées (V1.1 : ${often("v11")}). Erreur moyenne sur la quantité : ${num(rain.v15.mae, 3)} mm par heure (V1.1 : ${num(rain.v11.mae, 3)}) ; RMSE, qui pèse surtout les fortes pluies : ${signed(rain.v15.gain, 1)} %.`);
-        say("V1.1.4 (une régression par réseau) : ", sum("v14") + (kind === "total" ? ` De juillet à décembre seulement, période qui n'a pas servi à choisir l'effet du réseau : ${late("v14") || "pas de gain net"}.` : ""));
-        say("V1.1.3 (les poids changent avec la saison) : ", sum("v13"));
-        say("V1.1.2 (course du soleil) : ", sum("v12s"));
-        say("V1.1.1 (lever, coucher, durée du jour) : ", sum("v12") + (kind === "total" ? " Ces trois valeurs ne dépendent que de la date, et la V1.1 connaît déjà la saison." : ""));
-        const watch = [["chaud", "les jours à 35 °C ou plus, le maximum"], ["froid", "les jours de gel, le minimum"]].filter(([name]) => extremes[name].n).map(([name, text]) => `${text} de la V1.1.4 a un biais de ${signed(extremes[name].v14.biais, 1)} °C (V1.1 : ${signed(extremes[name].v11.biais, 1)})`);
+        say("V1.1.6 (la V1.1.5, avec la pluie en deux étapes) : ", `elle prévoit de la pluie ${often("v15")} des heures, pour ${often("obs")} observées (V1.1.1 : ${often("v11")}). Erreur moyenne sur la quantité : ${num(rain.v15.mae, 3)} mm par heure (V1.1.1 : ${num(rain.v11.mae, 3)}) ; RMSE, qui pèse surtout les fortes pluies : ${signed(rain.v15.gain, 1)} %.`);
+        say("V1.1.5 (une régression par réseau) : ", sum("v14") + (kind === "total" ? ` De juillet à décembre seulement, période qui n'a pas servi à choisir l'effet du réseau : ${late("v14") || "pas de gain net"}.` : ""));
+        say("V1.1.4 (les poids changent avec la saison) : ", sum("v13"));
+        say("V1.1.3 (course du soleil) : ", sum("v12s"));
+        say("V1.1.2 (lever, coucher, durée du jour) : ", sum("v12") + (kind === "total" ? " Ces trois valeurs ne dépendent que de la date, et la V1.1.1 connaît déjà la saison." : ""));
+        const watch = [["chaud", "les jours à 35 °C ou plus, le maximum"], ["froid", "les jours de gel, le minimum"]].filter(([name]) => extremes[name].n).map(([name, text]) => `${text} de la V1.1.5 a un biais de ${signed(extremes[name].v14.biais, 1)} °C (V1.1.1 : ${signed(extremes[name].v11.biais, 1)})`);
         if (watch.length) say("À surveiller : ", `${watch.join(" ; ")}.`);
         return box;
     }

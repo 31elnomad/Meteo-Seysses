@@ -1,11 +1,11 @@
-"""Prévision V1.1.6 : la V1.1.5, avec le risque que la pluie des 24 h dépasse 0,1, 1 et 5 mm.
+"""Prévision V1.1.7 : la V1.1.6, avec le risque que la pluie des 24 h dépasse 0,1, 1 et 5 mm.
 
 Avec la station seule, la quantité de pluie ne se prévoit presque pas ; le risque de dépasser un seuil, si.
-Chaque seuil a sa régression logistique, apprise sur les totaux de 24 h du passé, avec les variables de la V1.1.2
+Chaque seuil a sa régression logistique, apprise sur les totaux de 24 h du passé, avec les variables de la V1.1.3
 (relevés récents, tendances, date, course du soleil). Réglage choisi sur janvier à juin 2026.
-Toutes les autres prévisions de la V1.1.6 sont celles de la V1.1.5, qui n'est pas modifiée.
+Toutes les autres prévisions de la V1.1.7 sont celles de la V1.1.6, qui n'est pas modifiée.
 
-Chaque exécution calcule les émissions de la V1.1 depuis le 01/01/2027 à 0 h qui manquent
+Chaque exécution calcule les émissions de la V1.1.1 depuis le 01/01/2027 à 0 h qui manquent
 (data/previsions/v1-6/AAAA/MM/AAAA-MM-JJ_HH.json), avec les seuls relevés connus à leur heure, puis met à jour
 la vérification dans data/previsions/risques-24h.json (affichée par pages/risques.js).
 Lancer : python scripts/forecast_v16.py            (--rejeu : rejoue aussi toute l'année 2026)
@@ -30,7 +30,7 @@ CLASSES = (0.1, 0.2, 0.4, 0.6, 0.8)  # classes de risque pour la fiabilité
 
 
 def path_of(issue):
-    """Fichier de la V1.1.6 pour une émission."""
+    """Fichier de la V1.1.7 pour une émission."""
     return FOLDER / fc.forecast_path(issue).relative_to(fc.OUT).with_suffix(".json")
 
 
@@ -57,7 +57,7 @@ def risks(hourly, features, issues):
 
 
 def forecast(hourly, issue):
-    """Risques d'une émission, ou None sans relevé juste avant, comme pour la V1.1.5."""
+    """Risques d'une émission, ou None sans relevé juste avant, comme pour la V1.1.6."""
     past = hourly[hourly.index < issue]
     if past.empty or past.index[-1] != issue - essai.HOUR or past.iloc[-1].isna().all():
         return None
@@ -65,7 +65,7 @@ def forecast(hourly, issue):
 
 
 def own_risks(issue):
-    """Les mêmes risques selon la V1.1 : part de ses 25 scénarios ; None s'ils ne sont plus gardés."""
+    """Les mêmes risques selon la V1.1.1 : part de ses 25 scénarios ; None s'ils ne sont plus gardés."""
     path = fc.OUT / "marges" / fc.forecast_path(issue).relative_to(fc.OUT).with_suffix(".json")
     hours = json.loads(path.read_text()).get("scenarios", {}).get("Rain") if path.exists() else None
     if not hours or len(hours) < HOURS:
@@ -112,7 +112,7 @@ def replay(hourly):
 
 
 def live(hourly, issues):
-    """Vérifie les prévisions faites en vrai : V1.1.6 et V1.1, sur les mêmes émissions terminées."""
+    """Vérifie les prévisions faites en vrai : V1.1.7 et V1.1.1, sur les mêmes émissions terminées."""
     contents = [json.loads(path_of(issue).read_text()) for issue in issues]
     total = totals_after(hourly, pd.DatetimeIndex(issues))
     done = [(content, value) for content, value in zip(contents, total) if not np.isnan(value) and content["v11"]]
