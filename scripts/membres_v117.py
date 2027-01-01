@@ -328,10 +328,10 @@ def update_scores(hourly):
     return table
 
 
-def drop_old(now):
+def drop_old(now, folder=FOLDER):
     """Retire les membres de plus de MARGIN_KEPT jours ; les fourchettes restent."""
     limit = fc.forecast_path(now - pd.Timedelta(days=fc.MARGIN_KEPT)).stem
-    for path in FOLDER.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.json"):
+    for path in folder.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.json"):
         if path.stem < limit:
             content = json.loads(path.read_text())
             if content.pop("scenarios", None):
