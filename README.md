@@ -64,6 +64,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `previsions/AAAA/MM/AAAA-MM-JJ_HH.csv` | Une prévision V1.1.1, nommée par son heure de départ (Paris) |
 | `previsions/v1-5/AAAA/MM/` | Prévisions V1.1.6 (ancien nom : V1.5), avec la probabilité de pluie (`RainChance`) ; comparaison dans `previsions/comparaison-2027-01.json` |
 | `previsions/v1-6/AAAA/MM/` | Suite de la V1.1.6 (ancien nom : V1.6, puis V1.1.7) : risque de dépasser 0,1, 1 et 5 mm sur 24 h ; vérification dans `previsions/risques-24h.json` (`pages/risques.js`) |
+| `oper.json` | Version en oper, date de sa mise en service et versions en double ; affichées par `pages/oper.js`. À changer le jour d'une bascule |
 | `previsions/essai-v1-2-2.json` | V1.2.2 (pluie sur 24 h) rejouée sur 2026 : scores (`scripts/essai_v122.py`) |
 | `previsions/v1-2-1/rejeu-2026.csv.gz` | V1.2.2 (ancien nom : V1.2.1) rejouée sur 2026 (`scripts/essai_v121.py`, qui demande `lightgbm` et `torch`, puis `essai_v122.py` pour la pluie) ; `risque` : risque de pluie des deux premières heures. Lue par `scripts/essai_v12.py` |
 | `previsions/v1-2-1/AAAA/MM/` | V1.2.2 en direct, 2e chaîne en double jusqu'au 31/01/2027 à 21 h (`scripts/forecast_v121.py`). `modeles/` : modèles appris sur les relevés d'avant 2027 ; `moyennes-fin-2026.csv.gz` : prévisions passées, pour corriger les erreurs récentes |
