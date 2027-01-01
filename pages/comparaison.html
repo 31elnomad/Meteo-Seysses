@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>V1.1 contre V1.5 | Météo Seysses</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
+    nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
+    nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .tabs a { padding: 8px 18px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    .tabs a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
+    main { max-width: 1500px; margin: 16px auto 40px; padding: 0 16px; text-align: center; }
+    h1 { margin: 8px 0; font-size: 24px; }
+    .note { max-width: 760px; margin: 8px auto; font-size: 13px; line-height: 1.5; color: #b7c0ca; }
+    .subpages { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .subpages a { padding: 8px 16px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    .subpages a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
+    main { max-width: 1100px; }
+    h2 { margin: 30px 0 8px; font-size: 20px; }
+    label { display: block; margin: 12px 0; }
+    select { padding: 9px 12px; background: #252b33; color: #e6e6e6; border: 1px solid #56606e; border-radius: 6px; font: inherit; }
+    .verdict { max-width: 760px; margin: 14px auto; padding: 12px 16px; background: #252b33; border: 1px solid #3b4652; border-left: 8px solid #4fc38a; border-radius: 8px; line-height: 1.55; text-align: left; }
+    .verdict p { margin: 6px 0; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; }
+    .chart { min-width: 0; margin: 0; padding: 12px 8px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; }
+    .chart h3 { margin: 0 0 6px; font-size: 15px; }
+    .chart svg { width: 100%; height: auto; }
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 4px 0; font-size: 13px; }
+    .legend span::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 5px; vertical-align: middle; background: var(--c); }
+    .wrap { overflow-x: auto; max-width: 760px; margin: 8px auto; border: 1px solid #3b4652; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 8px 6px; border-top: 1px solid #323b46; }
+    thead th { border-top: 0; background: #2b333d; }
+    @media (max-width: 480px) { table { font-size: 13px; } th, td { padding: 8px 4px; } }
+    th:first-child { text-align: left; font-weight: 400; }
+    [hidden] { display: none !important; }
+    @media (max-width: 480px) { #rates-t, #rates-r, #common { font-size: 11.5px; } #rates-t :is(th, td), #rates-r :is(th, td), #common :is(th, td) { padding: 7px 2px; } }
+    .choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0; }
+    .choice button { padding: 8px 12px; background: #252b33; color: #cbd5df; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 14px; }
+    .choice button[aria-pressed="true"] { border-color: #8ecbff; color: #8ecbff; background: #3a434d; } .choice button:disabled { opacity: .45; }
+    th a { color: #8ecbff; }
+    main h3 { margin: 18px 0 4px; font-size: 16px; }
+    .bar { max-width: 760px; height: 10px; margin: 8px auto; background: #252b33; border: 1px solid #3b4652; border-radius: 6px; overflow: hidden; }
+    .bar span { display: block; height: 100%; background: #8ecbff; }
+    .best { color: #7ee787; font-weight: 700; }
+    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 10px; } }
+  </style>
+</head>
+<body>
+  <nav aria-label="Navigation principale">
+    <a href="../index.html">Accueil</a>
+    <a href="./graphiques.html">Observations</a>
+    <a href="./resume.html">Prévision</a>
+    <a href="./scores-v1-1.html" aria-current="page">Scores</a>
+    <a href="./methode.html">Méthode</a>
+  </nav>
+  <main>
+    <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./comparaison.html" aria-current="page">V1.1 / V1.5</a><a href="./essai-v1-2.html">Essais</a></p>
+    <h1>V1.1 contre V1.5</h1>
+    <p class="note">Du 1er au 31 janvier 2027. Les deux versions sont calculées toutes les 3 h avec les mêmes relevés, puis jugées sur les mêmes heures.</p>
+    <div class="bar" role="img" aria-label="Avancement du mois"><span id="progress" style="width:0"></span></div>
+    <p id="status" class="note" role="status">Chargement…</p>
+    <div id="verdict"></div>
+    <h2>Erreur par variable</h2>
+    <p class="note">RMSE, de 0 à 24 h : plus petit est meilleur. En vert : la meilleure des deux. Gain : baisse de l'erreur avec la V1.5.</p>
+    <div class="wrap"><table id="scores"></table></div>
+    <label>Variable <select id="variable"></select></label>
+    <div id="charts" class="charts"></div>
+    <h2>Pluie</h2>
+    <div id="rain"></div>
+    <h2>Minimum, maximum et pluie sur 24 h</h2>
+    <p id="extremes-note" class="note"></p>
+    <div class="wrap"><table id="extremes"></table></div>
+    <h2>Face à AROME et ARPEGE</h2>
+    <p class="note">RMSE, sur les heures où les quatre prévisions existent. Pour le vent, AROME et ARPEGE prévoient en terrain dégagé et la station est abritée : la comparaison n'est pas juste pour eux.</p>
+    <div class="wrap"><table id="models"></table></div>
+    <h2>Comment lire cette page</h2>
+    <p class="note" style="text-align:left">Une prévision compte dès que 3 de ses heures sont observées, pour ces heures seulement : l'étoile * le signale. Les premières heures étant plus faciles à prévoir, les scores bougent beaucoup au début.<br><br>
+      La <strong>fourchette</strong> (à partir de 7 jours) dit entre quelles valeurs se trouve sans doute le vrai gain. Si elle contient zéro, on ne peut pas départager les deux versions.<br><br>
+      Un mois d'hiver ne dit rien de l'été : sur 2026 rejouée, le gain sur la température allait de 6 % en mars à 27 % en juillet. Le détail des deux versions est dans la page <a href="./methode.html#versions" style="color:#8ecbff">Méthode</a>.</p>
+  </main>
+  <script src="./comparaison.js?v=1"></script>
+  <script src="./agrandir.js?v=1"></script>
+</body>
+</html>

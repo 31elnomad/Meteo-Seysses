@@ -80,6 +80,13 @@ jobs:
         timeout-minutes: 6
         run: python scripts/modeles.py --minutes 3
 
+      # V1.5, en parallèle de la V1.1 (elle rattrape aussi les émissions manquées), et comparaison des deux
+      - name: Calculer la V1.5 et la comparer à la V1.1
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python scripts/forecast_v15.py
+
       - name: Archiver les passages complets d'AROME et d'ARPEGE
         if: steps.hour.outputs.run == 'true'
         continue-on-error: true
@@ -99,9 +106,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           [ -d data/modeles ] || exit 0
-          git add data/modeles/
+          git add data/modeles/ data/previsions/
           for file in data/controle.json data/calme.csv; do if [ -f "$file" ]; then git add "$file"; fi; done
           git diff --cached --quiet && echo "rien de nouveau" && exit 0
-          git commit -m "AROME et ARPEGE du $(date '+%Y-%m-%d %H:%M') (heure de Paris)"
+          git commit -m "V1.5, AROME et ARPEGE du $(date '+%Y-%m-%d %H:%M') (heure de Paris)"
           git pull --rebase
           git push

@@ -12,6 +12,7 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 |---|---|---|
 | Accueil | Derniers relevés | `index.html` |
 | Observations, relevés | Graphiques par jour, mois, année ou dates libres | `pages/graphiques.html`, `graphiques.js` |
+| Scores, V1.1 / V1.5 | Les deux versions en parallèle, comparées sur janvier 2027 | `pages/comparaison.html`, `comparaison.js`, `scripts/forecast_v15.py` |
 | Scores, essais V1.2 à V1.5 | V1.1 comparée à cinq essais (soleil, saison, réseau, pluie en deux étapes), à AROME et à ARPEGE, sur 2026 rejouée : scores par mois et par saison, taux d'occurrence des températures et de la pluie | `pages/essai-v1-2.html`, `essai-v1-2.js`, `scripts/essai_v12.py` |
 | Observations, records | Records de chaque paramètre, par mois et par année | `pages/records.html`, `records.js` |
 | Observations, capteurs | État des capteurs, alertes, écart avec AROME | `pages/capteurs.html`, `controle.js` |
@@ -27,6 +28,7 @@ Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soi
 | Nom | Origine | Portée affichée | Mise à jour |
 |---|---|---|---|
 | **V1.1** | Mon modèle : régression ridge sur l'historique de la station, avec 25 scénarios | 24 h, heure par heure | toutes les 3 h |
+| V1.5 | Nouvelle version à l'essai : soleil, saison, une régression par réseau, pluie en deux étapes | 24 h, heure par heure | avec chaque V1.1 |
 | AROME, ARPEGE | Météo-France, via Open-Meteo | 24 h, heure par heure | avec chaque V1.1 |
 | PE-AROME | Météo-France (API) : 25 scénarios | toutes les 3 h | 4 réseaux par jour |
 | AROME-PI | Météo-France, via Open-Meteo | 6 h, tous les quarts d'heure | toutes les heures |
@@ -44,7 +46,7 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 | Automatisme | Quand | Lance | Écrit |
 |---|---|---|---|
 | `cron.yml` | toutes les 5 à 10 min | `main.py`, `scripts/bilans.py`, `scripts/vigilance.py` | relevés, piles, bilans journaliers, vigilance |
-| `prevision.yml` | 0 h, 3 h, … 21 h (Paris) | `scripts/forecast.py`, `modeles.py`, `archive_modeles.py`, `controle.py` | V1.1, scores, AROME, ARPEGE, contrôle des capteurs |
+| `prevision.yml` | 0 h, 3 h, … 21 h (Paris) | `scripts/forecast.py`, `modeles.py`, `forecast_v15.py`, `archive_modeles.py`, `controle.py` | V1.1, scores, AROME, ARPEGE, contrôle des capteurs |
 | `ensembles.yml` | à chaque réseau PE-AROME | `scripts/ensembles.py` | PE-AROME |
 | `arome-pi.yml` | toutes les heures | `scripts/arome_pi.py` | AROME-PI |
 | `tests.yml` | à chaque pull request | les tests | rien |
@@ -58,6 +60,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `AAAA/MM/AAAA-MM-JJ.csv` | Relevés de la station, un toutes les 5 min |
 | `journaliers.csv` | Un bilan par jour : extrêmes de chaque paramètre, température moyenne, pluie |
 | `previsions/AAAA/MM/AAAA-MM-JJ_HH.csv` | Une prévision V1.1, nommée par son heure de départ (Paris) |
+| `previsions/v1-5/AAAA/MM/` | Prévisions V1.5, avec la probabilité de pluie (`RainChance`) ; comparaison dans `previsions/comparaison-2027-01.json` |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1 (scénarios gardés 30 jours) |
 | `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période |
 | `modeles/arome/`, `modeles/arpege/` | AROME et ARPEGE, aux mêmes heures et avec les mêmes colonnes que la V1.1 |
@@ -101,7 +104,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15
 node --test tests/graphiques.test.js
 ```
 

@@ -145,13 +145,18 @@ def two_steps(x, now, rain, ends, months):
 
 
 def run_lead(job):
-    """Une échéance : prévisions de toutes les grandeurs, pour chaque version et chaque émission."""
-    hourly, features, issues, lead = job
+    """Une échéance : prévisions de toutes les grandeurs, pour chaque version et chaque émission.
+
+    job : (relevés horaires, variables, émissions, échéance), et si besoin la liste des versions voulues ; la V1.5 est toujours faite."""
+    hourly, features, issues, lead, *wanted = job
+    wanted = wanted[0] if wanted else VERSIONS[:-1]
     step = lead + 1
     base, filled = features.to_numpy(), features.ffill().to_numpy()
     position = features.index.get_indexer(issues - HOUR)  # dernière heure observée
     result = {}
     for version in VERSIONS[:-1]:
+        if version not in (*wanted, "v13"):
+            continue
         x = inputs(base, features.index + HOUR, lead, version)
         now = inputs(filled[position], issues, lead, version)
         known = ~np.isnan(x).any(axis=1)
@@ -164,6 +169,8 @@ def run_lead(job):
             x, now = by_season(x, features.index + HOUR + lead * HOUR), by_season(now, issues + lead * HOUR)
         if version == "v13":  # mêmes variables pour la pluie de la V1.5
             rain, chance = two_steps(x, now, hourly["R"].shift(-step).to_numpy(), position - step + 1, issues.strftime("%Y-%m").to_numpy())
+        if version not in wanted:
+            continue
         predictions = {}
         for name, key, transform in TARGETS:
             y = hourly[key].shift(-step).to_numpy()
