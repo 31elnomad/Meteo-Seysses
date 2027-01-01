@@ -42,6 +42,10 @@ class RainRisks(unittest.TestCase):
         result = v16.verify([1, 0, 0.5, 0.5], [1, 0, 1, 0])
         self.assertEqual((result["brier"], result["annonce"], result["observe"]), (0.125, 50, 50))
 
+    def test_comparaison(self):
+        result = v16.paired([1, 0], [0.5, 0], [0, 0])
+        self.assertEqual((result["brier"], result["gain"]), ([0.5, 0.125], 75))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>V1.1.1 contre V1.1.6 | Météo Seysses</title>
+  <title>Janvier 2027 : test des versions | Météo Seysses</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
@@ -59,9 +59,9 @@
     <a href="./methode.html">Méthode</a>
   </nav>
   <main>
-    <p class="subpages"><a href="./scores-v1-1.html">V1.1.1</a><a href="./comparaison.html" aria-current="page">V1.1.1 / V1.1.6</a><a href="./essai-v1-2.html">Essais</a></p>
-    <h1>V1.1.1 contre V1.1.6</h1>
-    <p class="note">Du 1er au 31 janvier 2027. Les deux versions sont calculées toutes les 3 h avec les mêmes relevés, puis jugées sur les mêmes heures.</p>
+    <p class="subpages"><a href="./scores-v1-1.html">V1.1.1</a><a href="./comparaison.html" aria-current="page">Janvier 2027</a><a href="./essai-v1-2.html">Essais</a></p>
+    <h1>Janvier 2027 : V1.1.1 contre V1.1.6 et V1.1.7</h1>
+    <p class="note">Du 1er au 31 janvier 2027. Les versions sont calculées toutes les 3 h avec les mêmes relevés, puis jugées sur les mêmes heures.</p>
     <div class="bar" role="img" aria-label="Avancement du mois"><span id="progress" style="width:0"></span></div>
     <p id="status" class="note" role="status">Chargement…</p>
     <div id="verdict"></div>
@@ -72,6 +72,12 @@
     <div id="charts" class="charts"></div>
     <h2>Pluie</h2>
     <div id="rain"></div>
+    <section id="risque-24h" hidden>
+      <h2>Risque de pluie sur 24 h : V1.1.1 contre V1.1.7</h2>
+      <p id="risk-live" class="note"></p>
+      <div class="wrap"><table id="risk-live-table"></table></div>
+      <p class="note">La V1.1.7 est la V1.1.6, avec ce risque en plus : le reste de la page vaut donc aussi pour elle. Erreur de Brier : 0 serait parfait ; en vert, la plus faible. Sur 2026 rejouée : page <a href="./essai-v1-2.html#risque-24h" style="color:#8ecbff">Essais</a>.</p>
+    </section>
     <h2>Minimum, maximum et pluie sur 24 h</h2>
     <p id="extremes-note" class="note"></p>
     <div class="wrap"><table id="extremes"></table></div>
@@ -84,6 +90,7 @@
       Un mois d'hiver ne dit rien de l'été : sur 2026 rejouée, le gain sur la température allait de 6 % en mars à 27 % en juillet. Le détail des deux versions est dans la page <a href="./methode.html#versions" style="color:#8ecbff">Méthode</a>.</p>
   </main>
   <script src="./comparaison.js?v=3"></script>
+  <script src="./risques.js?v=4"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>
