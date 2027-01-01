@@ -11,6 +11,7 @@ observations disponibles avant l'émission. Les versions sont jugées sur les m�
                   de la même heure, à une heure près. Forme choisie de la même façon ;
   V1.1.6            la V1.1.5, avec la pluie en deux étapes : une régression logistique donne la probabilité de pluie dans l'heure
                   (0,1 mm ou plus), une régression ridge apprise sur les seules heures de pluie donne la quantité.
+La V1.2.1 (autre méthode) est rejouée à part, par scripts/essai_v121.py ; ses prévisions sont lues ici et jugées comme les autres.
 Les scores sont donnés sur toute la période, par saison et par mois, avec les taux d'occurrence des températures et de la pluie.
 Résultat : data/previsions/essai-v1-2.json, affiché par pages/essai-v1-2.html.
 
@@ -30,6 +31,7 @@ import forecast as fc
 
 LATITUDE, LONGITUDE = 43.515, 1.337  # Seysses
 VERSIONS = ("v11", "v12", "v12s", "v13", "v14", "v15")
+OTHER = fc.OUT / "v1-2-1" / "rejeu-2026.csv.gz"  # V1.2.1 rejouée
 WET = 0.1  # mm dans l'heure : au-dessous, il ne pleut pas
 RAIN_RIDGE = 100.0  # réglage des deux régressions de la pluie (V1.1.6), choisi sur janvier à juin 2026
 HOUR = pd.Timedelta(hours=1)
@@ -246,8 +248,8 @@ def compare(tables, hourly, models, kind="total"):
     for column in fc.SCORED:
         errors = {}
         for version, table in tables.items():
-            if version == "v15" and column != "Rain":
-                continue  # identique à la V1.1.5
+            if (version == "v15" and column != "Rain") or (version == "v121" and column == "Rain"):
+                continue  # identique à la V1.1.5, ou à la V1.1.6
             predicted, observed, _ = fc.series(table, hourly, column)
             errors[version] = np.asarray(fc.wrap(predicted - observed) if column == fc.WIND_ANGLE else predicted - observed, dtype=float)
         names = sorted(set(months))
@@ -369,19 +371,62 @@ def periods(tables, hourly):
     return result
 
 
+def other_method(tables):
+    """V1.2.1 rejouée par essai_v121.py, rangée comme les autres versions ; None si elle manque ou ne couvre pas les mêmes émissions."""
+    if not OTHER.exists():
+        return None
+    table = tables["v15"][["emission", "heure", "echeance"]].merge(pd.read_csv(OTHER, parse_dates=["emission"]), on=["emission", "echeance"], how="left")
+    return None if table["Temperature"].isna().any() else table
+
+
+def face_to_face(tables, hourly):
+    """La V1.2.1 face à la V1.1.6 : gain de chaque grandeur, sur l'année puis de juillet à décembre, et risque des premières heures (Brier)."""
+    first, other = tables["v14"], tables["v121"]
+    weeks, late = first["emission"].dt.strftime("%G-%V").to_numpy(), (first["emission"].dt.month > 6).to_numpy()
+    result = {"variables": {}, "risque": []}
+
+    def gains(own, new):
+        return [[round(100 * (1 - float(np.sqrt(np.nansum(new[part] ** 2) / np.nansum(own[part] ** 2)))), 1), *spread(own[part], new[part], weeks[part])]
+                for part in (np.ones(len(own), dtype=bool), late)]
+    for column in fc.SCORED:
+        if column == "Rain":
+            continue
+        errors = []
+        for table in (first, other):
+            predicted, observed, _ = fc.series(table, hourly, column)
+            errors.append(np.asarray(fc.wrap(predicted - observed) if column == fc.WIND_ANGLE else predicted - observed, dtype=float))
+        result["variables"][column] = gains(*errors)
+    rain = hourly["R"].reindex(first["heure"]).to_numpy()
+    wet = np.where(np.isnan(rain), np.nan, np.round(rain, 1) >= WET)
+    for lead in sorted(other.loc[other["risque"].notna(), "echeance"].unique()):
+        here = (first["echeance"] == lead).to_numpy()
+        own, new = tables["v15"]["chance"].to_numpy()[here] - wet[here], other["risque"].to_numpy()[here] - wet[here]
+        table = pd.DataFrame({"a": own ** 2, "b": new ** 2, "week": weeks[here]}).dropna().groupby("week")[["a", "b"]].sum().to_numpy()
+        sums = table[np.random.default_rng(0).integers(0, len(table), (1000, len(table)))].sum(axis=1)
+        result["risque"].append({"echeance": int(lead), "brier": [round(float(np.nanmean(v ** 2)), 4) for v in (own, new)], "gain": round(100 * (1 - table[:, 1].sum() / table[:, 0].sum()), 1),
+                                 "fourchette": [round(float(v), 1) for v in np.percentile(100 * (1 - sums[:, 1] / sums[:, 0]), [2.5, 97.5])]})
+    return result
+
+
 def main():
     """Rejoue toutes les versions et écrit les résultats."""
     now = pd.Timestamp(datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None)).floor("h")
     hourly = fc.load_hourly()
     hourly = hourly[hourly.index < now]
     archived = archive(hourly)
+    archived = archived[archived.groupby("emission")["heure"].transform("max") < "2027"].reset_index(drop=True)  # terminées en 2026
     issues = pd.DatetimeIndex(sorted(archived["emission"].unique()))
     tables = replay(hourly, issues)
+    other = other_method(tables)
+    if other is not None:
+        tables["v121"] = other
     gap = float(np.abs(tables["v11"]["Temperature"] - archived["Temperature"]).mean())
     content = {"fait": now.strftime("%Y-%m-%d"), "debut": issues[0].strftime("%Y-%m-%d"), "fin": issues[-1].strftime("%Y-%m-%d"),
                "previsions": len(issues), "ecart_archive": round(gap, 4),
                "cas": {name: [[low, limit] for limit in lows] + [[high, limit] for limit in highs] for name, (low, lows, high, highs) in CASES.items()},
                "periodes": periods(tables, hourly)}
+    if other is not None:
+        content["v121"] = face_to_face(tables, hourly)
     (fc.OUT / "essai-v1-2.json").write_text(json.dumps(content, separators=(",", ":"), allow_nan=False))
     for column, entry in content["periodes"]["total"]["variables"].items():
         print(column, {version: (item["rmse"], item.get("gain"), item.get("fourchette")) for version, item in entry["versions"].items()}, entry["communes"])

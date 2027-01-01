@@ -74,8 +74,8 @@
     <p>AROME-PI n'est pas dans ce tableau : le site affiche tous ses réseaux des dernières 24 h, y compris ceux partis après l'émission de la V1.1.1.</p>
     <p><strong>L'automatisation.</strong> Tout tourne sur GitHub Actions, qui lance les scripts, puis enregistre les fichiers dans le dépôt. Les lancements ont souvent quelques minutes de retard ; un second passage rattrape ceux qui manquent.</p>
 
-    <h2 id="versions">Mes versions : de la V1 à la V1.1.6</h2>
-    <p>Toutes mes versions n'utilisent que les relevés de la station. Chacune part de la précédente et change une seule chose. <strong>La prévision du site est la V1.1.1</strong> ; les V1.1.2 à V1.1.6 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais</a>). Depuis le 1er janvier 2027 à 0 h, <strong>la V1.1.6 tourne en parallèle</strong> de la V1.1.1, et les deux sont comparées sur tout le mois de janvier (page <a href="./comparaison.html">Double</a>), risques de pluie et scénarios compris.</p>
+    <h2 id="versions">Mes versions : de la V1 à la V1.2.1</h2>
+    <p>Toutes mes versions n'utilisent que les relevés de la station. Chacune part de la précédente et change une seule chose. Le deuxième chiffre change quand la méthode change : V1.1 pour la régression, V1.2 pour la moyenne de trois méthodes. <strong>La prévision du site est la V1.1.1</strong> ; les V1.1.2 à V1.2.1 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais</a>). Depuis le 1er janvier 2027 à 0 h, <strong>la V1.1.6 tourne en parallèle</strong> de la V1.1.1, et les deux sont comparées sur tout le mois de janvier (page <a href="./comparaison.html">Double</a>), risques de pluie et scénarios compris.</p>
     <table class="fiche">
       <tr><th>Version</th><th>Ce qui change</th><th>Gain sur la V1.1.1</th></tr>
       <tr><th>Lendemain<br><small>27/12/2026</small></th><td>Tn, Tx et pluie du lendemain, à partir de résumés journaliers. Gardée en bas de la page Détail</td><td>Pas comparable</td></tr>
@@ -86,6 +86,7 @@
       <tr><th><a href="#v1-1-4">V1.1.4</a><br><small>01/01/2027</small></th><td>Les poids changent avec la saison</td><td>Température +9,3 %, humidité +9,2 %</td></tr>
       <tr><th><a href="#v1-1-5">V1.1.5</a><br><small>01/01/2027</small></th><td>Une régression par réseau (heure de départ)</td><td>Température +15,4 %, humidité +14,4 %, direction +3,2 %</td></tr>
       <tr><th><a href="#v1-1-6">V1.1.6</a><br><small>01/01/2027</small></th><td>Pluie en deux étapes : pleut-il, puis combien ; <a href="#v1-1-6-risque">risque</a> de dépasser 0,1, 1 et 5 mm sur 24 h, et 25 scénarios. Affichée dans Prévision</td><td>Bonne fréquence de pluie ; quantité : −0,9 %. Risque : 29 % d'erreur en moins pour 0,1 mm, 16 % pour 1 mm ; rien de prouvé pour 5 mm</td></tr>
+      <tr><th style="color:#c6ff4a"><a href="#v1-2-1">V1.2.1</a><br><small>01/01/2027</small></th><td>Autre méthode : moyenne de la V1.1.6, d'un arbre boosté et d'un réseau de neurones</td><td>Température +18 %, humidité +18 %, vent +13 %, pression et direction +7 %, rafales +5 %</td></tr>
     </table>
     <p>Les versions ont changé de nom le 1er janvier 2027. Anciens noms, dans l'ordre : V1.1, V1.2, V1.2 soleil, V1.3, V1.4, V1.5 et V1.6. Ils sont devenus V1.1.1, V1.1.2, V1.1.3, V1.1.4, V1.1.5, V1.1.6 et V1.1.7. Le même jour, la V1.1.7 a été réunie avec la V1.1.6, et son nom n'est plus utilisé. Les fichiers gardent les anciens noms : <code>v1-5</code> contient les prévisions heure par heure de la V1.1.6, et <code>v1-6</code> ses risques sur 24 h et ses scénarios.</p>
     <p>Un gain de + 10 % veut dire que l'erreur (RMSE) baisse de 10 %.</p>
@@ -117,6 +118,7 @@
       <tr><th>V1.1.4</th><td>84</td><td>toutes les heures</td><td>ridge</td></tr>
       <tr><th>V1.1.5</th><td>84</td><td>les heures de départ voisines (environ 3 800)</td><td>ridge</td></tr>
       <tr><th>V1.1.6, pluie</th><td>84</td><td>toutes les heures, puis les heures de pluie (environ 2 700)</td><td>logistique, puis ridge</td></tr>
+      <tr><th>V1.2.1</th><td>80 à 200</td><td>toutes les heures</td><td>moyenne : V1.1.6, arbre boosté, réseau de neurones</td></tr>
       <tr><th>V1.1.6, risque</th><td>28</td><td>les totaux de 24 h du passé (environ 30 000)</td><td>logistique</td></tr>
     </table></div>
     <p>Chaque version est détaillée ci-dessous : touche son nom pour l'ouvrir.</p>
@@ -283,6 +285,31 @@
     <h3>Résultat et limites</h3>
     <p>Sur 2026, face au risque donné par les 25 scénarios de la V1.1.1, l'erreur baisse de 29 % pour 0,1 mm et de 16 % pour 1 mm. Pour 5 mm, on ne peut pas les départager : ces cas sont rares, et le risque était trop élevé de juillet à décembre. Détail : page <a href="./essai-v1-2.html#risque-24h">Essais</a>. Test en vrai : page <a href="./comparaison.html#risque-24h">Double</a>.</p>
     </details>
+    <details id="v1-2-1" class="version"><summary>V1.2.1 : la moyenne de trois méthodes</summary>
+    <p><strong>En bref.</strong> Toujours les seuls relevés de la station, mais une autre façon de calculer : trois méthodes prévoient la même chose, et on fait la moyenne. Elles ne se trompent pas au même moment, donc leurs erreurs se compensent en partie. C'est un essai, rejoué sur 2026 : elle n'est pas calculée en direct.</p>
+    <table class="fiche">
+      <tr><th>Méthodes</th><td>la V1.1.6, un arbre boosté, un réseau de neurones</td></tr>
+      <tr><th>Apprend sur</th><td>toutes les heures du passé (une sur deux pour l'arbre)</td></tr>
+      <tr><th>Refaite</th><td>tous les trois mois dans le rejeu, sur le passé seulement ; tous les deux mois pour la pluie des premières heures</td></tr>
+      <tr><th>Script</th><td><code>scripts/essai_v121.py</code></td></tr>
+    </table>
+    <h3>Les deux nouvelles méthodes</h3>
+    <ol>
+      <li><strong>L'arbre boosté.</strong> Un arbre de décision pose des questions simples : « la pression baisse-t-elle de plus de 2 hPa ? », « est-il plus de 14 h ? ». On en fait 300, l'un après l'autre, et chacun corrige ce que les précédents ont raté. Il reçoit 80 variables : valeurs du moment, évolutions de 1 à 48 h, point de rosée, moyennes et extrêmes de la veille, pluie récente, soleil, et la valeur à la même heure les trois derniers jours.</li>
+      <li><strong>Le réseau de neurones.</strong> Il lit les 72 dernières heures et donne d'un coup les 25 échéances des cinq variables. Il est petit : deux couches de 256 neurones. Comme chaque apprentissage part du hasard, on en fait 8 et on prend leur moyenne.</li>
+    </ol>
+    <h3>Le choix pour chaque paramètre</h3>
+    <div style="overflow-x:auto"><table class="fiche">
+      <tr><th>Température</th><td>Moyenne des trois. Quand la V1.1.6 annonce un maximum de plus de 28 °C, on revient peu à peu vers elle, et à 31 °C elle est seule : l'arbre et le réseau sont trop froids les jours très chauds</td></tr>
+      <tr><th>Humidité, vent, rafales</th><td>Moyenne des trois, puis correction des erreurs récentes : on regarde de combien les prévisions terminées des 30 derniers jours (60 pour les rafales) se sont trompées, et on retire une partie de cet écart</td></tr>
+      <tr><th>Pression</th><td>Moyenne des trois</td></tr>
+      <tr><th>Direction</th><td>Moyenne de la V1.1.6 et de l'arbre</td></tr>
+      <tr><th>Pluie</th><td>Celle de la V1.1.6. Seul le risque des deux premières heures change : un arbre lit les relevés par tranches de 10 minutes, et voit donc si la pluie commence, faiblit ou s'arrête</td></tr>
+    </table></div>
+    <h3>Résultat et limites</h3>
+    <p>Sur 2026, face à la V1.1.6, l'erreur baisse de 3 % pour la température, 4 % pour l'humidité, la pression et la direction, 5 % pour les rafales et 11 % pour le vent. De juillet à décembre, période qui n'a pas servi aux réglages principaux : 4 % pour la température, 5 à 6 % pour l'humidité, la pression et la direction, 8 % pour les rafales et 15 % pour le vent. L'erreur du risque de pluie baisse de 14 % la première heure et de 8 % la deuxième ; au-delà, les relevés par 10 minutes n'apportent rien de sûr. Détail : page <a href="./essai-v1-2.html#v1-2-1">Essais</a>.</p>
+    <p><strong>Les limites.</strong> L'arbre et le réseau, pris seuls, ne font pas mieux que la V1.1.6 en température : c'est la moyenne qui gagne. Le gain sur le vent vient sans doute en partie de l'adaptation aux changements de l'anémomètre. Le gel reste mal prévu : les jours où il gèle, le minimum est annoncé environ 3 °C trop haut, comme avec les autres versions. La règle des fortes chaleurs a été ajoutée après avoir vu toute l'année 2026 : son effet reste à confirmer. Pour la quantité de pluie, l'arbre a été essayé sans gain net : il prévoit de la pluie trop souvent.</p>
+    </details>
     <details id="v1-jugement" class="version"><summary>Comment une version est jugée</summary>
     <ul>
       <li><strong>On rejoue 2026.</strong> Les 2 777 prévisions de l'année sont refaites une par une, chacune avec les seules données connues à son heure.</li>
@@ -298,6 +325,7 @@
     <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
     <h3>01/01/2027</h3>
     <ul>
+      <li>V1.2.1 : moyenne de trois méthodes, dans Essais</li>
       <li>Résumé : plus court, pluie de la V1.1.6 en mm, fourchettes sur les 25 membres ; vigilance en tête à partir de l'orange</li>
       <li>Détail : bien moins de fichiers à charger</li>
       <li>Capteurs à vérifier : bandeau d'une ligne</li>
