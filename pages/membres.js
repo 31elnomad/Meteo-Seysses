@@ -3,7 +3,7 @@
 (() => {
     const byId = id => document.getElementById(id);
     // Duels : référence, nouvelle version ; dans les fichiers, « v11 » est toujours la référence et « v117 » la nouvelle
-    const DUELS = { v117_v11: ["V1.1.1", "V1.1.6"], v121_v11: ["V1.1.1", "V1.2.1"], v121_v116: ["V1.1.6", "V1.2.1"] };
+    const DUELS = { v117_v11: ["V1.1.1", "V1.1.6"], v121_v11: ["V1.1.1", "V1.2.2"], v121_v116: ["V1.1.6", "V1.2.2"] };
     let NAMES = DUELS.v117_v11;
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
     const num = (value, digits = 0) => value.toFixed(digits).replace(".", ",").replace(/^-(0(?:,0+)?)$/, "$1").replace("-", "−"), signed = value => `${value >= 0.5 ? "+" : ""}${num(value)}`;
@@ -17,7 +17,7 @@
         rows.forEach(([first, ...cells]) => { const line = el("tr"); line.append(el("th", first), ...cells.map(cell => el("td", cell.text ?? cell, cell.best ? "best" : undefined))); tbody.append(line); });
         table.replaceChildren(thead, tbody);
     }
-    // La V1.1.6 et la V1.2.1 ont les mêmes pluies : rien à départager
+    // La V1.1.6 et la V1.2.2 ont les mêmes pluies : rien à départager
     const same = entry => entry.gain === 0 && entry.v11 === entry.v117;
     // Erreurs des deux versions (la plus faible en vert), puis gain et sa marge
     const scores = (entry, digits) => [...[entry.v11, entry.v117].map((value, i, both) => ({ text: num(value, digits), best: !same(entry) && value < both[1 - i] })), same(entry) ? "mêmes scénarios" : entry.gain === undefined ? "—" : `${signed(entry.gain)} %${entry.marge ? ` (${signed(entry.marge[0])} à ${signed(entry.marge[1])})` : ""}`];

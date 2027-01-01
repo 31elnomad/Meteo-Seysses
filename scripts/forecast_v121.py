@@ -1,6 +1,7 @@
-"""Prévision V1.2.1 en direct : 2e chaîne en double, du 01/01/2027 à 0 h au 31/01/2027 à 21 h.
+"""Prévision V1.2.2 en direct : 2e chaîne en double, du 01/01/2027 à 0 h au 31/01/2027 à 21 h.
 
 La méthode est décrite dans scripts/essai_v121.py : moyenne de la V1.1.6, d'un arbre boosté et d'un réseau de neurones.
+La quantité de pluie vient des risques sur 24 h (scripts/essai_v122.py). Cette chaîne s'appelait V1.2.1 jusqu'au 01/01/2027 au soir.
   --apprendre   apprend les modèles sur les relevés antérieurs au 01/01/2027 à 0 h et les enregistre dans data/previsions/v1-2-1/modeles/.
                 Fait une fois, à la main (une dizaine de minutes, demande lightgbm et torch). Dans le rejeu aussi, un apprentissage sert trois mois.
   sans option   calcule les émissions qui manquent, avec les seuls relevés antérieurs à chacune (demande lightgbm), écrit
@@ -18,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 import essai_v121 as v121
+import essai_v122 as v122
 import forecast as fc
 import forecast_v15 as v116
 
@@ -32,7 +34,7 @@ RAW = {key: f"{column}Brut" for key, column in v121.COLUMNS.items() if key in v1
 
 
 def path_of(issue):
-    """Fichier de la V1.2.1 pour une émission."""
+    """Fichier de la V1.2.2 pour une émission."""
     return FOLDER / fc.forecast_path(issue).relative_to(fc.OUT)
 
 
@@ -107,7 +109,7 @@ def history(issue):
 
 
 def forecast(models, hourly, issue, ridge, past):
-    """Prévision V1.2.1 d'une émission. `ridge` : la V1.1.6 de la même émission ; `past` : les moyennes des émissions antérieures (history)."""
+    """Prévision V1.2.2 d'une émission. `ridge` : la V1.1.6 de la même émission ; `past` : les moyennes des émissions antérieures (history)."""
     known = hourly[hourly.index < issue]
     if known.empty or known.index[-1] != issue - v121.HOUR or known.iloc[-1].isna().all() or len(ridge) != fc.POINTS:
         return None
@@ -127,8 +129,10 @@ def forecast(models, hourly, issue, ridge, past):
     table["Humidity"], table["WindStrength"] = table["Humidity"].clip(0, 100), table["WindStrength"].clip(lower=0)
     table["GustStrength"] = np.maximum(table["GustStrength"], table["WindStrength"])
     table[fc.WIND_ANGLE] = (np.round(angle[0]) % 360).astype(int)
-    table["Rain"], chance = ridge["Rain"].to_numpy(), ridge["RainChance"].to_numpy(dtype=int).copy()
+    chance = ridge["RainChance"].to_numpy(dtype=int).copy()
     chance[:v121.NEAR_LEADS] = [round(100 * value) for value in near_chance(models, recent)]
+    rain = v122.live(known, issue, chance)
+    table["Rain"] = ridge["Rain"].to_numpy() if rain is None else rain  # à défaut, celle de la V1.1.6
     return table.assign(RainChance=chance)[["emission", "heure", "echeance", *fc.SCORED, "RainChance", *RAW.values()]]
 
 
@@ -151,7 +155,7 @@ def prepare(hourly):
 
 
 def main():
-    """Calcule les prévisions V1.2.1 qui manquent, puis met à jour la comparaison."""
+    """Calcule les prévisions V1.2.2 qui manquent, puis met à jour la comparaison."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--apprendre", action="store_true", help="apprend les modèles avant de prévoir")
     args = parser.parse_args()
@@ -167,7 +171,7 @@ def main():
             continue
         path_of(issue).parent.mkdir(parents=True, exist_ok=True)
         table.assign(calcul=now.strftime("%Y-%m-%d %H:%M")).to_csv(path_of(issue), index=False)
-        print(f"Prévision V1.2.1 écrite : {path_of(issue).relative_to(fc.ROOT)}")
+        print(f"Prévision V1.2.2 écrite : {path_of(issue).relative_to(fc.ROOT)}")
     if issues and now <= END + pd.Timedelta(days=3):  # ensuite, le bilan de janvier est définitif
         content = v116.write_comparison(hourly, issues, now)
         print({column: (entry.get("gain"), entry.get("gain_v121"), entry.get("gain_v121_v15")) for column, entry in content.get("variables", {}).items()})

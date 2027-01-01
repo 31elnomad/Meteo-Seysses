@@ -11,8 +11,8 @@ const FORECAST_COLOR = "#ff8c1a"; // notre prévision, identique sur tous les gr
 // V1.1.6, en parallèle de la V1.1.1 depuis le 01/01/2027 ; superposée comme un modèle. Ses valeurs sont calculées par
 // scripts/forecast_v15.py, ses 25 scénarios sont calculés par scripts/membres_v117.py
 const V15 = { key: "v15", label: "V1.1.6", color: "#ff5252", dash: "" };
-// V1.2.1, 2e chaîne en double jusqu'au 31/01/2027 à 21 h (scripts/forecast_v121.py) ; sans scénarios
-const V121 = { key: "v121", label: "V1.2.1", color: "#c6ff4a", dash: "" };
+// V1.2.2, 2e chaîne en double jusqu'au 31/01/2027 à 21 h (scripts/forecast_v121.py)
+const V121 = { key: "v121", label: "V1.2.2", color: "#c6ff4a", dash: "" };
 // Nos versions ne prévoient pas les nuages, à la différence d'AROME et d'ARPEGE
 const LIGHT = { [V15.key]: "#ffb3b3", [V121.key]: "#eaffb8" }; // teinte claire, pour la prévision au-dessus de ses scénarios
 const ownVersion = model => model.key === V15.key || model.key === V121.key;
@@ -768,7 +768,7 @@ const ensembleSpan = (rows, band) => {
     const hour = x => `${PARIS.hour(PARIS.time(rows[0].heure) + (x + 0.5) * 3600000)} h`;
     return ` Cumul sur ${band[band.length - 1].x - band[0].x} h à partir de ${hour(band[0].x)} : seules les tranches de 3 h entières comptent.`;
 };
-// Scénarios d'une variable pour les versions en double affichées (V1.1.6 et V1.2.1) : [{ key, label, color, members, rows }]
+// Scénarios d'une variable pour les versions en double affichées (V1.1.6 et V1.2.2) : [{ key, label, color, members, rows }]
 const doubleMembers = (rows, key) => rows.models.filter(model => ownVersion(model) && !hiddenModels.has(model.key) && rows.members[model.key] && rows.members[model.key][key]).map(model => ({ ...model, members: rows.members[model.key][key] }));
 // Sources de scénarios disponibles et non masquées
 function scenarioSources(variable, rows) {
@@ -872,7 +872,7 @@ function rainEnsembleChart(rows, band, { name: source, color: tint, top, note })
     return card;
 }
 
-// Probabilité de pluie dans l'heure (0,1 mm ou plus) : V1.1.6 (régression logistique), V1.2.1 et V1.1.1 (part de ses scénarios), face aux heures où il a plu
+// Probabilité de pluie dans l'heure (0,1 mm ou plus) : V1.1.6 (régression logistique), V1.2.2 et V1.1.1 (part de ses scénarios), face aux heures où il a plu
 function chanceChart(rows) {
     const shown = rows.models.filter(model => ownVersion(model) && !hiddenModels.has(model.key));
     if (!shown.length) return [];
@@ -894,7 +894,7 @@ function chanceChart(rows) {
         points.forEach(([x, value, hour]) => { const dot = svgEl("circle", { cx: x, cy: py(value), r: 2.5, fill: color }); dot.append(svgEl("title", {}, `${hour}, ${name} : ${value} %`)); svg.append(dot); });
     });
     const card = el("article", undefined, "chart");
-    card.append(el("h3", "Risque de pluie heure par heure (0,1 mm ou plus)"), svg, legend, el("p", `V1.1.1 : part de ses 25 scénarios. Bandes claires : heures où il a plu.${shown.length > 1 ? " V1.2.1 et V1.1.6 ne diffèrent que sur les deux premières heures." : ""}`, "note"));
+    card.append(el("h3", "Risque de pluie heure par heure (0,1 mm ou plus)"), svg, legend, el("p", `V1.1.1 : part de ses 25 scénarios. Bandes claires : heures où il a plu.${shown.length > 1 ? " V1.2.2 et V1.1.6 ne diffèrent que sur les deux premières heures." : ""}`, "note"));
     return [card];
 }
 
@@ -923,7 +923,7 @@ async function loadMargins(path, rows) {
     } catch { return null; }
 }
 
-// Scénarios de la V1.1.6 et de la V1.2.1, même format ; absents avant 2027 et après 30 jours
+// Scénarios de la V1.1.6 et de la V1.2.2, même format ; absents avant 2027 et après 30 jours
 async function loadDoubleMembers(path, rows) {
     const found = await Promise.all([[V15.key, "v1-6"], [V121.key, "v1-2-1"]].map(async ([key, folder]) => [key, await loadMembers(folder, path, rows)]));
     return Object.fromEntries(found.filter(([, table]) => table));
@@ -937,7 +937,7 @@ async function loadMembers(folder, path, rows) {
     } catch { return null; }
 }
 
-// Prévisions V1.1.6, V1.2.1, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
+// Prévisions V1.1.6, V1.2.2, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
 async function loadModels(path, rows) {
     const found = await Promise.all([{ ...V15, root: `${FORECAST_ROOT}/v1-5` }, { ...V121, root: `${FORECAST_ROOT}/v1-2-1` }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))].map(async model => {
         try {
@@ -951,7 +951,7 @@ async function loadModels(path, rows) {
 }
 
 // Source des 25 membres affichée, commune avec la page Résumé
-const MEMBER_KEYS = { "V1.1.6": "v117", "V1.2.1": "v121", "V1.1.1": "v11", "PE-AROME": "pe" };
+const MEMBER_KEYS = { "V1.1.6": "v117", "V1.2.2": "v121", "V1.1.1": "v11", "PE-AROME": "pe" };
 let memberKey = null;
 try { memberKey = localStorage.getItem("membres"); } catch { /* stockage refusé : V1.1.6 */ }
 // Graphiques de chaque source : tranches de 3 h pour la pluie, puis les membres heure par heure

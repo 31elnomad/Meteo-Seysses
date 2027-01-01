@@ -107,12 +107,12 @@ async function loadChain(folder, scenarioFolder) {
     }
     return null;
 }
-// Dernière prévision V1.2.1 (scripts/forecast_v121.py), 2e chaîne en double jusqu'au 31/01/2027 ; null quand elle ne tourne plus
+// Dernière prévision V1.2.2 (scripts/forecast_v121.py), 2e chaîne en double jusqu'au 31/01/2027 ; null quand elle ne tourne plus
 let third = null;
 const loadThird = () => loadChain("v1-2-1", "v1-2-1/membres");
 
 // --- les 25 membres : même forme pour toutes les sources ---
-const LABELS = { v117: "V1.1.6", v121: "V1.2.1", v11: "V1.1.1", pe: "PE-AROME" }, COLORS = { v117: V15, v121: V121, v11: V11, pe: PE };
+const LABELS = { v117: "V1.1.6", v121: "V1.2.2", v11: "V1.1.1", pe: "PE-AROME" }, COLORS = { v117: V15, v121: V121, v11: V11, pe: PE };
 // Pour chaque source : température, pluie et rafales en listes de { from, to, members }. Température de PE-AROME : un instant toutes les 3 h
 function sourcesOf(own, second, ensemble) {
     const hourly = (data, name) => (data[name] || []).map((members, k) => ({ from: data.rows[k].t, to: data.rows[k].t + HOUR, members }));
@@ -161,7 +161,7 @@ function rainSquares(source) {
     grid.replaceChildren(...totals.map(value => { const box = el("span"); box.style.background = AMOUNTS[kind(value)][2]; box.title = `${num(value, 1)} mm`; return box; }));
     document.getElementById("rain-legend").replaceChildren(...counts.flatMap((count, i) => { if (!count) return []; const item = el("span", `${AMOUNTS[i][0]} : ${count}`); item.style.setProperty("--c", AMOUNTS[i][2]); return [item]; }));
     document.getElementById("rain-chances").replaceChildren(...[0.1, 1, 5, 10].map(limit => { const item = el("span", `${String(limit).replace(".", ",")} mm ou plus : `); item.append(el("b", `${share(totals, atLeast(limit))} %`)); return item; }));
-    document.getElementById("rain-note").textContent = `Total de ${hourText(Math.max(start, source.rain[0].from))} à ${hourText(source.end)}${PARIS.day(source.end) === PARIS.day(start) ? "" : " demain"}. ${{ v121: "Ces 25 pluies sont celles de la V1.1.6 : la V1.2.1 a la même quantité de pluie.", v117: "Quand la V1.1.6 annonce 50 % pour 1 mm, il tombe vraiment 1 mm ou plus environ une fois sur deux ; à partir de 5 mm, elle est moins sûre.", v11: "La V1.1.1 annonce trop souvent de la pluie : en 2026, 51 % de risque en moyenne pour 0,1 mm, et il a plu 40 % du temps.", pe: "PE-AROME : total des tranches de 3 h entières." }[source.key]}`;
+    document.getElementById("rain-note").textContent = `Total de ${hourText(Math.max(start, source.rain[0].from))} à ${hourText(source.end)}${PARIS.day(source.end) === PARIS.day(start) ? "" : " demain"}. ${{ v121: "Ces 25 pluies sont celles de la V1.1.6 : les deux versions ont les mêmes risques sur 24 h.", v117: "Quand la V1.1.6 annonce 50 % pour 1 mm, il tombe vraiment 1 mm ou plus environ une fois sur deux ; à partir de 5 mm, elle est moins sûre.", v11: "La V1.1.1 annonce trop souvent de la pluie : en 2026, 51 % de risque en moyenne pour 0,1 mm, et il a plu 40 % du temps.", pe: "PE-AROME : total des tranches de 3 h entières." }[source.key]}`;
 }
 
 // Risques par période : une ligne par seuil, une colonne par période, couleur plus forte quand le risque monte
@@ -316,7 +316,7 @@ function seenValues(hour) {
     return box;
 }
 
-// Valeurs d'une de nos versions pour une heure, sous celles d'AROME : V1.1.1 en orange, V1.1.6 en rouge, V1.2.1 en vert clair
+// Valeurs d'une de nos versions pour une heure, sous celles d'AROME : V1.1.1 en orange, V1.1.6 en rouge, V1.2.2 en vert clair
 function ownValues(row, color = V11) {
     const box = el("span", undefined, { [V15]: "mine second", [V121]: "mine third" }[color] || "mine"), wind = el("span", undefined, "wind"), gust = row && Number.isFinite(row.GustStrength);
     box.append(el("strong", row ? `${num(row.Temperature)}°` : "–"), el("span", row && row.Rain >= 0.1 ? `${num(row.Rain, 1)} mm` : "–"));
@@ -379,7 +379,7 @@ function periods({ hours }, ensemble, own, second) {
         card.append(el("span", `Rafales ${num(Math.max(...list.map(h => h.gust)))} km/h`));
         card.append(...VIGILANCE.chips(vigilance, from, to));
         if (own) card.append(ownPeriod(own, from, to));
-        [["V1.1.6", second && second.all, "mine second"], ["V1.2.1", third && third.all, "mine third"]].forEach(([label, list, style]) => {
+        [["V1.1.6", second && second.all, "mine second"], ["V1.2.2", third && third.all, "mine third"]].forEach(([label, list, style]) => {
             const rows = (list || []).filter(row => row.t >= from && row.t < to);
             if (!rows.length) return;
             const values = rows.map(row => row.Temperature), [a, b] = [Math.min(...values), Math.max(...values)].map(value => num(value));
@@ -532,7 +532,7 @@ function meteogram(arome, sources, source, seen) {
         const at = red ? red.rows.findIndex(row => row.t === hour.t) : -1;
         if (next) reader.append(el("span", `V1.1.6 : ${num(next.Temperature)}°${range(red.members, at)}, ${num(next.Rain, 1)} mm (risque ${next.RainChance} %), raf. ${num(next.GustStrength)}${range(red.gust, at)} km/h`, "second"));
         const other = lines21.find(row => row.t === hour.t), spot = green ? green.rows.findIndex(row => row.t === hour.t) : -1;
-        if (other) reader.append(el("span", `V1.2.1 : ${num(other.Temperature)}°${range(green.members, spot)}, ${num(other.Rain, 1)} mm (risque ${other.RainChance} %), raf. ${num(other.GustStrength)}${range(green.gust, spot)} km/h`, "third"));
+        if (other) reader.append(el("span", `V1.2.2 : ${num(other.Temperature)}°${range(green.members, spot)}, ${num(other.Rain, 1)} mm (risque ${other.RainChance} %), raf. ${num(other.GustStrength)}${range(green.gust, spot)} km/h`, "third"));
         const warm = ensemble && near(ensemble.temperature, p => p.t), wet = ensemble && ensemble.rain.find(p => hour.t >= p.t - 3 * HOUR && hour.t < p.t), blow = ensemble && near(ensemble.gust, p => p.t - HOUR);
         const parts = [warm && `${span(warm)}°`, wet && `${span(wet, 1)} mm/3 h`, blow && `raf. ${span(blow)} km/h`].filter(Boolean);
         if (parts.length) reader.append(el("span", `PE-AROME : ${parts.join(", ")}`, "pe"));
@@ -580,7 +580,7 @@ function risks(ensemble, own, second) {
     button.onclick = () => { allRisks = !allRisks; risks(ensemble, own, second); };
     if (ensemble && ensemble.rain.length) {
         const { rain: slots } = ensemble;
-        document.getElementById("risk-note").textContent = `Part des 25 scénarios qui dépassent le seuil : un seul scénario compte pour 4 %, et 0 % ne veut pas dire impossible. Pluie : de ${hourText(slots[0].t - 3 * HOUR)} à ${hourText(slots[slots.length - 1].t)} pour PE-AROME, jusqu'à la fin de la prévision pour nos versions ; la V1.1.6 et la V1.2.1 ont les mêmes pluies. Température de PE-AROME : une valeur toutes les 3 h, donc un pic court peut être manqué.`;
+        document.getElementById("risk-note").textContent = `Part des 25 scénarios qui dépassent le seuil : un seul scénario compte pour 4 %, et 0 % ne veut pas dire impossible. Pluie : de ${hourText(slots[0].t - 3 * HOUR)} à ${hourText(slots[slots.length - 1].t)} pour PE-AROME, jusqu'à la fin de la prévision pour nos versions ; la V1.1.6 et la V1.2.2 ont les mêmes pluies. Température de PE-AROME : une valeur toutes les 3 h, donc un pic court peut être manqué.`;
     }
 }
 

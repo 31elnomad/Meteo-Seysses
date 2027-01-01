@@ -12,7 +12,7 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 |---|---|---|
 | Accueil | Derniers relevés | `index.html` |
 | Observations, relevés | Graphiques par jour, mois, année ou dates libres | `pages/graphiques.html`, `graphiques.js` |
-| Scores, Double | V1.1.1, V1.1.6 et V1.2.1 en parallèle, comparées sur janvier 2027 | `pages/comparaison.html`, `comparaison.js`, `risques.js`, `membres.js`, `scripts/forecast_v15.py`, `forecast_v121.py`, `forecast_v16.py`, `membres_v117.py`, `membres_v121.py` |
+| Scores, Double | V1.1.1, V1.1.6 et V1.2.2 en parallèle, comparées sur janvier 2027 | `pages/comparaison.html`, `comparaison.js`, `risques.js`, `membres.js`, `scripts/forecast_v15.py`, `forecast_v121.py`, `forecast_v16.py`, `membres_v117.py`, `membres_v121.py` |
 | Scores, Essais (V1.1.2 à V1.2.2) | V1.1.1 comparée à sept essais (soleil, saison, réseau, pluie en deux étapes, moyenne de trois méthodes, quantité de pluie à partir des risques), à AROME et à ARPEGE, sur 2026 rejouée : scores par mois et par saison, taux d'occurrence des températures et de la pluie | `pages/essai-v1-2.html`, `essai-v1-2.js`, `pluie24h.js`, `scripts/essai_v12.py`, `essai_v121.py`, `essai_v122.py` |
 | Observations, records | Records de chaque paramètre, par mois et par année | `pages/records.html`, `records.js` |
 | Observations, capteurs | État des capteurs, alertes, écart avec AROME | `pages/capteurs.html`, `controle.js` |
@@ -65,11 +65,11 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `previsions/v1-5/AAAA/MM/` | Prévisions V1.1.6 (ancien nom : V1.5), avec la probabilité de pluie (`RainChance`) ; comparaison dans `previsions/comparaison-2027-01.json` |
 | `previsions/v1-6/AAAA/MM/` | Suite de la V1.1.6 (ancien nom : V1.6, puis V1.1.7) : risque de dépasser 0,1, 1 et 5 mm sur 24 h ; vérification dans `previsions/risques-24h.json` (`pages/risques.js`) |
 | `previsions/essai-v1-2-2.json` | V1.2.2 (pluie sur 24 h) rejouée sur 2026 : scores (`scripts/essai_v122.py`) |
-| `previsions/v1-2-1/rejeu-2026.csv.gz` | V1.2.1 rejouée sur 2026 (`scripts/essai_v121.py`, qui demande `lightgbm` et `torch`) ; `risque` : risque de pluie des deux premières heures. Lue par `scripts/essai_v12.py` |
-| `previsions/v1-2-1/AAAA/MM/` | V1.2.1 en direct, 2e chaîne en double jusqu'au 31/01/2027 à 21 h (`scripts/forecast_v121.py`). `modeles/` : modèles appris sur les relevés d'avant 2027 ; `moyennes-fin-2026.csv.gz` : prévisions passées, pour corriger les erreurs récentes |
+| `previsions/v1-2-1/rejeu-2026.csv.gz` | V1.2.2 (ancien nom : V1.2.1) rejouée sur 2026 (`scripts/essai_v121.py`, qui demande `lightgbm` et `torch`, puis `essai_v122.py` pour la pluie) ; `risque` : risque de pluie des deux premières heures. Lue par `scripts/essai_v12.py` |
+| `previsions/v1-2-1/AAAA/MM/` | V1.2.2 en direct, 2e chaîne en double jusqu'au 31/01/2027 à 21 h (`scripts/forecast_v121.py`). `modeles/` : modèles appris sur les relevés d'avant 2027 ; `moyennes-fin-2026.csv.gz` : prévisions passées, pour corriger les erreurs récentes |
 | `previsions/v1-6/membres/AAAA/MM/` | Les 25 scénarios de la V1.1.6, même format que `previsions/marges/`, gardés 30 jours ; scores par émission dans `previsions/v1-6/scores-membres.csv`, comparaison avec la V1.1.1 dans `previsions/membres-v117.json` (`pages/membres.js`). `previsions/v1-5/rejeu-2026.csv.gz` : V1.1.6 rejouée sur 2026, pour ses erreurs passées |
-| `previsions/v1-2-1/membres/AAAA/MM/` | Les 25 scénarios de la V1.2.1 (`scripts/membres_v121.py`), gardés 30 jours : ses propres erreurs passées, et les pluies de la V1.1.6. Scores par émission dans `previsions/v1-2-1/scores-membres.csv`, comparaison avec la V1.1.1 et la V1.1.6 dans `previsions/membres-v121.json` |
-| `previsions/poids.json` | Poids des régressions (V1.1.1 et V1.1.6), refaits une fois par jour, et influence des relevés sur l'arbre et les réseaux de la V1.2.1 (`scripts/poids.py`, avec `--methodes` quand ils sont réappris). Affichés par `pages/poids.js` |
+| `previsions/v1-2-1/membres/AAAA/MM/` | Les 25 scénarios de la V1.2.2 (`scripts/membres_v121.py`), gardés 30 jours : ses propres erreurs passées, et les pluies de la V1.1.6. Scores par émission dans `previsions/v1-2-1/scores-membres.csv`, comparaison avec la V1.1.1 et la V1.1.6 dans `previsions/membres-v121.json` |
+| `previsions/poids.json` | Poids des régressions (V1.1.1 et V1.1.6), refaits une fois par jour, et influence des relevés sur l'arbre et les réseaux de la V1.2.2 (`scripts/poids.py`, avec `--methodes` quand ils sont réappris). Affichés par `pages/poids.js` |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1.1 (scénarios gardés 30 jours) |
 | `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période |
 | `modeles/arome/`, `modeles/arpege/` | AROME et ARPEGE, aux mêmes heures et avec les mêmes colonnes que la V1.1.1 |
