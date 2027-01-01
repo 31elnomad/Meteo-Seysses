@@ -1,4 +1,4 @@
-"""V1.6 : risque de pluie sur 24 h. Lancer : python -m unittest tests.test_v16"""
+"""V1.1.6 : risque de pluie sur 24 h. Lancer : python -m unittest tests.test_v16"""
 import sys
 import unittest
 from pathlib import Path

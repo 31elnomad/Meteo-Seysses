@@ -1,4 +1,4 @@
-"""Essai V1.2 : soleil et banc d'essai. Lancer : python -m unittest tests.test_essai"""
+"""Essai V1.1.1 : soleil et banc d'essai. Lancer : python -m unittest tests.test_essai"""
 import sys
 import unittest
 from pathlib import Path

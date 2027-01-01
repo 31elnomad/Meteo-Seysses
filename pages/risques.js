@@ -1,4 +1,4 @@
-// Page Essais, partie V1.6 : risque de dépasser 0,1, 1 et 5 mm sur 24 h (data/previsions/risques-24h.json, scripts/forecast_v16.py)
+// Page Essais, partie V1.1.6 : risque de dépasser 0,1, 1 et 5 mm sur 24 h (data/previsions/risques-24h.json, scripts/forecast_v16.py)
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", COLORS = ["#8ecbff", "#7ee787", "#ffd166"], byId = id => document.getElementById(id);
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
@@ -42,7 +42,7 @@
         const count = direct ? direct.terminees : 0;
         byId("risk-live").textContent = count ? `${count} prévision${count > 1 ? "s" : ""} terminée${count > 1 ? "s" : ""}. Erreur de Brier : 0 serait parfait ; en vert, la plus faible.${count < 56 ? " Trop peu pour conclure : il faut au moins une semaine." : ""}` : "Aucune prévision terminée pour l'instant : la première l'est 24 h après son départ.";
         byId("risk-live-table").parentElement.hidden = !count;
-        if (count) fill(byId("risk-live-table"), ["Pluie sur 24 h", "Observé", "V1.1", "V1.6"], direct.seuils.map(({ v11, v16 }, k) => [label(seuils[k]), `${num(v16.observe)} %`, ...[v11, v16].map((entry, i, both) => ({ text: num(entry.brier, 3), best: entry.brier < both[1 - i].brier }))]));
+        if (count) fill(byId("risk-live-table"), ["Pluie sur 24 h", "Observé", "V1.1", "V1.1.6"], direct.seuils.map(({ v11, v16 }, k) => [label(seuils[k]), `${num(v16.observe)} %`, ...[v11, v16].map((entry, i, both) => ({ text: num(entry.brier, 3), best: entry.brier < both[1 - i].brier }))]));
         if (location.hash === "#risque-24h") setTimeout(() => byId("risque-24h").scrollIntoView(), 600); // après les tableaux du dessus
     }
     init();

@@ -88,7 +88,7 @@ async function loadOwn() {
     } catch { return null; }
 }
 
-// Dernière prévision V1.5 (scripts/forecast_v15.py) ; elle arrive quelques minutes après la V1.1, d'où l'essai de la précédente
+// Dernière prévision V1.1.5 (scripts/forecast_v15.py) ; elle arrive quelques minutes après la V1.1, d'où l'essai de la précédente
 async function loadSecond() {
     const index = await (await get("previsions/index.json")).json();
     for (const path of index.slice(-2).reverse()) {
@@ -96,7 +96,7 @@ async function loadSecond() {
     }
     return null;
 }
-// Dernière V1.6 (scripts/forecast_v16.py) : risque de dépasser 0,1, 1 et 5 mm sur les 24 h après son émission
+// Dernière V1.1.6 (scripts/forecast_v16.py) : risque de dépasser 0,1, 1 et 5 mm sur les 24 h après son émission
 async function loadRisk() {
     const index = await (await get("previsions/index.json")).json();
     for (const path of index.slice(-2).reverse()) {
@@ -105,12 +105,12 @@ async function loadRisk() {
     return null;
 }
 const mmText = limit => `${String(limit).replace(".", ",")} mm`;
-// Risque de pluie sur 24 h : V1.6 en grand, V1.1 (part de ses scénarios) en petit
+// Risque de pluie sur 24 h : V1.1.6 en grand, V1.1 (part de ses scénarios) en petit
 function rainRisk(risk) {
     const box = document.getElementById("rain-risk");
     box.hidden = !risk;
     if (!risk) return;
-    document.getElementById("rain-risk-note").textContent = `De ${hourText(local(risk.emission))} à ${hourText(local(risk.fin))}${PARIS.day(local(risk.fin)) === PARIS.day(now) ? " aujourd'hui" : " demain"}, selon la V1.6 (station seule).`;
+    document.getElementById("rain-risk-note").textContent = `De ${hourText(local(risk.emission))} à ${hourText(local(risk.fin))}${PARIS.day(local(risk.fin)) === PARIS.day(now) ? " aujourd'hui" : " demain"}, selon la V1.1.6 (station seule).`;
     document.getElementById("rain-risk-tiles").replaceChildren(...risk.seuils.map((limit, k) => {
         const tile = el("div", undefined, "card tile"), track = el("span", undefined, "track"), fill = el("span");
         fill.style.cssText = `width:${risk.v16[k]}%;background:#7ee787`;
@@ -290,7 +290,7 @@ function periods({ hours }, ensemble, own, second) {
         const rows = (second || []).filter(row => row.t >= from && row.t < to);
         if (rows.length) {
             const values = rows.map(row => row.Temperature), [a, b] = [Math.min(...values), Math.max(...values)].map(value => num(value));
-            card.append(el("span", `V1.5 : ${a === b ? a : `${a} à ${b}`}°, pluie ${Math.max(...rows.map(row => row.RainChance))} %`, "second"));
+            card.append(el("span", `V1.1.5 : ${a === b ? a : `${a} à ${b}`}°, pluie ${Math.max(...rows.map(row => row.RainChance))} %`, "second"));
         }
         return card;
     }));
@@ -301,8 +301,8 @@ function cards(arome, ensemble, own, risk) {
     const { hours } = arome, by = (key, best) => hours.reduce((a, b) => best(b[key], a[key]) ? b : a), low = by("temperature", (a, b) => a < b), high = by("temperature", (a, b) => a > b), gust = by("gust", (a, b) => a > b);
     const rain = hours.reduce((sum, hour) => sum + hour.rain, 0), list = [["Minimum", `${num(low.temperature)} °C`, `vers ${hourText(low.t)}`], ["Maximum", `${num(high.temperature)} °C`, `vers ${hourText(high.t)}`]];
     const totals = ensemble && ensemble.rain.length ? ensemble.rain[0].members.map((_, k) => ensemble.rain.reduce((sum, p) => sum + p.members[k], 0)) : null;
-    // la quantité de la V1.1 est peu fiable : on donne plutôt le risque de la V1.6, sauf s'il manque
-    const mine = risk ? `V1.6 : ${Math.min(99, risk.v16[1])} % de risque d'avoir ${mmText(risk.seuils[1])} ou plus` : own && own.rows.length ? `V1.1 : ${num(own.rows.reduce((sum, row) => sum + row.Rain, 0), 1)} mm${own.rows.length < SPAN ? ` sur ${own.rows.length} h` : ""}` : null;
+    // la quantité de la V1.1 est peu fiable : on donne plutôt le risque de la V1.1.6, sauf s'il manque
+    const mine = risk ? `V1.1.6 : ${Math.min(99, risk.v16[1])} % de risque d'avoir ${mmText(risk.seuils[1])} ou plus` : own && own.rows.length ? `V1.1 : ${num(own.rows.reduce((sum, row) => sum + row.Rain, 0), 1)} mm${own.rows.length < SPAN ? ` sur ${own.rows.length} h` : ""}` : null;
     list.push(["Pluie", `${num(rain, 1)} mm`, totals ? `scénarios : ${num(quantile(totals, 0.1))} à ${num(quantile(totals, 0.9))} mm` : "sur 24 h", mine], ["Rafale maximale", `${num(gust.gust)} km/h`, `vers ${hourText(gust.t)}, en terrain dégagé`]);
     document.getElementById("cards").replaceChildren(...list.map(([label, value, note, extra]) => { const card = el("div", undefined, "card"); card.append(el("span", label, "label"), el("strong", value), el("span", note, "label"));
         if (extra) card.append(el("span", extra, risk ? "label third" : "label own")); return card; }));
@@ -426,7 +426,7 @@ function meteogram(arome, ensemble, ownData, seen, secondData) {
         const range = (table, digits) => table && table[k] ? ` (${span({ members: table[k] }, digits)})` : ""; // entre parenthèses : les scénarios de la V1.1
         if (mine) reader.append(el("span", `V1.1 : ${num(mine.Temperature)}°${range(own.members)}, ${num(mine.Rain, 1)} mm, raf. ${num(mine.GustStrength)}${range(own.gust)} km/h`, "own"));
         const next = second.find(row => row.t === hour.t);
-        if (next) reader.append(el("span", `V1.5 : ${num(next.Temperature)}°, ${num(next.Rain, 1)} mm (risque ${next.RainChance} %), raf. ${num(next.GustStrength)} km/h`, "second"));
+        if (next) reader.append(el("span", `V1.1.5 : ${num(next.Temperature)}°, ${num(next.Rain, 1)} mm (risque ${next.RainChance} %), raf. ${num(next.GustStrength)} km/h`, "second"));
         const warm = ensemble && near(ensemble.temperature, p => p.t), wet = ensemble && ensemble.rain.find(p => hour.t >= p.t - 3 * HOUR && hour.t < p.t), blow = ensemble && near(ensemble.gust, p => p.t - HOUR);
         const parts = [warm && `${span(warm)}°`, wet && `${span(wet, 1)} mm/3 h`, blow && `raf. ${span(blow)} km/h`].filter(Boolean);
         if (parts.length) reader.append(el("span", `PE-AROME : ${parts.join(", ")}`, "pe"));
