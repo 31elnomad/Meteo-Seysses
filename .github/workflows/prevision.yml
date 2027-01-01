@@ -117,6 +117,13 @@ jobs:
         timeout-minutes: 5
         run: python scripts/membres_v121.py
 
+      # une fois par jour : poids affichés dans la page Méthode
+      - name: Mettre à jour les poids
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python scripts/poids.py
+
       - name: Archiver les passages complets d'AROME et d'ARPEGE
         if: steps.hour.outputs.run == 'true'
         continue-on-error: true
