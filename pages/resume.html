@@ -36,8 +36,8 @@
     .mine.seen { color: #fff; }
     .mine.seen > span:first-child { font-size: 11px; }
     .hour.past { border-style: dashed; }
-    .second { color: #ff5252; }
-    .period .second { font-size: 13px; }
+    .second, .mine.second { color: #ff5252; }
+    .period .mine.second { margin-top: 4px; }
     .reader .real { color: #fff; }
     .periods { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
     .period { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; background: #2b333d; border: 1px solid #3b4652; border-radius: 10px; font-size: 14px; }
@@ -114,7 +114,7 @@
     <div id="periods" class="periods"></div>
     <h2>Heure par heure</h2>
     <div id="hours" class="hours" tabindex="0" aria-label="Temps heure par heure"></div>
-    <p class="note" style="margin:4px 0 0">Blanc et bleu : AROME. <span style="color:#ff8c1a">Orange : V1.1.1.</span> <span class="second">Rouge : pluie de la V1.1.6.</span></p>
+    <p class="note" style="margin:4px 0 0">Blanc et bleu : AROME. <span style="color:#ff8c1a">Orange : V1.1.1.</span> <span class="second">Rouge : V1.1.6.</span></p>
     <div id="vigilance"></div>
     <section id="members" hidden>
       <h2>Les 25 membres</h2>
@@ -145,7 +145,7 @@
       <p id="risk-note" class="note"></p>
     </details>
     <details class="thresholds"><summary>Comment lire cette page</summary>
-      <p class="note"><strong>Heure par heure.</strong> Fais glisser : à gauche, les 6 dernières heures avec <strong>l'observé en blanc</strong> ; à droite, la suite. De haut en bas : température, pluie dans l'heure, direction et rafales (km/h). En blanc et bleu, AROME ; <span style="color:#ff8c1a">en orange, la V1.1.1</span>, avec son risque de pluie (part de ses 25 scénarios avec au moins 0,1 mm dans l'heure) ; en rouge, la pluie prévue par la V1.1.6. Elles n'ont pas de nuages, donc pas de pictogramme.</p>
+      <p class="note"><strong>Heure par heure.</strong> Fais glisser : à gauche, les 6 dernières heures avec <strong>l'observé en blanc</strong> ; à droite, la suite. De haut en bas : température, pluie dans l'heure, direction et rafales (km/h). En blanc et bleu, AROME ; <span style="color:#ff8c1a">en orange, la V1.1.1</span>, avec son risque de pluie (part de ses 25 scénarios avec au moins 0,1 mm dans l'heure) ; en rouge, la V1.1.6, avec son propre risque de pluie. Elles n'ont pas de nuages, donc pas de pictogramme.</p>
       <p class="note"><strong>Évolution.</strong> Dégradé : les 25 membres de la source choisie, du plus bas au plus haut, plus foncé vers le centre. Tirets fins : les autres sources (la médiane pour PE-AROME). À gauche de « maintenant » : les 6 dernières heures, observées et prévues. Direction : des flèches, puis un trait par membre. En bas : la vigilance, une ligne par phénomène en jaune ou plus.</p>
       <p class="note"><strong>Les 25 membres.</strong> La fourchette va du membre le plus bas au plus haut : un seul membre extrême suffit à l'élargir, et la réalité peut quand même en sortir. « Prévue » : la quantité de pluie annoncée par la version elle-même. <a class="more" href="./essai-v1-2.html#membres">Vérification des membres</a></p>
       <p class="note"><strong>Rafales.</strong> AROME les prévoit en terrain dégagé, la V1.1.1 pour la station, plus abritée.</p>
@@ -156,7 +156,7 @@
   </main>
   <script src="./heure.js?v=1"></script>
   <script src="./vigilance.js?v=5"></script>
-  <script src="./resume.js?v=21"></script>
+  <script src="./resume.js?v=22"></script>
   <script src="./alerte.js?v=9"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
