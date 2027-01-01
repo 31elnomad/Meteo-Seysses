@@ -45,7 +45,7 @@ async function loadArome() {
     }
     return null;
 }
-// Scénarios PE-AROME de température et de pluie, du dernier réseau qui couvre la période
+// Scénarios PE-AROME, du dernier réseau qui couvre la période
 async function loadEnsemble() {
     try {
         const index = await (await get("modeles/pe-arome/index.json")).json();
@@ -54,7 +54,8 @@ async function loadEnsemble() {
             if (!data.Rain || times[times.length - 1] < end - 6 * HOUR) continue;
             // Scénarios d'une variable, avec leur heure
             const pick = name => times.map((t, i) => ({ t, members: data[name][i] }));
-            return { run: local(leave), temperature: pick("Temperature").filter(p => p.t >= start && p.t <= end),
+            const within = name => data[name] ? pick(name).filter(p => p.t >= start && p.t <= end) : []; // vent et rafales arrivent après la pluie
+            return { run: local(leave), temperature: within("Temperature"), direction: within("WindAngle"), gust: within("GustStrength"), // rafale : maximum de l'heure qui précède t
                 rain: pick("Rain").filter(p => p.t - 1.5 * HOUR >= start && p.t <= end) }; // cumul des 3 h qui précèdent t
         }
     } catch { /* sans ensemble : la page reste utile */ }
@@ -213,7 +214,7 @@ let showOwn = true;
 function meteogram(arome, ensemble, ownData) {
     const { hours } = arome, own = showOwn ? ownData : null;
     const width = 420, left = 34, right = 8, px = t => left + (t - start) / (end - start) * (width - left - right), slot = (width - left - right) / SPAN;
-    const panels = { t: [22, 120], rain: [186, 80], gust: [302, 90], dir: [428, own ? 44 : 22] }, height = panels.dir[0] + panels.dir[1] + 26;
+    const panels = { t: [22, 120], rain: [186, 80], gust: [302, 90], dir: [428, (own ? 44 : 22) + (ensemble && ensemble.direction.length ? 28 : 0)] }, height = panels.dir[0] + panels.dir[1] + 26;
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Évolution sur 24 h : température, pluie, rafales et direction du vent" });
     const text = (x, y, value, attrs = {}) => svg.append(svgEl("text", { x, y, "font-size": 11, fill: "#b7c0ca", ...attrs }, value));
     hours.filter(hour => !hour.day).forEach(hour => Object.values(panels).forEach(([y, h]) => svg.append(svgEl("rect", { x: px(hour.t), y, width: slot + 0.4, height: h, fill: "#1f252c" }))));
@@ -241,7 +242,14 @@ function meteogram(arome, ensemble, ownData) {
     });
 
     title(panels.rain[0] - 14, "Pluie (mm/h) et risque de pluie par tranche de 3 h");
-    const pr = scale([1, ...hours.map(h => h.rain), ...ownRows.map(r => r.Rain)], panels.rain, [0.5, 1, 2, 5, 10, 20], 0);
+    // PE-AROME : intensité moyenne de chaque tranche de 3 h, 8 scénarios sur 10
+    const slots = (ensemble ? ensemble.rain : []).map(({ t, members }) => ({ t, low: quantile(members, 0.1) / 3, middle: quantile(members, 0.5) / 3, high: quantile(members, 0.9) / 3 }));
+    const pr = scale([1, ...slots.map(s => s.high), ...hours.map(h => h.rain), ...ownRows.map(r => r.Rain)], panels.rain, [0.5, 1, 2, 5, 10, 20], 0);
+    slots.filter(s => s.high > 0).forEach(({ t, low, middle: half, high }) => {
+        const x0 = Math.max(left, px(t - 3 * HOUR)), box = svgEl("rect", { x: x0, width: px(t) - x0, y: pr(high), height: Math.max(1, pr(low) - pr(high)), fill: PE, opacity: 0.3 });
+        box.append(svgEl("title", {}, `PE-AROME, de ${hourText(t - 3 * HOUR)} à ${hourText(t)} : 8 scénarios sur 10 entre ${num(low * 3, 1)} et ${num(high * 3, 1)} mm en 3 h`));
+        svg.append(box, svgEl("line", { x1: x0, x2: px(t), y1: pr(half), y2: pr(half), stroke: PE, "stroke-width": 1.5 }));
+    });
     hours.filter(h => h.rain > 0).forEach(h => { const bar = svgEl("rect", { x: px(h.t) + slot * 0.12, width: slot * 0.76, y: pr(h.rain), height: pr(0) - pr(h.rain), fill: AROME }); bar.append(svgEl("title", {}, `${hourText(h.t)} : ${num(h.rain, 1)} mm`)); svg.append(bar); });
     (ensemble ? ensemble.rain : []).forEach(({ t, members }) => {
         const chance = Math.round(members.filter(v => v >= 0.2).length / members.length * 100), x0 = Math.max(left, px(t - 3 * HOUR)), x1 = px(t);
@@ -252,7 +260,9 @@ function meteogram(arome, ensemble, ownData) {
     line(ownRows.map(r => [middle(r.t), pr(r.Rain)]), V11, { "stroke-dasharray": "5 3", "stroke-width": 1.8 });
 
     title(panels.gust[0], "Rafales (km/h)");
-    const pg = scale([20, ...hours.map(h => h.gust), ...ownRows.map(r => r.GustStrength)], panels.gust, [10, 20, 50], 0);
+    const gusts = ensemble ? ensemble.gust.map(p => [Math.max(left, px(p.t - HOUR / 2)), quantile(p.members, 0.1), quantile(p.members, 0.9)]) : [];
+    const pg = scale([20, ...gusts.map(g => g[2]), ...hours.map(h => h.gust), ...ownRows.map(r => r.GustStrength)], panels.gust, [10, 20, 50], 0);
+    if (gusts.length > 1) svg.append(svgEl("polygon", { points: [...gusts.map(([x, , v]) => `${x},${pg(v)}`), ...[...gusts].reverse().map(([x, v]) => `${x},${pg(v)}`)].join(" "), fill: PE, opacity: 0.3 }));
     line(ownRows.map(r => [middle(r.t), pg(r.GustStrength)]), V11, { "stroke-dasharray": "5 3", "stroke-width": 1.8 });
     line(hours.map(h => [middle(h.t), pg(h.gust)]), AROME);
     const strong = hours.reduce((a, b) => b.gust > a.gust ? b : a);
@@ -262,6 +272,9 @@ function meteogram(arome, ensemble, ownData) {
     title(panels.dir[0], "Direction (où va le vent)");
     hours.filter((_, i) => i % 2 === 0).forEach(h => svg.append(arrowPath(px(h.t) + slot, panels.dir[0] + 11, 7, h.direction, AROME)));
     ownRows.filter((_, i) => i % 2 === 0).forEach(r => svg.append(arrowPath(middle(r.t) + slot / 2, panels.dir[0] + 33, 7, r.WindAngle, V11)));
+    // PE-AROME : un trait par scénario, du centre vers où va le vent
+    (ensemble ? ensemble.direction : []).forEach(({ t, members }) => members.forEach(angle => svg.append(svgEl("line", { x1: 0, y1: 0, x2: 0, y2: 12,
+        transform: `translate(${Math.min(width - right - 6, Math.max(left + 6, px(t)))} ${panels.dir[0] + panels.dir[1] - 14}) rotate(${angle})`, stroke: PE, "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0.35 }))));
 
     hours.forEach(({ t }) => {
         const h = PARIS.hour(t);
@@ -277,6 +290,12 @@ function meteogram(arome, ensemble, ownData) {
         cursor.setAttribute("x1", middle(hour.t)); cursor.setAttribute("x2", middle(hour.t)); cursor.setAttribute("visibility", "visible");
         reader.replaceChildren(el("strong", `${hourText(hour.t)} : ${weather(hour).text}, ${num(hour.temperature)}°, ${num(hour.rain, 1)} mm, rafales ${num(hour.gust)} km/h`));
         if (mine) reader.append(el("span", `V1.1 : ${num(mine.Temperature)}°, ${num(mine.Rain, 1)} mm, rafales ${num(mine.GustStrength)} km/h`, "own"));
+        // PE-AROME : l'échéance la plus proche, 8 scénarios sur 10
+        const near = (list, at) => (list || []).reduce((best, p) => Math.abs(at(p) - hour.t) <= 1.5 * HOUR && (!best || Math.abs(at(p) - hour.t) < Math.abs(at(best) - hour.t)) ? p : best, null);
+        const span = (p, digits = 0) => { const low = num(quantile(p.members, 0.1), digits), high = num(quantile(p.members, 0.9), digits); return low === high ? low : `${low} à ${high}`; };
+        const warm = ensemble && near(ensemble.temperature, p => p.t), wet = ensemble && ensemble.rain.find(p => hour.t >= p.t - 3 * HOUR && hour.t < p.t), blow = ensemble && near(ensemble.gust, p => p.t - HOUR);
+        const parts = [warm && `${span(warm)}°`, wet && `${span(wet, 1)} mm en 3 h`, blow && `rafales ${span(blow)} km/h`].filter(Boolean);
+        if (parts.length) reader.append(el("span", `PE-AROME : ${parts.join(", ")}`, "pe"));
     };
     ["pointerdown", "pointermove"].forEach(name => svg.addEventListener(name, read));
     document.getElementById("meteogram").replaceChildren(svg);

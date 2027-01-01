@@ -1,6 +1,7 @@
 """Ensemble PE-AROME (Météo-France) à Seysses : 25 scénarios, une échéance toutes les 3 h.
 
-Variables : température, humidité, pression, vent (force et direction) et pluie (cumul des 3 h précédant l'échéance).
+Variables : température, humidité, pression, vent (force et direction), pluie (cumul des 3 h
+précédant l'échéance) et rafales (la plus forte de l'heure précédant l'échéance).
 
 Un fichier par réseau (3, 9, 15 et 21 h UTC) : data/modeles/pe-arome/AAAA/MM/AAAA-MM-JJ_HHZ.json, avec les heures
 en heure de Paris et, pour chaque échéance, la valeur de chaque scénario. index.json donne la liste des réseaux.
@@ -32,6 +33,7 @@ MIN_MEMBERS = 15  # en dessous, le réseau n'est pas enregistré
 LEADS = range(6, 37, 3)  # h : une prévision utilise un réseau parti au moins 5 h avant
 DELAY = 4  # h : délai au bout duquel un réseau est supposé publié
 WORKERS = 3
+STORED = {"Wind": "WindStrength", "Gust": "GustStrength"}  # nom enregistré, s'il diffère
 HEIGHT = "__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND"
 # champs demandés : (couverture, fin de son nom, hauteur, conversion)
 FIELDS = {
@@ -39,11 +41,14 @@ FIELDS = {
     "Rain": ("TOTAL_PRECIPITATION__GROUND_OR_WATER_SURFACE", "_PT3H", None, lambda v: max(0.0, v)),
     "u": ("U_COMPONENT_OF_WIND" + HEIGHT, "", 10, lambda v: 3.6 * v),
     "v": ("V_COMPONENT_OF_WIND" + HEIGHT, "", 10, lambda v: 3.6 * v),
+    "gu": ("U_COMPONENT_OF_WIND_GUST" + HEIGHT, "", 10, lambda v: 3.6 * v),
+    "gv": ("V_COMPONENT_OF_WIND_GUST" + HEIGHT, "", 10, lambda v: 3.6 * v),
     "Humidity": ("RELATIVE_HUMIDITY" + HEIGHT, "", 2, lambda v: min(100.0, max(0.0, v))),
     "Pressure": ("PRESSURE__MEAN_SEA_LEVEL", "", None, lambda v: v / 100),
 }
 # variables enregistrées et champs nécessaires, dans l'ordre de téléchargement
-VARIABLES = {"Temperature": ("Temperature",), "Rain": ("Rain",), "Wind": ("u", "v"), "Humidity": ("Humidity",), "Pressure": ("Pressure",)}
+VARIABLES = {"Temperature": ("Temperature",), "Rain": ("Rain",), "Wind": ("u", "v"), "Gust": ("gu", "gv"),
+             "Humidity": ("Humidity",), "Pressure": ("Pressure",)}
 
 
 def value(message):
@@ -114,6 +119,9 @@ def download(run, fields, key, end, members=MEMBERS):
 
 def store(content, variable, values):
     """Ajoute une variable au contenu du réseau ; u et v donnent la force et la direction (d'où vient le vent)."""
+    if variable == "Gust":
+        content["GustStrength"] = np.hypot(values["gu"], values["gv"]).round(1).tolist()
+        return
     if variable != "Wind":
         content[variable] = values[variable]
         return
@@ -147,7 +155,7 @@ def main():
         if content is None or content["heures"] != hours:
             content = {"depart": paris(run), "heures": hours}
         for variable, fields in VARIABLES.items():
-            if ("WindStrength" if variable == "Wind" else variable) in content:
+            if STORED.get(variable, variable) in content:
                 continue
             start = time.monotonic()
             values = download(run, fields, key, end, args.members)
