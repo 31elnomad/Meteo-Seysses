@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scores, essais V1.1.2 à V1.1.7 | Météo Seysses</title>
+  <title>Scores, essais V1.1.2 à V1.1.6 | Météo Seysses</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
@@ -58,7 +58,7 @@
   </nav>
   <main>
     <p class="subpages"><a href="./scores-v1-1.html">Oper</a><a href="./comparaison.html">Double</a><a href="./essai-v1-2.html" aria-current="page">Essais</a></p>
-    <h1>Essais : V1.1.2 à V1.1.7</h1>
+    <h1>Essais : V1.1.2 à V1.1.6</h1>
     <p class="note">Versions rejouées sur toute l'année 2026.</p>
     <label>Période <select id="period"></select></label>
     <p id="status" class="note" role="status">Chargement…</p>
@@ -95,13 +95,13 @@
     <p id="common-note" class="note"></p>
     <div class="wrap common"><table id="common"></table></div>
     <section id="risque-24h" hidden>
-      <h2>V1.1.7 : risque de pluie sur 24 h</h2>
-      <p class="note">La V1.1.7 est la V1.1.6, avec le risque que la pluie des 24 h dépasse 0,1, 1 ou 5 mm. La V1.1.1 donne aussi ce risque, avec ses 25 scénarios. Les deux sont rejouées sur 2026 et jugées sur les mêmes prévisions. Cette partie ne dépend pas de la période choisie en haut.</p>
-      <h3>V1.1.1 contre V1.1.7, sur 2026</h3>
+      <h2>V1.1.6 : risque de pluie sur 24 h</h2>
+      <p class="note">La V1.1.6 donne aussi le risque que la pluie des 24 h dépasse 0,1, 1 ou 5 mm. La V1.1.1 le fait également, avec ses 25 scénarios. Les deux sont rejouées sur 2026 et jugées sur les mêmes prévisions. Cette partie ne dépend pas de la période choisie en haut.</p>
+      <h3>V1.1.1 contre V1.1.6, sur 2026</h3>
       <p id="risk-verdict" class="verdict"></p>
       <div class="wrap"><table id="risk-table"></table></div>
       <div class="wrap"><table id="risk-rates"></table></div>
-      <p class="note">Erreur de Brier : 0 serait parfait ; en vert, la plus faible. Gain : baisse de cette erreur avec la V1.1.7, et sa fourchette à 95 %. Si elle contient zéro, on ne peut pas départager les deux.</p>
+      <p class="note">Erreur de Brier : 0 serait parfait ; en vert, la plus faible. Gain : baisse de cette erreur avec la V1.1.6, et sa fourchette à 95 %. Si elle contient zéro, on ne peut pas départager les deux.</p>
       <label>Seuil <select id="risk-limit"></select></label>
       <div id="risk-chart" class="charts" style="max-width:560px;margin:12px auto"></div>
       <h3>Saison par saison, mois par mois</h3>
@@ -111,8 +111,8 @@
       <p class="note">Le test en vrai, sur janvier 2027, est dans la page <a href="./comparaison.html#risque-24h" style="color:#8ecbff">Double</a>.</p>
     </section>
     <section id="membres" hidden>
-      <h2>V1.1.7 : ses 25 scénarios</h2>
-      <p class="note">La V1.1.1 et la V1.1.7 ont chacune 25 scénarios. Les deux sont rejouées sur 2026 et jugées sur les mêmes prévisions. Cette partie ne dépend pas de la période choisie plus haut.</p>
+      <h2>V1.1.6 : ses 25 scénarios</h2>
+      <p class="note">La V1.1.1 et la V1.1.6 ont chacune 25 scénarios. Les deux sont rejouées sur 2026 et jugées sur les mêmes prévisions. Cette partie ne dépend pas de la période choisie plus haut.</p>
       <p id="members-verdict" class="note"></p>
       <h3>Erreur des 25 scénarios</h3>
       <div class="wrap"><table id="members-errors"></table></div>
@@ -130,15 +130,14 @@
       <strong>V1.1.3</strong> : + la course du soleil, c'est-à-dire sa hauteur à l'émission, sa hauteur à l'heure prévue, et la somme des hauteurs entre les deux (le soleil possible d'ici là, sans tenir compte des nuages).<br>
       <strong>V1.1.4</strong> : les mêmes variables que la V1.1.3, mais leur poids change au fil de l'année. Par exemple, un air plus humide annonce un temps plus doux en janvier, et un peu plus frais en juillet. Dans les versions d'avant, l'effet est le même toute l'année.<br>
       <strong>V1.1.5</strong> : la V1.1.4, avec une régression pour chaque réseau. La prévision de 6 h n'apprend que sur les journées vues à 5 h, 6 h ou 7 h, celle de 9 h sur 8 h, 9 h ou 10 h, etc.<br>
-      <strong>V1.1.6</strong> : la V1.1.5, sauf pour la pluie, prévue en deux étapes. 1. Une régression logistique donne la probabilité de pluie dans l'heure (0,1 mm ou plus). Il pleut si elle dépasse un seuil, réglé pour annoncer autant d'heures de pluie que dans le passé. 2. Si oui, une régression ridge, apprise seulement sur les heures de pluie, donne la quantité, pondérée par la probabilité.<br>
-      <strong>V1.1.7</strong> : la V1.1.6, avec trois risques sur 24 h (0,1, 1 et 5 mm ou plus). Chacun a sa régression logistique, apprise sur les totaux de 24 h du passé.<br><br>
+      <strong>V1.1.6</strong> : la V1.1.5, sauf pour la pluie, prévue en deux étapes. 1. Une régression logistique donne la probabilité de pluie dans l'heure (0,1 mm ou plus). Il pleut si elle dépasse un seuil, réglé pour annoncer autant d'heures de pluie que dans le passé. 2. Si oui, une régression ridge, apprise seulement sur les heures de pluie, donne la quantité, pondérée par la probabilité. Elle donne aussi trois risques sur 24 h (0,1, 1 et 5 mm ou plus) ; chacun a sa régression logistique, apprise sur les totaux de 24 h du passé.<br><br>
       Explication détaillée de chaque version : page <a href="./methode.html#versions" style="color:#8ecbff">Méthode</a>.<br><br>
       Toutes les émissions de 2026 sont rejouées une par une. À chaque fois, la régression n'apprend que sur ce qui était déjà observé. Un mois ou une saison regroupe les prévisions émises à ces dates. La V1.1.1 rejouée redonne les prévisions archivées, ce qui vérifie le calcul.<br><br>
       <strong>Limites</strong> : pour la V1.1.3, plusieurs façons de faire ont été essayées sur cette même année 2026, donc son gain peut être un peu optimiste. Pour la V1.1.4 et la V1.1.5, onze puis quatorze réglages ont été comparés, et le choix a été fait sur janvier à juin. Pour la V1.1.6, onze réglages ont été comparés de la même façon ; ses deux régressions sont refaites au début de chaque mois, et non à chaque émission. Seules de nouvelles prévisions confirmeront ces gains. Il n'y a que trois ans et demi de relevés : chaque saison n'a été vue que trois ou quatre fois. C'est un essai : la prévision du site reste la V1.1.1.</p>
   </main>
   <script src="./essai-v1-2.js?v=7"></script>
-  <script src="./risques.js?v=5"></script>
-  <script src="./membres.js?v=1"></script>
+  <script src="./risques.js?v=6"></script>
+  <script src="./membres.js?v=2"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>

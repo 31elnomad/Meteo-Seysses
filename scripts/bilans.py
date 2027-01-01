@@ -3,6 +3,7 @@
 Les pages Observations et Records s'en servent pour éviter de charger tous les relevés.
 Seuls les jours nouveaux, et les sept derniers jours, sont recalculés. Aucune dépendance.
 
+data/jour.csv : bilan provisoire de la journée en cours, pour la page Records.
 data/records.json : records battus depuis deux mois, journée en cours comprise, pour le bandeau et la page Records.
 
 Usage : python scripts/bilans.py [--tout]
@@ -26,6 +27,7 @@ OLD = {"Temperature": "Température", "Rain": "Pluie 5min", "GustStrength": "Raf
 
 
 RECORDS = DATA / "records.json"
+CURRENT = DATA / "jour.csv"  # bilan provisoire de la journée en cours, mêmes colonnes
 KEPT = 60  # jours de records battus gardés dans le fichier
 FULL_DAY = 250  # relevés pour qu'une journée soit jugée complète (même règle que pages/records.js)
 ENOUGH = 45  # jours déjà connus du même mois, pour parler d'un record mensuel
@@ -136,6 +138,14 @@ def beaten(days, today):
     return found
 
 
+def write(path, rows):
+    """Écrit des bilans dans un fichier CSV."""
+    with path.open("w", newline="") as file:
+        writer = csv.DictWriter(file, FIELDS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main():
     """Complète data/journaliers.csv avec les journées terminées."""
     today = datetime.now(ZoneInfo("Europe/Paris")).date()
@@ -156,14 +166,13 @@ def main():
         result = summary(path)
         if result:
             known[path.stem] = result
-    with OUT.open("w", newline="") as file:
-        writer = csv.DictWriter(file, FIELDS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(known[day] for day in sorted(known))
+    write(OUT, [known[day] for day in sorted(known)])
     print(f"{len(known)} journées")
     # records battus : bilans terminés, plus la journée en cours si elle a commencé
     path = DATA / f"{today:%Y}" / f"{today:%m}" / f"{today:%Y-%m-%d}.csv"
     current = summary(path) if path.exists() else None
+    if current:
+        write(CURRENT, [current])
     found = beaten([known[day] for day in sorted(known)] + ([current] if current else []), today.isoformat())
     first = (today - timedelta(days=KEPT)).isoformat()
     lines = ",\n".join(json.dumps(record, ensure_ascii=False) for record in found if record["date"] >= first)

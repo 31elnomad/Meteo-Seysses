@@ -1,9 +1,9 @@
-"""Prévision V1.1.7 : la V1.1.6, avec le risque que la pluie des 24 h dépasse 0,1, 1 et 5 mm.
+"""V1.1.6 : risque que la pluie des 24 h dépasse 0,1, 1 et 5 mm (appelée V1.1.7 jusqu'au 01/01/2027).
 
 Avec la station seule, la quantité de pluie ne se prévoit presque pas ; le risque de dépasser un seuil, si.
 Chaque seuil a sa régression logistique, apprise sur les totaux de 24 h du passé, avec les variables de la V1.1.3
 (relevés récents, tendances, date, course du soleil). Réglage choisi sur janvier à juin 2026.
-Toutes les autres prévisions de la V1.1.7 sont celles de la V1.1.6, qui n'est pas modifiée.
+Les prévisions heure par heure de la V1.1.6 sont calculées par forecast_v15.py.
 
 Chaque exécution calcule les émissions de la V1.1.1 depuis le 01/01/2027 à 0 h qui manquent
 (data/previsions/v1-6/AAAA/MM/AAAA-MM-JJ_HH.json), avec les seuls relevés connus à leur heure, puis met à jour
@@ -30,7 +30,7 @@ CLASSES = (0.1, 0.2, 0.4, 0.6, 0.8)  # classes de risque pour la fiabilité
 
 
 def path_of(issue):
-    """Fichier de la V1.1.7 pour une émission."""
+    """Fichier de la V1.1.6 pour une émission."""
     return FOLDER / fc.forecast_path(issue).relative_to(fc.OUT).with_suffix(".json")
 
 
@@ -63,7 +63,7 @@ def risks_and_past(hourly, features, issues):
 
 
 def forecast(hourly, issue):
-    """Risques d'une émission, ou None sans relevé juste avant, comme pour la V1.1.6."""
+    """Risques d'une émission, ou None sans relevé juste avant, comme pour les prévisions horaires."""
     past = hourly[hourly.index < issue]
     if past.empty or past.index[-1] != issue - essai.HOUR or past.iloc[-1].isna().all():
         return None
@@ -103,7 +103,7 @@ def verify(chance, wet, blocks=None):
 
 
 def paired(own, new, wet, blocks=None):
-    """Compare deux risques sur les mêmes prévisions : baisse (%) de l'erreur de Brier de la V1.1.1 (own) à la V1.1.7 (new)."""
+    """Compare deux risques sur les mêmes prévisions : baisse (%) de l'erreur de Brier de la V1.1.1 (own) à la V1.1.6 (new)."""
     own, new, wet = (np.asarray(values, dtype=float) for values in (own, new, wet))
     first, second = (own - wet) ** 2, (new - wet) ** 2
     result = {"n": len(wet), "observe": round(100 * float(wet.mean()), 1), "annonce": [round(100 * float(v.mean()), 1) for v in (own, new)],
@@ -166,7 +166,7 @@ def replay(hourly):
 
 
 def live(hourly, issues):
-    """Test en vrai de janvier 2027 : V1.1.1 et V1.1.7, sur les mêmes émissions terminées."""
+    """Test en vrai de janvier 2027 : V1.1.1 et V1.1.6, sur les mêmes émissions terminées."""
     issues = [issue for issue in issues if issue <= END]
     contents = [json.loads(path_of(issue).read_text()) for issue in issues]
     total = totals_after(hourly, pd.DatetimeIndex(issues))

@@ -1,7 +1,7 @@
-// Les 25 scénarios de la V1.1.1 et de la V1.1.7 comparés (data/previsions/membres-v117.json, scripts/membres_v117.py) :
+// Les 25 scénarios de la V1.1.1 et de la V1.1.6 comparés (data/previsions/membres-v117.json, scripts/membres_v117.py) :
 // 2026 rejouée dans la page Essais, et test en vrai de janvier 2027 dans la page Double
 (() => {
-    const byId = id => document.getElementById(id), NAMES = ["V1.1.1", "V1.1.7"];
+    const byId = id => document.getElementById(id), NAMES = ["V1.1.1", "V1.1.6"];
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
     const num = (value, digits = 0) => value.toFixed(digits).replace(".", ",").replace(/^-(0(?:,0+)?)$/, "$1").replace("-", "−"), signed = value => `${value >= 0.5 ? "+" : ""}${num(value)}`;
     const VARIABLES = { Temperature: ["Température (°C)", 2], Humidity: ["Humidité (%)", 1], Pressure: ["Pression (hPa)", 2], WindStrength: ["Vent (km/h)", 2], GustStrength: ["Rafales (km/h)", 2], WindAngle: ["Direction (°)", 1], Rain: ["Pluie par heure (mm)", 3], RainTotal: ["Pluie sur 24 h (mm)", 2] };
@@ -25,7 +25,7 @@
         fill(byId("members-rates"), ["Risque moyen", "Observé", ...NAMES], risks.map(([key, name]) => [name, `${num(result.risques[key].observe)} %`, ...result.risques[key].annonce.map(value => `${num(value)} %`)]));
         const named = test => [...errors.map(([key, [name]]) => [name.replace(/ \(.*/, "").toLowerCase(), result.erreur[key]]), ...risks.map(([key, name]) => [`risque de ${name}`, result.risques[key]])].filter(([, entry]) => entry.marge && test(entry.marge)).map(([name]) => name);
         const better = named(([low]) => low > 0), worse = named(([, high]) => high < 0), even = named(([low, high]) => low <= 0 && high >= 0);
-        byId("members-verdict").textContent = better.length + worse.length + even.length ? [better.length && `La V1.1.7 est meilleure pour : ${list(better)}.`, worse.length && `La V1.1.1 est meilleure pour : ${list(worse)}.`, even.length && `On ne peut pas les départager pour : ${list(even)}.`].filter(Boolean).join(" ") : "Trop tôt pour conclure.";
+        byId("members-verdict").textContent = better.length + worse.length + even.length ? [better.length && `La V1.1.6 est meilleure pour : ${list(better)}.`, worse.length && `La V1.1.1 est meilleure pour : ${list(worse)}.`, even.length && `On ne peut pas les départager pour : ${list(even)}.`].filter(Boolean).join(" ") : "Trop tôt pour conclure.";
         byId("members-note").textContent = `${result.emissions.toLocaleString("fr-FR")} prévision${result.emissions > 1 ? "s" : ""}, du ${result.debut.split("-").reverse().join("/")} au ${result.fin.split("-").reverse().join("/")}. Erreur (CRPS) : elle juge les 25 scénarios ensemble, dans l'unité de la variable ; 0 serait parfait. Fourchette : l'idéal est 80 %. En dessous, les scénarios sont trop serrés ; pour la pluie, les nombreuses heures sèches font monter le chiffre. Entre parenthèses : la marge du gain, avec 95 % de confiance.`;
     }
     async function init() {

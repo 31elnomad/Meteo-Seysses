@@ -1,4 +1,4 @@
-"""25 scénarios de la V1.1.7. Lancer : python -m unittest tests.test_membres"""
+"""25 scénarios de la V1.1.6. Lancer : python -m unittest tests.test_membres"""
 import sys
 import unittest
 from pathlib import Path
