@@ -47,6 +47,7 @@
     #journal { margin: 4px 0 10px; padding-left: 24px; font-size: 14px; }
     #journal li::marker { color: #8ecbff; font-weight: 700; }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 10px; } }
+    @media (max-width: 480px) { .tabs { gap: 5px; } .tabs a { padding: 8px 9px; font-size: 14px; } }
   </style>
 </head>
 <body>
@@ -58,7 +59,7 @@
     <a href="./methode.html">Méthode</a>
   </nav>
   <main>
-    <p class="tabs"><a href="./graphiques.html">Relevés</a><a href="./records.html">Records</a><a href="./capteurs.html" aria-current="page">Capteurs</a></p>
+    <p class="tabs"><a href="./graphiques.html">Relevés</a><a href="./records.html">Records</a><a href="./capteurs.html" aria-current="page">Capteurs</a><a href="./vigilances.html">Vigilances</a></p>
     <h1>Contrôle des capteurs</h1>
     <p class="note">Chaque nuit, la station est comparée à AROME. Si leur écart change d'un coup, ou si elles ne varient plus ensemble, le capteur est à vérifier. <a href="./methode.html#controle-capteurs">Comment c'est calculé</a></p>
     <p id="status" class="note" role="status">Chargement…</p>
@@ -89,7 +90,7 @@
     </div>
   </main>
   <script src="./heure.js?v=1"></script>
-  <script src="./vigilance.js?v=2"></script>
+  <script src="./vigilance.js?v=3"></script>
   <script src="./controle.js?v=6"></script>
   <script src="./alerte.js?v=7"></script>
   <script src="./agrandir.js?v=1"></script>
