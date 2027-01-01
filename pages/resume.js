@@ -93,11 +93,14 @@ async function loadSecond() {
     const index = await (await get("previsions/index.json")).json();
     for (const path of index.slice(-2).reverse()) {
         try {
-            const whole = parseCsv(await (await get(`previsions/v1-5/${path}`)).text()).map((row, i) => ({ ...row, i, t: local(row.heure) })), rows = whole.filter(row => row.t >= start && row.t < end);
+            const read = async name => parseCsv(await (await get(`previsions/v1-5/${name}`)).text()).map((row, i) => ({ ...row, i, t: local(row.heure) })), whole = await read(path), rows = whole.filter(row => row.t >= start && row.t < end);
             // ses 25 scénarios (scripts/membres_v117.py), s'ils sont déjà calculés
             const { scenarios = {} } = await get(`previsions/v1-6/membres/${path.replace(".csv", ".json")}`).then(r => r.json()).catch(() => ({}));
             const pick = name => scenarios[name] ? rows.map(row => scenarios[name][row.i]).filter(Boolean) : null;
-            return { all: whole.filter(row => row.t >= before && row.t < end), rows, members: pick("Temperature"), rain: pick("Rain"), gust: pick("GustStrength"), direction: pick("WindAngle") };
+            // heures passées : cette prévision, et celle d'il y a deux départs pour les heures d'avant, comme pour la V1.1.1
+            const place = index.indexOf(path), older = place > 1 ? await read(index[place - 2]).catch(() => []) : [], byTime = new Map([...older, ...whole].map(row => [row.t, row]));
+            const all = [...byTime.values()].filter(row => row.t >= before && row.t < end).sort((a, b) => a.t - b.t);
+            return { all, rows, members: pick("Temperature"), rain: pick("Rain"), gust: pick("GustStrength"), direction: pick("WindAngle") };
         } catch { /* pas encore calculée */ }
     }
     return null;
@@ -274,7 +277,7 @@ const arrowPath = (x, y, h, direction, color) => svgEl("path", { d: `M0 ${-h} L0
 
 // --- affichage ---
 function hourStrip({ hours: next, past }, own, seen, second) {
-    const amounts = new Map((second ? second.all : []).map(row => [row.t, row.Rain])); // pluie de la V1.1.6
+    const red = new Map((second ? second.all : []).map(row => [row.t, row])); // V1.1.6
     const hours = [...past, ...next], mine = new Map([...(own ? own.past : []).map(row => [row.t, row]), ...(own ? own.rows : []).map((row, k) => [row.t, { ...row, members: own.rain && own.rain[k] }])]); // V1.1.1 : elle peut s'arrêter avant la dernière case
     const strip = document.getElementById("hours");
     let day = null;
@@ -287,7 +290,7 @@ function hourStrip({ hours: next, past }, own, seen, second) {
         wind.append(arrow(hour.direction, 15, "#cbd5df"), el("span", num(hour.gust)));
         tile.append(wind);
         if (own) tile.append(ownValues(mine.get(hour.t)));
-        if (second) tile.append(el("span", amounts.get(hour.t) >= 0.05 ? `${num(amounts.get(hour.t), 1)} mm` : "–", "second"));
+        if (second) tile.append(ownValues(red.get(hour.t), V15));
         if (hour.t < start) tile.append(seenValues(seen && seen.hours.get(hour.t)));
         return tile;
     }));
@@ -306,13 +309,13 @@ function seenValues(hour) {
     return box;
 }
 
-// Valeurs de la V1.1.1 pour une heure, en orange sous celles d'AROME
-function ownValues(row) {
-    const box = el("span", undefined, "mine"), wind = el("span", undefined, "wind"), gust = row && Number.isFinite(row.GustStrength);
+// Valeurs d'une de nos versions pour une heure, sous celles d'AROME : V1.1.1 en orange, V1.1.6 en rouge
+function ownValues(row, color = V11) {
+    const box = el("span", undefined, color === V15 ? "mine second" : "mine"), wind = el("span", undefined, "wind"), gust = row && Number.isFinite(row.GustStrength);
     box.append(el("strong", row ? `${num(row.Temperature)}°` : "–"), el("span", row && row.Rain >= 0.1 ? `${num(row.Rain, 1)} mm` : "–"));
-    // risque : part des 25 scénarios avec au moins 0,1 mm dans l'heure
-    box.append(el("span", row && row.members ? `${Math.round(row.members.filter(v => v >= 0.1).length / row.members.length * 100)} %` : "–"));
-    if (gust && Number.isFinite(row.WindAngle)) wind.append(arrow(row.WindAngle, 15, V11));
+    // risque d'avoir au moins 0,1 mm dans l'heure : celui de la V1.1.6, ou la part des 25 scénarios de la V1.1.1
+    box.append(el("span", row && known(row.RainChance) ? `${Math.round(row.RainChance)} %` : row && row.members ? `${Math.round(row.members.filter(v => v >= 0.1).length / row.members.length * 100)} %` : "–"));
+    if (gust && Number.isFinite(row.WindAngle)) wind.append(arrow(row.WindAngle, 15, color));
     wind.append(el("span", gust ? num(row.GustStrength) : "–"));
     box.append(wind);
     return box;
@@ -373,8 +376,10 @@ function periods({ hours }, ensemble, own, second) {
         if (rows.length) {
             const values = rows.map(row => row.Temperature), [a, b] = [Math.min(...values), Math.max(...values)].map(value => num(value));
             const amount = rows.reduce((sum, row) => sum + row.Rain, 0), last = rows[rows.length - 1].t + HOUR;
-            card.append(el("span", `V1.1.6${last < to ? ` (jusqu'à ${hourText(last)})` : ""} : ${a === b ? a : `${a} à ${b}`}°`, "second"),
-                el("span", `${amount >= 0.05 ? `Pluie ${num(amount, 1)} mm` : "Sec"} (risque ${Math.max(...rows.map(row => row.RainChance))} %)`, "second"));
+            const red = el("span", undefined, "mine second");
+            red.append(el("span", `V1.1.6${last < to ? ` (jusqu'à ${hourText(last)})` : ""}`), el("strong", a === b ? `${a}°` : `${a} à ${b}°`), el("span", amount >= 0.05 ? `Pluie ${num(amount, 1)} mm` : "Sec"),
+                el("span", `Risque de pluie : ${Math.max(...rows.map(row => row.RainChance))} %`, "chance"), el("span", `Rafales ${num(Math.max(...rows.map(row => row.GustStrength)))} km/h`));
+            card.append(red);
         }
         return card;
     }));
