@@ -250,7 +250,7 @@ function chart(variable, rows) {
         svg.append(svgEl("polyline", { points: edge(point => point.median).join(" "), fill: "none", stroke: ENSEMBLE.color, "stroke-width": 2 }));
         band.forEach(point => {
             const dot = svgEl("circle", { cx: px(point.x), cy: py(point.median), r: 2.5, fill: ENSEMBLE.color });
-            dot.append(svgEl("title", {}, `${point.heure} : PE-AROME ${point.median.toFixed(variable.digits).replace(".", ",").replace("-", "−")} ${variable.unit} (8 scénarios sur 10 : ${point.fan[1].map(value => value.toFixed(variable.digits).replace(".", ",").replace("-", "−")).join(" à ")} ; tous : ${point.fan[0].map(value => value.toFixed(variable.digits).replace(".", ",").replace("-", "−")).join(" à ")})`));
+            dot.append(svgEl("title", {}, `${point.heure} : PE-AROME ${point.median.toFixed(variable.digits).replace(".", ",").replace("-", "−")} ${variable.unit} (les 25 scénarios : ${point.fan[0].map(value => value.toFixed(variable.digits).replace(".", ",").replace("-", "−")).join(" à ")})`));
             svg.append(dot);
         });
     }
@@ -863,7 +863,7 @@ function rainEnsembleChart(rows, band, { name: source, color: tint, top, note })
     });
     const totals = Array.from({ length: count }, (_, k) => band.reduce((total, p) => total + p.members[k], 0));
     card.append(el("h3", `Pluie par tranches de 3 h : ${count} scénarios de ${source === ENSEMBLE.label ? source : `la ${source}`} (mm)`), svg, legend,
-        el("p", `En haut : part des scénarios avec au moins ${french(WET)} mm. Total sur ${band.length * 3} h : médiane ${french(quantile(totals, 0.5))} mm, 8 scénarios sur 10 entre ${french(quantile(totals, 0.1))} et ${french(quantile(totals, 0.9))} mm.${note}`, "note"));
+        el("p", `En haut : part des scénarios avec au moins ${french(WET)} mm. Total sur ${band.length * 3} h : médiane ${french(quantile(totals, 0.5))} mm, les ${totals.length} scénarios vont de ${french(Math.min(...totals))} à ${french(Math.max(...totals))} mm.${note}`, "note"));
     return card;
 }
 
