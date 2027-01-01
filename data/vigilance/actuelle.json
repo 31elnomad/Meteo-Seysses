@@ -13,6 +13,12 @@
   {
    "debut": "2027-01-01T05:00:00Z",
    "fin": "2027-01-02T23:00:00Z",
+   "phenomene": "crues",
+   "couleur": 1
+  },
+  {
+   "debut": "2027-01-01T05:00:00Z",
+   "fin": "2027-01-02T23:00:00Z",
    "phenomene": "grand froid",
    "couleur": 1
   },
