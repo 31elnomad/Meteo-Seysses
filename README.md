@@ -12,8 +12,8 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 |---|---|---|
 | Accueil | Derniers relevés | `index.html` |
 | Observations, relevés | Graphiques par jour, mois, année ou dates libres | `pages/graphiques.html`, `graphiques.js` |
-| Scores, Janvier 2027 | V1.1.1, V1.1.6 et V1.1.7 en parallèle, comparées sur janvier 2027 | `pages/comparaison.html`, `comparaison.js`, `risques.js`, `membres.js`, `scripts/forecast_v15.py`, `forecast_v16.py`, `membres_v117.py` |
-| Scores, essais V1.1.2 à V1.1.6 | V1.1.1 comparée à cinq essais (soleil, saison, réseau, pluie en deux étapes), à AROME et à ARPEGE, sur 2026 rejouée : scores par mois et par saison, taux d'occurrence des températures et de la pluie | `pages/essai-v1-2.html`, `essai-v1-2.js`, `scripts/essai_v12.py` |
+| Scores, Double | V1.1.1, V1.1.6 et V1.1.7 en parallèle, comparées sur janvier 2027 | `pages/comparaison.html`, `comparaison.js`, `risques.js`, `membres.js`, `scripts/forecast_v15.py`, `forecast_v16.py`, `membres_v117.py` |
+| Scores, Essais (V1.1.2 à V1.1.7) | V1.1.1 comparée à cinq essais (soleil, saison, réseau, pluie en deux étapes), à AROME et à ARPEGE, sur 2026 rejouée : scores par mois et par saison, taux d'occurrence des températures et de la pluie | `pages/essai-v1-2.html`, `essai-v1-2.js`, `scripts/essai_v12.py` |
 | Observations, records | Records de chaque paramètre, par mois et par année | `pages/records.html`, `records.js` |
 | Observations, capteurs | État des capteurs, alertes, écart avec AROME | `pages/capteurs.html`, `controle.js` |
 | Prévision, résumé | Prochaines 24 h, avec pictogrammes et risques | `pages/resume.html`, `resume.js` |

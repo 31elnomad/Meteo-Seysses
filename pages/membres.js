@@ -1,5 +1,5 @@
 // Les 25 scénarios de la V1.1.1 et de la V1.1.7 comparés (data/previsions/membres-v117.json, scripts/membres_v117.py) :
-// 2026 rejouée dans la page Essais, et test en vrai de janvier 2027 dans la page Janvier 2027
+// 2026 rejouée dans la page Essais, et test en vrai de janvier 2027 dans la page Double
 (() => {
     const byId = id => document.getElementById(id), NAMES = ["V1.1.1", "V1.1.7"];
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };

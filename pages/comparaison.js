@@ -1,7 +1,7 @@
-// Page V1.1.1 / V1.1.6 : les deux versions en parallèle sur janvier 2027 (data/previsions/comparaison-2027-01.json, scripts/forecast_v15.py)
+// Page V1.1.1 / V1.1.7 : onglet « Double », les deux versions en parallèle sur janvier 2027 (data/previsions/comparaison-2027-01.json, scripts/forecast_v15.py)
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", byId = id => document.getElementById(id);
-    const OURS = [["v11", "V1.1.1", "#ff8c1a"], ["v15", "V1.1.6", "#ff5252"]], ALL = [...OURS, ["arome", "AROME", "#4da3ff"], ["arpege", "ARPEGE", "#40e0b0"]];
+    const OURS = [["v11", "V1.1.1", "#ff8c1a"], ["v15", "V1.1.7", "#ff5252"]], ALL = [...OURS, ["arome", "AROME", "#4da3ff"], ["arpege", "ARPEGE", "#40e0b0"]];
     const VARIABLES = { Temperature: ["Température", "°C", 2], Humidity: ["Humidité", "%", 1], Pressure: ["Pression", "hPa", 2], WindStrength: ["Vent moyen", "km/h", 2], GustStrength: ["Rafales", "km/h", 1], WindAngle: ["Direction du vent", "°", 0], Rain: ["Pluie horaire", "mm", 3] };
     // Crée un élément HTML : balise, texte et classe CSS facultatifs
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
@@ -21,7 +21,7 @@
     // Cellules : la plus petite valeur en vert, sauf si toutes sont égales
     const cells = (values, digits, show = value => num(value, digits)) => { const texts = values.map(value => num(value, digits)), best = num(Math.min(...values.filter(Number.isFinite)), digits); return values.map((value, i) => ({ text: show(value, i), best: texts[i] === best && texts.some(text => text !== best) })); };
 
-    // Courbes V1.1.1 et V1.1.6 ; une valeur seule est un point
+    // Courbes V1.1.1 et V1.1.7 ; une valeur seule est un point
     function lineChart(title, note, lists, labels, unit) {
         const width = 420, height = 230, margin = { top: 12, right: 20, bottom: 28, left: 46 }, values = lists.flat().filter(Number.isFinite), count = labels.length;
         const top = Math.max(...values, 0.01), power = 10 ** Math.floor(Math.log10(top / 4)), step = [1, 2, 5, 10].find(k => k * power * 4 >= top * 0.999) * power, hi = Math.ceil(top / step - 1e-9) * step, digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
@@ -46,7 +46,7 @@
         const say = (title, text) => { const line = el("p"); line.append(el("strong", title), text); box.append(line); };
         if (!ranged.length) { say("Trop tôt pour conclure. ", "Il faut au moins 7 jours de prévisions. Les chiffres ci-dessous sont provisoires."); return box; }
         const list = test => ranged.filter(([, entry]) => test(entry.fourchette)).map(([name, entry]) => `${name} ${signed(entry.gain)} %`).join(", ");
-        say("V1.1.6 meilleure : ", `${list(([low]) => low > 0) || "sur aucune variable pour l'instant"}.`);
+        say("V1.1.7 meilleure : ", `${list(([low]) => low > 0) || "sur aucune variable pour l'instant"}.`);
         say("V1.1.1 meilleure : ", `${list(([, high]) => high < 0) || "sur aucune variable"}.`);
         say("Pas de différence nette : ", `${list(([low, high]) => low <= 0 && high >= 0) || "aucune variable"}.`);
         return box;
@@ -72,7 +72,7 @@
         if (!answer.ok) throw new Error("Comparaison indisponible.");
         const data = await answer.json(), [day, hour] = data.fait.split(" ");
         byId("progress").style.width = `${Math.max(1, 100 * data.terminees / data.prevues)}%`;
-        byId("status").textContent = `${plural(data.terminees, "prévision")} terminée${data.terminees > 1 ? "s" : ""} sur ${data.prevues}${data.en_cours ? `, et ${data.en_cours} en cours *` : ""}. Mis à jour le ${day.split("-").reverse().join("/")} à ${hour}.${data.reconstituees ? ` ${plural(data.reconstituees, "prévision")} V1.1.6 calculée${data.reconstituees > 1 ? "s" : ""} après coup, avec les seuls relevés connus à l'émission.` : ""}`;
+        byId("status").textContent = `${plural(data.terminees, "prévision")} terminée${data.terminees > 1 ? "s" : ""} sur ${data.prevues}${data.en_cours ? `, et ${data.en_cours} en cours *` : ""}. Mis à jour le ${day.split("-").reverse().join("/")} à ${hour}.${data.reconstituees ? ` ${plural(data.reconstituees, "prévision")} V1.1.7 calculée${data.reconstituees > 1 ? "s" : ""} après coup, avec les seuls relevés connus à l'émission.` : ""}`;
         if (!data.variables) { byId("verdict").replaceChildren(el("p", "Aucune prévision n'a encore assez d'heures observées.", "note")); return; }
         const star = data.en_cours ? " *" : "", select = byId("variable"), { variables } = data;
         byId("verdict").replaceChildren(verdict(data));
