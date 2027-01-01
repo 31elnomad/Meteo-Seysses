@@ -1860,6 +1860,7 @@ async function render() {
         const measurementCount = dailyRows.reduce((total, rows) => total + (rows ? rows.length : 0), 0);
         charts.replaceChildren(
             createSummary(dates, dailyRows, days, past),
+            ...(typeof VIGILANCE === "undefined" ? [] : [VIGILANCE.daysCard(dates)]), // la page marche aussi sans la vigilance
             temperatureCard(points, period, dates),
             ...yearCharts(dates, days, past),
             ...SERIES.filter(series => !["Temperature", "Windchill"].includes(series.key)).flatMap(series => {

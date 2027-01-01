@@ -185,6 +185,12 @@ function niceScale(min, max, variable) {
     return { lo, hi, ticks };
 }
 
+// Trait de couleur sous un graphique quand la vigilance était jaune ou plus ; px : position d'une case horaire
+function vigilanceStrip(svg, rows, px, y) {
+    const t0 = PARIS.time(rows[0].heure);
+    VIGILANCE.all().then(data => VIGILANCE.strip(svg, data, t0, t0 + rows.length * 3600000, t => px((t - t0) / 3600000 - 0.5), y, 4));
+}
+
 // Graphique principal d'une variable : V1.1, AROME, ARPEGE, PE-AROME et observations
 function chart(variable, rows) {
     const width = 420;
@@ -217,6 +223,7 @@ function chart(variable, rows) {
             svg.append(svgEl("text", { x: px(i - 0.5), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`));
         }
     });
+    vigilanceStrip(svg, rows, px, height - margin.bottom + 2);
     if (margin80) {
         // Points d'un bord de la bande des marges
         const edge = list => list.map((value, i) => `${at(i)},${py(value)}`);
@@ -659,6 +666,7 @@ function boxChart(variable, rows, sources) {
         svg.append(svgEl("line", { x1: px(i - 0.5), x2: px(i - 0.5), y1: margin.top, y2: height - margin.bottom, stroke: "#3b4652", "stroke-width": 0.5 }),
             svgEl("text", { x: px(i - 0.5), y: height - 8, "text-anchor": i ? "middle" : "start", "font-size": 11, fill: "#b7c0ca" }, `${Number(row.heure.slice(11, 13))} h`));
     });
+    vigilanceStrip(svg, rows, px, height - margin.bottom + 2);
     // Met une valeur en forme
     const text = value => value.toFixed(variable.digits);
     // Trace une courbe passant par une liste de points
@@ -708,6 +716,7 @@ function scenarioChart(variable, rows, source, all) {
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     rows.forEach((row, i) => { if (i % 3 === 0) svg.append(svgEl("text", { x: px(i - 0.5), y: height - 8, "text-anchor": "middle", "font-size": 11, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`)); });
+    vigilanceStrip(svg, rows, px, height - margin.bottom + 2);
     // Trace une courbe passant par une liste de points
     const line = (points, attrs) => svg.append(svgEl("polyline", { points: points.map(([i, value]) => `${px(i)},${py(value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }));
     drawFan(svg, source.points.map(({ x, members }) => ({ x, ...spread(members) })), px, py, source.color);

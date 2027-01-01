@@ -42,7 +42,7 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 
 | Automatisme | Quand | Lance | Écrit |
 |---|---|---|---|
-| `cron.yml` | toutes les 5 à 10 min | `main.py`, `scripts/bilans.py` | relevés, piles, bilans journaliers |
+| `cron.yml` | toutes les 5 à 10 min | `main.py`, `scripts/bilans.py`, `scripts/vigilance.py` | relevés, piles, bilans journaliers, vigilance |
 | `prevision.yml` | 0 h, 3 h, … 21 h (Paris) | `scripts/forecast.py`, `modeles.py`, `archive_modeles.py`, `controle.py` | V1.1, scores, AROME, ARPEGE, contrôle des capteurs |
 | `ensembles.yml` | à chaque réseau PE-AROME | `scripts/ensembles.py` | PE-AROME |
 | `arome-pi.yml` | toutes les heures | `scripts/arome_pi.py` | AROME-PI |
@@ -64,6 +64,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `modeles/pe-arome/`, `modeles/arome-pi/` | Un fichier par réseau, nommé par son heure de départ (UTC, « Z ») |
 | `modeles/historique/` | AROME et ARPEGE heure par heure, de fin 2023 à novembre 2026, pour le contrôle des capteurs |
 | `controle.json` | État des capteurs, alertes, suivi mensuel et vent par direction |
+| `vigilance/` | Vigilance de la Haute-Garonne : `actuelle.json` (dernière carte), `historique.csv` (jaune ou plus depuis juin 2023) |
 | `records.json` | Records battus depuis deux mois, journée en cours comprise |
 | `modules.csv` | Pile et signal de chaque module, une fois par jour |
 | `calme.csv` | Part des heures calmes de chaque jour selon AROME, pour le graphique « Vent faible » |
@@ -99,7 +100,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance
 node --test tests/graphiques.test.js
 ```
 

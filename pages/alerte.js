@@ -117,7 +117,7 @@
             banner.id = id;
             banner.setAttribute("role", "status");
             banner.style.cssText = `margin:0;padding:10px 16px;font-size:14px;line-height:1.5;text-align:center;${colors}`;
-            document.querySelector("nav").after(banner);
+            (document.getElementById("vigilance-banner") || document.querySelector("nav")).after(banner); // la vigilance reste au-dessus
         }
         const title = document.createElement("strong");
         title.textContent = heading;

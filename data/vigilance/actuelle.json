@@ -1,0 +1,62 @@
+{
+ "carte": "2027/01/01/050054",
+ "publiee": "2027-01-01T05:01:11Z",
+ "debut": "2027-01-01T05:00:00Z",
+ "fin": "2027-01-02T23:00:00Z",
+ "tranches": [
+  {
+   "debut": "2027-01-01T05:00:00Z",
+   "fin": "2027-01-01T23:00:00Z",
+   "phenomene": "avalanches",
+   "couleur": 1
+  },
+  {
+   "debut": "2027-01-01T05:00:00Z",
+   "fin": "2027-01-02T23:00:00Z",
+   "phenomene": "grand froid",
+   "couleur": 1
+  },
+  {
+   "debut": "2027-01-01T05:00:00Z",
+   "fin": "2027-01-02T23:00:00Z",
+   "phenomene": "neige-verglas",
+   "couleur": 1
+  },
+  {
+   "debut": "2027-01-01T05:00:00Z",
+   "fin": "2027-01-02T23:00:00Z",
+   "phenomene": "orages",
+   "couleur": 1
+  },
+  {
+   "debut": "2027-01-01T05:00:00Z",
+   "fin": "2027-01-02T23:00:00Z",
+   "phenomene": "pluie-inondation",
+   "couleur": 1
+  },
+  {
+   "debut": "2027-01-01T05:00:00Z",
+   "fin": "2027-01-01T14:00:00Z",
+   "phenomene": "vent",
+   "couleur": 1
+  },
+  {
+   "debut": "2027-01-01T14:00:00Z",
+   "fin": "2027-01-02T05:00:00Z",
+   "phenomene": "vent",
+   "couleur": 2
+  },
+  {
+   "debut": "2027-01-01T23:00:00Z",
+   "fin": "2027-01-02T23:00:00Z",
+   "phenomene": "avalanches",
+   "couleur": 2
+  },
+  {
+   "debut": "2027-01-02T05:00:00Z",
+   "fin": "2027-01-02T23:00:00Z",
+   "phenomene": "vent",
+   "couleur": 1
+  }
+ ]
+}

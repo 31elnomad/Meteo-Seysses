@@ -136,6 +136,7 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
 
 <h1>Station météo de Seysses</h1>
 <div class="coords" id="coords"></div>
+<div id="vigilance"></div>
 
 <div class="grid">
 
@@ -209,6 +210,7 @@ h1 { margin: 10px 0 4px; font-size: 26px; }
 <div class="footer" id="footer">Chargement…</div>
 
 <script src="./pages/heure.js?v=1"></script>
+<script src="./pages/vigilance.js?v=1"></script>
 <script>
 // ===== Réglages =====
 const LATITUDE  = 43.515;   // position de la station (degrés décimaux)
@@ -467,6 +469,6 @@ update();
 setInterval(update, REFRESH_MINUTES * 60 * 1000);
 </script>
 
-  <script src="./pages/alerte.js?v=6"></script>
+  <script src="./pages/alerte.js?v=7"></script>
 </body>
 </html>

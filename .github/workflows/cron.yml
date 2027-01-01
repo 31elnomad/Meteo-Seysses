@@ -68,6 +68,12 @@ jobs:
         continue-on-error: true
         run: python scripts/bilans.py
 
+      # Nouvelle carte de vigilance de la Haute-Garonne ? (archive officielle de data.gouv.fr, sans clé)
+      - name: Mettre à jour la vigilance
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python scripts/vigilance.py
+
       # Committe les CSV du dossier data/ dans le dépôt
       - name: Enregistrer les données dans le dépôt
         run: |
