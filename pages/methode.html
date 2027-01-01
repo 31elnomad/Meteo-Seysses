@@ -86,7 +86,7 @@
       <tr><th><a href="#v1-1-4">V1.1.4</a><br><small>01/01/2027</small></th><td>Les poids changent avec la saison</td><td>Température +9,3 %, humidité +9,2 %</td></tr>
       <tr><th><a href="#v1-1-5">V1.1.5</a><br><small>01/01/2027</small></th><td>Une régression par réseau (heure de départ)</td><td>Température +15,4 %, humidité +14,4 %, direction +3,2 %</td></tr>
       <tr><th><a href="#v1-1-6">V1.1.6</a><br><small>01/01/2027</small></th><td>Pluie en deux étapes : pleut-il, puis combien</td><td>Bonne fréquence de pluie ; quantité : −0,9 %</td></tr>
-      <tr><th><a href="#v1-1-7">V1.1.7</a><br><small>01/01/2027</small></th><td>Risque de dépasser 0,1, 1 et 5 mm sur 24 h. Affichée dans le Résumé</td><td>Risque : 29 % d'erreur en moins pour 0,1 mm, 16 % pour 1 mm ; rien de prouvé pour 5 mm</td></tr>
+      <tr><th><a href="#v1-1-7">V1.1.7</a><br><small>01/01/2027</small></th><td>Risque de dépasser 0,1, 1 et 5 mm sur 24 h, et 25 scénarios. Affichée dans Prévision</td><td>Risque : 29 % d'erreur en moins pour 0,1 mm, 16 % pour 1 mm ; rien de prouvé pour 5 mm</td></tr>
     </table>
     <p>Les versions ont changé de nom le 1er janvier 2027. Anciens noms, dans l'ordre : V1.1, V1.2, V1.2 soleil, V1.3, V1.4, V1.5 et V1.6. Ils sont devenus V1.1.1, V1.1.2, V1.1.3, V1.1.4, V1.1.5, V1.1.6 et V1.1.7. Les fichiers gardent les anciens noms : <code>v1-5</code> contient la V1.1.6, et <code>v1-6</code> la V1.1.7.</p>
     <p>Un gain de + 10 % veut dire que l'erreur (RMSE) baisse de 10 %.</p>
@@ -254,14 +254,14 @@
     <p>Le nombre d'heures de pluie devient juste (9 %, comme observé, contre 27 % pour la V1.1.1), et la probabilité est assez fiable. Mais elle rate plus d'heures de pluie, et le score global est presque le même. Les fortes pluies restent absentes, et le total sur 24 h est souvent trop faible.</p>
     <p>Elle tourne toutes les 3 h à côté de la V1.1.1 depuis le 1er janvier 2027. Une émission manquée est rattrapée à la suivante, avec les seuls relevés connus à son heure ; c'est aussi le cas des premières du 1er janvier, calculées vers midi. Sur la page Prévision, elle est en rouge.</p>
     </details>
-    <details id="v1-1-7" class="version"><summary>V1.1.7 : le risque de pluie sur 24 h</summary>
-    <p><strong>En bref.</strong> La V1.1.6, avec le risque que la pluie des 24 h atteigne 0,1, 1 ou 5 mm. Toutes ses autres prévisions sont celles de la V1.1.6.</p>
+    <details id="v1-1-7" class="version"><summary>V1.1.7 : le risque de pluie sur 24 h et 25 scénarios</summary>
+    <p><strong>En bref.</strong> La V1.1.6, avec le risque que la pluie des 24 h atteigne 0,1, 1 ou 5 mm, et 25 scénarios de toutes les variables. Toutes ses autres prévisions sont celles de la V1.1.6.</p>
     <table class="fiche">
       <tr><th>Variables</th><td>28, celles de la V1.1.3 ; le soleil est calculé au milieu de la période, 12 h après le départ</td></tr>
       <tr><th>Apprend sur</th><td>les totaux de pluie de 24 h du passé, un par heure de départ : environ 30 000</td></tr>
       <tr><th>Calcul</th><td>3 régressions logistiques, une par seuil, avec une pénalité de 300</td></tr>
       <tr><th>Refaite</th><td>à chaque départ ; au début de chaque mois dans le rejeu de 2026</td></tr>
-      <tr><th>Script</th><td><code>scripts/forecast_v16.py</code></td></tr>
+      <tr><th>Script</th><td><code>scripts/forecast_v16.py</code> (risques), <code>scripts/membres_v117.py</code> (scénarios)</td></tr>
     </table>
     <h3>Étape par étape</h3>
     <ol>
@@ -270,6 +270,15 @@
       <li><strong>Limiter les valeurs extrêmes.</strong> Une variable très inhabituelle est ramenée à 5 écarts-types, pour qu'un seul relevé ne décide pas de tout.</li>
       <li><strong>Garder des risques logiques.</strong> Le risque de 5 mm ne peut pas dépasser celui de 1 mm, ni celui de 1 mm dépasser celui de 0,1 mm.</li>
     </ol>
+    <h3>Les 25 scénarios</h3>
+    <ol>
+      <li><strong>Température, humidité, pression, vent, rafales, direction.</strong> Même méthode que la V1.1.1. On prend les erreurs de la version sur ses prévisions terminées des 60 derniers jours, parties à la même heure à 3 h près. À chaque échéance, 25 valeurs réparties dans ces erreurs sont ajoutées à la prévision.</li>
+      <li><strong>Garder des scénarios réalistes.</strong> Les 25 valeurs sont rangées dans l'ordre de 25 vraies prévisions passées. Un scénario reste ainsi cohérent d'une heure à l'autre et d'une variable à l'autre.</li>
+      <li><strong>Pluie : le nombre de scénarios suit le risque.</strong> Avec 40 % de risque d'avoir 1 mm ou plus, 10 scénarios sur 25 ont 1 mm ou plus. Même chose pour 0,1 et 5 mm.</li>
+      <li><strong>Pluie : de vraies journées.</strong> Chaque scénario est la pluie tombée, heure par heure, après un moment du passé où les trois risques étaient proches de ceux du jour. Un seul moment par journée.</li>
+    </ol>
+    <p>Au début de 2027, les erreurs passées viennent de la V1.1.6 rejouée sur 2026 (<code>data/previsions/v1-5/rejeu-2026.csv.gz</code>), puis peu à peu des prévisions faites en vrai.</p>
+    <p>Sur 2026, face aux scénarios de la V1.1.1, l'erreur (CRPS) baisse de 14 % pour la température, 15 % pour l'humidité, 4 % pour la pression et 6 % pour la pluie sur 24 h. Vent et rafales : pas de différence prouvée. Les deux versions ont le même défaut : leur fourchette 8 cas sur 10 ne contient que 76 % des températures. Détail : page <a href="./essai-v1-2.html#membres">Essais</a>.</p>
     <h3>Pourquoi un risque, et pas une quantité</h3>
     <p>La station voit si le temps est humide et perturbé, mais pas si une averse donnera 1 ou 10 mm. Une trentaine de réglages ont été essayés sur 2026 pour la quantité : 21 variables de plus (point de rosée, pluies des trois derniers jours, baisse de pression selon le vent…), une régression de Poisson, des tranches de 3 h, le total de 24 h prévu directement. Aucun ne fait mieux de façon durable.</p>
     <h3>Résultat et limites</h3>
@@ -290,6 +299,7 @@
     <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
     <h3>01/01/2027</h3>
     <ul>
+      <li>V1.1.7 : 25 scénarios de toutes les variables, dans Résumé et Détail, comparés à ceux de la V1.1.1 sur 2026 et en janvier 2027</li>
       <li>Méthode : explication détaillée de chaque version</li>
       <li>Versions renommées : V1.1.1 à V1.1.7</li>
       <li>V1.1.7 : risque de pluie sur 24 h dans le Résumé</li>

@@ -109,6 +109,19 @@
       <p id="risk-note" class="note"></p>
       <p class="note">Le test en vrai, sur janvier 2027, est dans la page <a href="./comparaison.html#risque-24h" style="color:#8ecbff">Janvier 2027</a>.</p>
     </section>
+    <section id="membres" hidden>
+      <h2>V1.1.7 : ses 25 scénarios</h2>
+      <p class="note">La V1.1.1 et la V1.1.7 ont chacune 25 scénarios. Les deux sont rejouées sur 2026 et jugées sur les mêmes prévisions. Cette partie ne dépend pas de la période choisie plus haut.</p>
+      <p id="members-verdict" class="note"></p>
+      <h3>Erreur des 25 scénarios</h3>
+      <div class="wrap"><table id="members-errors"></table></div>
+      <h3>Fourchette 8 cas sur 10 : part des heures observées dedans</h3>
+      <div class="wrap"><table id="members-spread"></table></div>
+      <h3>Risques sur 24 h</h3>
+      <div class="wrap"><table id="members-risks"></table></div>
+      <div class="wrap"><table id="members-rates"></table></div>
+      <p id="members-note" class="note"></p>
+    </section>
     <h2>Comment c'est testé</h2>
     <p class="note" style="text-align:left">Toutes les versions utilisent la même régression ridge, avec le même réglage.<br><br>
       <strong>V1.1.1</strong> : les derniers relevés, leurs tendances, l'heure et la saison.<br>
@@ -123,7 +136,8 @@
       <strong>Limites</strong> : pour la V1.1.3, plusieurs façons de faire ont été essayées sur cette même année 2026, donc son gain peut être un peu optimiste. Pour la V1.1.4 et la V1.1.5, onze puis quatorze réglages ont été comparés, et le choix a été fait sur janvier à juin. Pour la V1.1.6, onze réglages ont été comparés de la même façon ; ses deux régressions sont refaites au début de chaque mois, et non à chaque émission. Seules de nouvelles prévisions confirmeront ces gains. Il n'y a que trois ans et demi de relevés : chaque saison n'a été vue que trois ou quatre fois. C'est un essai : la prévision du site reste la V1.1.1.</p>
   </main>
   <script src="./essai-v1-2.js?v=7"></script>
-  <script src="./risques.js?v=4"></script>
+  <script src="./risques.js?v=5"></script>
+  <script src="./membres.js?v=1"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>

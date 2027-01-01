@@ -1,7 +1,7 @@
 // Risque de dépasser 0,1, 1 et 5 mm sur 24 h, V1.1.1 et V1.1.7 (data/previsions/risques-24h.json, scripts/forecast_v16.py) :
 // 2026 rejouée dans la page Essais, et test en vrai de janvier 2027 dans la page Janvier 2027
 (() => {
-    const SVG_NS = "http://www.w3.org/2000/svg", VERSIONS = [["V1.1.1", "#ff8c1a"], ["V1.1.7", "#7ee787"]], byId = id => document.getElementById(id);
+    const SVG_NS = "http://www.w3.org/2000/svg", VERSIONS = [["V1.1.1", "#ff8c1a"], ["V1.1.7", "#ff5252"]], byId = id => document.getElementById(id);
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
     const svgEl = (tag, attrs, text) => { const node = document.createElementNS(SVG_NS, tag); Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, value)); if (text !== undefined) node.textContent = text; return node; };
     const num = (value, digits = 0) => value.toFixed(digits).replace(".", ",").replace(/^-(0(?:,0+)?)$/, "$1").replace("-", "−");
