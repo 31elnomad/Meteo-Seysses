@@ -24,6 +24,7 @@
     figure svg { width: 100%; max-width: 760px; height: auto; background: #20262d; border: 1px solid #3b4652; border-radius: 8px; }
     figcaption { font-size: 14px; color: #9fb0c0; margin-top: 6px; }
     .fiche th { width: 118px; font-weight: 600; vertical-align: top; }
+    .version { margin: 10px 0; }
     small { color: #9fb0c0; font-weight: 400; }
     .fiche code { overflow-wrap: anywhere; }
     .toc { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -79,51 +80,217 @@
       <tr><th>Version</th><th>Ce qui change</th><th>Gain sur la V1.1.1</th></tr>
       <tr><th>Lendemain<br><small>27/12/2026</small></th><td>Tn, Tx et pluie du lendemain, à partir de résumés journaliers. Gardée en bas de la page Détail</td><td>Pas comparable</td></tr>
       <tr><th>V1<br><small>27 et 28/12/2026</small></th><td>Une régression ridge par variable et par échéance, heure par heure ; d'abord 4 départs par jour, puis toutes les 3 h, de H à H+24 h. Devenue la V1.1.1</td><td>Même calcul que la V1.1.1</td></tr>
-      <tr><th style="color:#ff8c1a">V1.1.1<br><small>31/12/2026</small></th><td>Marge d'erreur et 25 scénarios autour de la V1 ; la prévision centrale ne change pas. <strong>C'est la prévision du site</strong></td><td>Référence</td></tr>
-      <tr><th>V1.1.2<br><small>01/01/2027</small></th><td>+ heure du lever, heure du coucher et durée du jour</td><td>Pas de gain</td></tr>
-      <tr><th>V1.1.3<br><small>01/01/2027</small></th><td>+ hauteur du soleil à l'émission, à l'heure prévue, et somme entre les deux</td><td>Température +5,4 %, humidité +4,8 %</td></tr>
-      <tr><th>V1.1.4<br><small>01/01/2027</small></th><td>Les poids changent avec la saison</td><td>Température +9,3 %, humidité +9,2 %</td></tr>
-      <tr><th>V1.1.5<br><small>01/01/2027</small></th><td>Une régression par réseau (heure de départ)</td><td>Température +15,4 %, humidité +14,4 %, direction +3,2 %</td></tr>
-      <tr><th>V1.1.6<br><small>01/01/2027</small></th><td>Pluie en deux étapes : pleut-il, puis combien</td><td>Bonne fréquence de pluie ; quantité : −0,9 %</td></tr>
-      <tr><th>V1.1.7<br><small>01/01/2027</small></th><td>Risque de dépasser 0,1, 1 et 5 mm sur 24 h. Affichée dans le Résumé</td><td>Erreur sur le risque : +28 % pour 0,1 mm, +16 % pour 1 mm ; pas de gain prouvé pour 5 mm</td></tr>
+      <tr><th style="color:#ff8c1a"><a href="#v1-1-1">V1.1.1</a><br><small>31/12/2026</small></th><td>Marge d'erreur et 25 scénarios autour de la V1 ; la prévision centrale ne change pas. <strong>C'est la prévision du site</strong></td><td>Référence</td></tr>
+      <tr><th><a href="#v1-1-2">V1.1.2</a><br><small>01/01/2027</small></th><td>+ heure du lever, heure du coucher et durée du jour</td><td>Pas de gain</td></tr>
+      <tr><th><a href="#v1-1-3">V1.1.3</a><br><small>01/01/2027</small></th><td>+ hauteur du soleil à l'émission, à l'heure prévue, et somme entre les deux</td><td>Température +5,4 %, humidité +4,8 %</td></tr>
+      <tr><th><a href="#v1-1-4">V1.1.4</a><br><small>01/01/2027</small></th><td>Les poids changent avec la saison</td><td>Température +9,3 %, humidité +9,2 %</td></tr>
+      <tr><th><a href="#v1-1-5">V1.1.5</a><br><small>01/01/2027</small></th><td>Une régression par réseau (heure de départ)</td><td>Température +15,4 %, humidité +14,4 %, direction +3,2 %</td></tr>
+      <tr><th><a href="#v1-1-6">V1.1.6</a><br><small>01/01/2027</small></th><td>Pluie en deux étapes : pleut-il, puis combien</td><td>Bonne fréquence de pluie ; quantité : −0,9 %</td></tr>
+      <tr><th><a href="#v1-1-7">V1.1.7</a><br><small>01/01/2027</small></th><td>Risque de dépasser 0,1, 1 et 5 mm sur 24 h. Affichée dans le Résumé</td><td>Risque : 29 % d'erreur en moins pour 0,1 mm, 16 % pour 1 mm ; rien de prouvé pour 5 mm</td></tr>
     </table>
     <p>Les versions ont changé de nom le 1er janvier 2027. Anciens noms, dans l'ordre : V1.1, V1.2, V1.2 soleil, V1.3, V1.4, V1.5 et V1.6. Ils sont devenus V1.1.1, V1.1.2, V1.1.3, V1.1.4, V1.1.5, V1.1.6 et V1.1.7. Les fichiers gardent les anciens noms : <code>v1-5</code> contient la V1.1.6, et <code>v1-6</code> la V1.1.7.</p>
     <p>Un gain de + 10 % veut dire que l'erreur (RMSE) baisse de 10 %.</p>
-    <details><summary>Comment marche chaque version</summary>
-    <h3>V1 et V1.1.1</h3>
-    <p>La prévision est une somme : chaque relevé récent (température, pression, vent…) est multiplié par un poids, appris sur tout l'historique. Il y a un jeu de poids par variable et par échéance. Le détail est dans la partie <a href="#v11">1. V1.1.1</a>.</p>
-    <h3>V1.1.2 et V1.1.3</h3>
-    <p>Le lever, le coucher et la durée du jour ne dépendent que de la date, que la V1.1.1 connaît déjà : ils n'apportent rien. La V1.1.3 ajoute la position du soleil : sa hauteur à l'émission, à l'heure prévue, et la somme des hauteurs entre les deux. Elle dit combien de soleil est possible d'ici là, sans tenir compte des nuages.</p>
-    <h3>V1.1.4 : la saison</h3>
-    <p>Dans la V1.1.1, 1 °C de plus maintenant a le même effet en janvier et en juillet. Ici, chaque variable est aussi multipliée par le cosinus et le sinus de la date : son poids varie donc doucement au fil de l'année.</p>
-    <pre>poids(date) = a + b·cos(date) + c·sin(date)</pre>
-    <h3>V1.1.5 : le réseau</h3>
-    <p>Un même relevé n'annonce pas la même suite à 6 h et à 15 h. La V1.1.5 fait donc une régression par heure de départ, apprise sur les situations parties de la même heure, à une heure près. Elle dispose de huit fois moins de données environ, mais elles ressemblent plus au cas à prévoir.</p>
-    <h3>V1.1.6 : la pluie en deux étapes</h3>
-    <p>Une régression ordinaire prévoit une moyenne : elle étale la pluie et annonce souvent 0,1 mm, presque jamais 1 mm. La V1.1.6 sépare les deux questions :</p>
+    <h3 id="donnees-versions">Ce que toutes les versions ont en commun</h3>
+    <p>Les versions changent le calcul, pas les données : toutes partent des mêmes relevés de la station, préparés de la même façon.</p>
     <ol>
-      <li><strong>Pleut-il ?</strong> Une <strong>régression logistique</strong> donne la probabilité d'avoir au moins 0,1 mm dans l'heure. Elle calcule la même somme pondérée <em>s</em>, puis la ramène entre 0 et 1 :
-        <pre>probabilité = 1 / (1 + e^(−s))</pre>
-        Il pleut dans la prévision si cette probabilité dépasse un seuil, réglé pour annoncer autant d'heures de pluie que dans le passé.</li>
-      <li><strong>Si oui, combien ?</strong> Une régression ridge, apprise seulement sur les heures de pluie, donne la quantité. Elle est multipliée par la probabilité, ce qui se trompe moins que la quantité seule.</li>
+      <li><strong>Les relevés.</strong> La station en donne un toutes les 5 minutes environ, depuis le 19 juin 2023 : température, humidité, pression, vent moyen, rafale, direction et pluie.</li>
+      <li><strong>Le passage à l'heure.</strong> Les relevés d'une même heure sont résumés : moyenne de la température, de l'humidité, de la pression et du vent, rafale la plus forte, somme de la pluie. Une heure avec moins de 6 relevés est écartée. La direction est transformée en deux vitesses, vers l'est et vers le nord, car on ne peut pas faire la moyenne de 350° et 10°. Cela donne environ 31 000 heures début 2027.</li>
+      <li><strong>Les 18 variables de la station.</strong> Pour chaque heure, on décrit l'état du moment et ce qui s'est passé avant :
+        <ul>
+          <li><strong>7 valeurs de la dernière heure</strong> : température, humidité, pression, vent moyen, vent vers l'est, vent vers le nord, rafale ;</li>
+          <li><strong>5 températures passées</strong> : il y a 1, 3, 6 et 24 h de plus, et la moyenne des 24 dernières heures ;</li>
+          <li><strong>3 évolutions de la pression</strong> : sur 3, 6 et 24 h ;</li>
+          <li><strong>3 pluies récentes</strong> : dernière heure, 3 h et 24 h, en <code>log(1 + pluie)</code> pour qu'un orage ne pèse pas trop.</li>
+        </ul></li>
+      <li><strong>La date et l'heure prévues</strong> : 4 variables, le sinus et le cosinus de l'heure et de la date. Ainsi 23 h et 0 h restent voisines, comme décembre et janvier.</li>
+      <li><strong>La mise à la même échelle.</strong> À chaque variable, on retire sa moyenne et on divise par son écart-type. Une pression en hPa et une pluie en mm deviennent comparables.</li>
+      <li><strong>Seulement le passé.</strong> Une prévision partie à 6 h utilise les relevés jusqu'à 5 h 59. Elle n'apprend que sur des situations dont la suite était déjà observée à 6 h.</li>
     </ol>
-    <p>Les variables sont celles de la V1.1.4 (soleil et saison). Essayée par réseau comme la V1.1.5, la pluie était moins bonne : il y a trop peu d'heures de pluie pour chaque réseau. Tout le reste est identique à la V1.1.5.</p>
-    <p><strong>Bilan.</strong> La probabilité est fiable : quand elle annonce 30 %, il pleut environ 3 fois sur 10. Le nombre d'heures de pluie devient juste (9 %, comme observé, contre 27 % pour la V1.1.1). Mais les heures de pluie ne tombent guère mieux, les fortes pluies restent absentes et le total sur 24 h est souvent trop faible. La station seule ne voit pas arriver une perturbation.</p>
-    <h3>V1.1.7 : le risque de pluie sur 24 h</h3>
-    <p>Avec la station seule, la quantité de pluie ne se prévoit presque pas. Une trentaine de réglages ont été essayés sur 2026 : 21 variables de plus (point de rosée, pluies des trois derniers jours, baisse de pression selon le vent…), une régression de Poisson, faite pour les quantités, des tranches de 3 h, et le total de 24 h prévu directement. Aucun ne fait mieux de façon durable.</p>
-    <p>Le <strong>risque de dépasser un seuil</strong>, lui, se prévoit. Trois régressions logistiques, comme dans la V1.1.6, donnent le risque d'avoir au moins 0,1, 1 et 5 mm sur les 24 h qui suivent l'émission. Elles apprennent sur les totaux de 24 h du passé, avec les variables de la V1.1.3.</p>
-    <p>Sur 2026, l'erreur de Brier baisse de 39 % pour 0,1 mm et de 32 % pour 1 mm, par rapport au fait de toujours donner la fréquence moyenne. Pour 5 mm, le gain est de 15 %, mais il n'est pas prouvé : sa fourchette touche zéro, et le risque était trop élevé de juillet à décembre. <strong>Face à la V1.1.1</strong>, dont les 25 scénarios ont aussi été rejoués, l'erreur baisse de 28 % pour 0,1 mm et de 16 % pour 1 mm ; pour 5 mm, on ne peut pas les départager. La V1.1.1 annonçait la pluie trop souvent, surtout l'été. Détail : page <a href="./essai-v1-2.html#risque-24h">Essais</a>. Test en vrai du 1er au 31 janvier 2027 : page <a href="./comparaison.html#risque-24h">Janvier 2027</a>. Calcul : <code>scripts/forecast_v16.py</code>, toutes les 3 h.</p>
-    <h3>La V1.1.6 en parallèle de la V1.1.1</h3>
-    <p>Toutes les 3 h, quelques minutes après la V1.1.1, <code>scripts/forecast_v15.py</code> calcule la V1.1.6 avec les mêmes relevés. Toutes ses régressions sont refaites à chaque émission. Une émission manquée est rattrapée à la suivante, avec les seuls relevés connus à son heure ; c'est aussi le cas des premières du 1er janvier, calculées vers midi. Fichiers : <code>data/previsions/v1-5/</code>. Sur la page Prévision, elle est en rouge.</p>
-    <h3>Comment une version est jugée</h3>
-    <p>Les 2 777 émissions de 2026 sont rejouées, chacune avec les seules données connues à son heure. Quand il y a plusieurs réglages possibles, le choix se fait sur janvier à juin, et juillet à décembre sert à vérifier. Une amélioration n'est retenue que si la fourchette à 95 % de son gain ne touche pas zéro. La page d'essais est calculée à la demande (<code>scripts/essai_v12.py</code>), pas à chaque prévision.</p>
-    <p>Un réglage de la pénalité différent pour chaque échéance a aussi été testé : le gain était de 0,2 % sur la température, trop peu pour en faire une version.</p>
+    <p><strong>S'il manque des données.</strong> Une heure passée à laquelle il manque une variable ne sert pas à apprendre. Au moment de prévoir, une variable manquante est remplacée par sa dernière valeur connue. S'il n'y a aucun relevé dans l'heure avant le départ, il n'y a pas de prévision.</p>
+    <p><strong>Ce qu'aucune version n'utilise :</strong> AROME, ARPEGE, les stations voisines, le radar et les nuages.</p>
+
+    <h3>En un coup d'œil</h3>
+    <div style="overflow-x:auto"><table class="fiche">
+      <tr><th>Version</th><th>Variables</th><th>Apprend sur</th><th>Calcul</th></tr>
+      <tr><th>V1.1.1</th><td>22</td><td>toutes les heures (environ 30 000)</td><td>ridge</td></tr>
+      <tr><th>V1.1.2</th><td>25</td><td>toutes les heures</td><td>ridge</td></tr>
+      <tr><th>V1.1.3</th><td>28</td><td>toutes les heures</td><td>ridge</td></tr>
+      <tr><th>V1.1.4</th><td>84</td><td>toutes les heures</td><td>ridge</td></tr>
+      <tr><th>V1.1.5</th><td>84</td><td>les heures de départ voisines (environ 3 800)</td><td>ridge</td></tr>
+      <tr><th>V1.1.6, pluie</th><td>84</td><td>toutes les heures, puis les heures de pluie (environ 2 700)</td><td>logistique, puis ridge</td></tr>
+      <tr><th>V1.1.7, risque</th><td>28</td><td>les totaux de 24 h du passé (environ 30 000)</td><td>logistique</td></tr>
+    </table></div>
+    <p>Chaque version est détaillée ci-dessous : touche son nom pour l'ouvrir.</p>
+    <details id="v1-1-1" class="version"><summary>V1.1.1 : la prévision du site</summary>
+    <p><strong>En bref.</strong> La prévision est une somme : chaque variable est multipliée par un poids, appris dans le passé de la station.</p>
+    <table class="fiche">
+      <tr><th>Variables</th><td>22 : les 18 de la station et les 4 de date et d'heure</td></tr>
+      <tr><th>Apprend sur</th><td>toutes les heures depuis juin 2023, soit environ 30 000 situations</td></tr>
+      <tr><th>Calcul</th><td>200 régressions ridge : 8 grandeurs (température, humidité, pression, vent, rafale, pluie, vent vers l'est, vent vers le nord) × 25 échéances</td></tr>
+      <tr><th>Refaite</th><td>à chaque départ, toutes les 3 h</td></tr>
+      <tr><th>Script</th><td><code>scripts/forecast.py</code></td></tr>
+    </table>
+    <h3>Étape par étape</h3>
+    <ol>
+      <li><strong>Construire les exemples.</strong> Pour prévoir la température 6 h après le départ, on prend chaque heure du passé : d'un côté ses 22 variables, de l'autre la température réellement mesurée 6 h après.</li>
+      <li><strong>Apprendre les poids.</strong> La régression ridge cherche les 22 poids qui se trompent le moins sur tous ces exemples, sans devenir trop grands. Le calcul est expliqué dans <a href="#v11">la partie 1</a>.</li>
+      <li><strong>Prévoir.</strong> On applique ces poids aux derniers relevés.</li>
+      <li><strong>Recommencer</strong> pour les 25 échéances et les 8 grandeurs. Chaque échéance a ses propres poids.</li>
+      <li><strong>Corriger les valeurs impossibles.</strong> L'humidité reste entre 0 et 100 %, le vent et la pluie ne sont jamais négatifs, la rafale est au moins égale au vent moyen. La direction est recalculée avec les deux vitesses.</li>
+    </ol>
+    <h3>Un exemple réel : 1er janvier 2027, départ de 12 h, température de 18 h</h3>
+    <table class="fiche">
+      <tr><th>Moyenne de toutes les heures</th><td>15,5 °C</td></tr>
+      <tr><th>Températures récentes (7,3 °C à 11 h)</th><td>−7,3</td></tr>
+      <tr><th>Saison</th><td>−1,8</td></tr>
+      <tr><th>Heure</th><td>+1,7</td></tr>
+      <tr><th>Pression, en baisse de 4 hPa en 6 h</th><td>+1,6</td></tr>
+      <tr><th>Pluie récente</th><td>−0,6</td></tr>
+      <tr><th>Humidité et vent</th><td>+0,1</td></tr>
+      <tr><th>Prévision</th><td><strong>9,2 °C</strong></td></tr>
+      <tr><th>Observé</th><td>11,6 °C</td></tr>
+    </table>
+    <p>Il a fait 2,4 °C de plus que prévu : ces relevés ne disent pas assez qu'un air plus doux arrivait.</p>
+    <p><strong>Plus l'échéance est loin, moins les relevés comptent.</strong> Si toutes les températures récentes sont 1 °C plus hautes, la prévision monte de 0,98 °C au départ, de 0,82 °C à +6 h, de 0,72 °C à +12 h et de 0,64 °C à +24 h. Le reste vient de la date et de l'heure.</p>
+    <h3>La marge d'erreur et les 25 scénarios</h3>
+    <p>Ils sont ajoutés autour de la prévision, sans la changer. Pour tout sauf la pluie, ils viennent des erreurs des 60 derniers jours, à la même heure à 3 h près. Pour la pluie, on prend la pluie réellement tombée lors des 25 journées passées où le total prévu était le plus proche. Détail : <a href="#marge">marge d'erreur</a>.</p>
+    <h3>Limites</h3>
+    <p>Un relevé a le même poids en janvier et en juillet, à 6 h et à 15 h. C'est ce que les versions suivantes changent.</p>
+    </details>
+    <details id="v1-1-2" class="version"><summary>V1.1.2 : lever, coucher et durée du jour</summary>
+    <p><strong>En bref.</strong> La V1.1.1, avec trois variables de plus sur le soleil.</p>
+    <table class="fiche">
+      <tr><th>Variables</th><td>25 : les 22 de la V1.1.1, l'heure du lever, l'heure du coucher et la durée du jour, à la date prévue</td></tr>
+      <tr><th>Apprend sur</th><td>toutes les heures, comme la V1.1.1</td></tr>
+      <tr><th>Calcul</th><td>200 régressions ridge, même réglage</td></tr>
+      <tr><th>Script</th><td><code>scripts/essai_v12.py</code></td></tr>
+    </table>
+    <h3>Comment le soleil est pris en compte</h3>
+    <p>La station ne mesure pas le soleil. Ces trois valeurs sont calculées avec la date et la position de Seysses (43,5° N, 1,3° E). Par exemple, le 21 juin : lever à 6 h 13, coucher à 21 h 39, soit 15 h 26 de jour ; le 21 décembre : 8 h 24 et 17 h 21, soit 8 h 56.</p>
+    <h3>Résultat</h3>
+    <p>Aucun gain : l'erreur en température change de 0,1 %. Ces valeurs ne dépendent que de la date, que la V1.1.1 connaît déjà.</p>
+    </details>
+    <details id="v1-1-3" class="version"><summary>V1.1.3 : la course du soleil</summary>
+    <p><strong>En bref.</strong> La V1.1.2, avec la hauteur du soleil pendant la prévision.</p>
+    <table class="fiche">
+      <tr><th>Variables</th><td>28 : les 25 de la V1.1.2, et 3 sur la hauteur du soleil</td></tr>
+      <tr><th>Apprend sur</th><td>toutes les heures</td></tr>
+      <tr><th>Calcul</th><td>200 régressions ridge, même réglage</td></tr>
+      <tr><th>Script</th><td><code>scripts/essai_v12.py</code></td></tr>
+    </table>
+    <h3>Les trois variables ajoutées</h3>
+    <ul>
+      <li>la hauteur du soleil <strong>au départ</strong> de la prévision ;</li>
+      <li>sa hauteur <strong>à l'heure prévue</strong> ;</li>
+      <li>la <strong>somme des hauteurs</strong>, heure par heure, entre les deux : c'est le soleil possible d'ici là.</li>
+    </ul>
+    <p>La hauteur vaut 0 la nuit et 1 si le soleil était à la verticale. De 6 h à 18 h, la somme atteint 8,3 le 21 juin et 2,2 le 21 décembre.</p>
+    <h3>Pourquoi ça aide</h3>
+    <p>Dans la V1.1.1, l'effet de l'heure et celui de la date s'additionnent : l'écart entre le matin et l'après-midi est le même toute l'année. La somme des hauteurs combine les deux : l'après-midi se réchauffe plus en juin qu'en décembre.</p>
+    <h3>Résultat et limites</h3>
+    <p>L'erreur baisse de 5,4 % pour la température et de 4,8 % pour l'humidité. Mais c'est le soleil <strong>possible</strong> : un jour couvert et un jour clair ont la même valeur.</p>
+    </details>
+    <details id="v1-1-4" class="version"><summary>V1.1.4 : des poids qui changent avec la saison</summary>
+    <p><strong>En bref.</strong> Les mêmes variables que la V1.1.3, mais leur poids varie doucement au fil de l'année.</p>
+    <table class="fiche">
+      <tr><th>Variables</th><td>84 : les 28 de la V1.1.3, puis les mêmes multipliées par le cosinus de la date, et par son sinus</td></tr>
+      <tr><th>Apprend sur</th><td>toutes les heures</td></tr>
+      <tr><th>Calcul</th><td>200 régressions ridge, même réglage</td></tr>
+      <tr><th>Script</th><td><code>scripts/essai_v12.py</code></td></tr>
+    </table>
+    <h3>Comment les données sont prises en compte</h3>
+    <p>Chaque relevé entre trois fois dans la somme. Son poids dépend donc de la date prévue :</p>
+    <pre>poids(date) = a + b·cos(date) + c·sin(date)</pre>
+    <p>On ne coupe pas l'historique en saisons : toutes les heures servent, et le poids passe sans saut d'un mois à l'autre.</p>
+    <h3>Un exemple réel</h3>
+    <p>Départ de 6 h, température de 18 h. Que change une humidité plus haute de 10 points au départ, tout le reste étant égal ?</p>
+    <table class="fiche">
+      <tr><th>Mi-janvier</th><td>+0,9 °C</td></tr>
+      <tr><th>Mi-avril et mi-octobre</th><td>+0,3 °C</td></tr>
+      <tr><th>Mi-juillet</th><td>−0,3 °C</td></tr>
+    </table>
+    <p>L'effet change de sens entre l'hiver et l'été. C'est sans doute que l'air humide accompagne souvent un temps couvert et doux l'hiver, et un temps moins ensoleillé l'été. La V1.1.1 n'a qu'un seul poids pour les deux. L'effet de la température, lui, change très peu avec la saison.</p>
+    <h3>Résultat et limites</h3>
+    <p>L'erreur baisse de 9,3 % pour la température et de 9,2 % pour l'humidité. Chaque saison n'a été vue que trois ou quatre fois, donc une saison inhabituelle reste mal connue.</p>
+    </details>
+    <details id="v1-1-5" class="version"><summary>V1.1.5 : une régression par réseau</summary>
+    <p><strong>En bref.</strong> La V1.1.4, mais chaque heure de départ a ses propres poids.</p>
+    <table class="fiche">
+      <tr><th>Variables</th><td>84, comme la V1.1.4</td></tr>
+      <tr><th>Apprend sur</th><td>les situations parties de la même heure, à une heure près : environ 3 800 au lieu de 30 000</td></tr>
+      <tr><th>Calcul</th><td>200 régressions ridge pour chacun des 8 réseaux, même réglage</td></tr>
+      <tr><th>Script</th><td><code>scripts/essai_v12.py</code></td></tr>
+    </table>
+    <h3>Comment les données sont prises en compte</h3>
+    <p>Pour la prévision de 6 h, on ne garde que les exemples partis de 5 h, 6 h ou 7 h. Pour celle de 9 h, ceux de 8 h, 9 h ou 10 h. Et ainsi de suite.</p>
+    <p>Un même relevé ne dit pas la même chose selon l'heure : à 6 h, la température est proche du minimum ; à 15 h, proche du maximum. Prendre aussi les heures voisines triple le nombre d'exemples.</p>
+    <h3>Un exemple réel</h3>
+    <p>Mi-juillet, température 6 h après le départ. Si toutes les températures récentes sont 1 °C plus hautes, la prévision monte de 0,57 °C au départ de 6 h, et de 0,82 °C au départ de 15 h. Une nuit plus douce n'annonce qu'en partie un après-midi plus chaud.</p>
+    <h3>Résultat et limites</h3>
+    <p>C'est le plus gros gain : l'erreur baisse de 15,4 % pour la température, de 14,4 % pour l'humidité et de 3,2 % pour la direction. Il reste huit fois moins d'exemples, donc plus de hasard dans les poids. Les jours à 35 °C ou plus, le maximum est encore 1,9 °C trop bas en moyenne ; les jours de gel, le minimum 3,2 °C trop haut.</p>
+    </details>
+    <details id="v1-1-6" class="version"><summary>V1.1.6 : la pluie en deux étapes</summary>
+    <p><strong>En bref.</strong> La V1.1.5 pour tout, sauf la pluie, prévue autrement : d'abord « pleut-il ? », puis « combien ? ».</p>
+    <table class="fiche">
+      <tr><th>Variables</th><td>84, comme la V1.1.4</td></tr>
+      <tr><th>Apprend sur</th><td>étape 1 : toutes les heures ; étape 2 : les heures avec au moins 0,1 mm, environ 2 700</td></tr>
+      <tr><th>Calcul</th><td>pour chaque échéance, une régression logistique et une régression ridge, avec une pénalité de 100</td></tr>
+      <tr><th>Refaite</th><td>à chaque départ depuis le 1er janvier 2027 ; au début de chaque mois dans le rejeu de 2026</td></tr>
+      <tr><th>Scripts</th><td><code>scripts/essai_v12.py</code>, <code>scripts/forecast_v15.py</code></td></tr>
+    </table>
+    <h3>Le problème</h3>
+    <p>Il ne pleut que 9 % des heures. Une régression ordinaire prévoit une moyenne : elle étale la pluie et annonce souvent 0,1 mm, presque jamais 1 mm.</p>
+    <h3>Étape par étape</h3>
+    <ol>
+      <li><strong>Pleut-il ?</strong> Chaque heure du passé devient un oui (0,1 mm ou plus) ou un non. La régression logistique calcule une somme pondérée <em>s</em>, comme la ridge, puis la ramène entre 0 et 1 :
+        <pre>probabilité = 1 / (1 + e^(−s))</pre></li>
+      <li><strong>Oui ou non ?</strong> Il pleut dans la prévision si la probabilité dépasse un seuil. Ce seuil est réglé, pour chaque échéance, pour annoncer autant d'heures de pluie qu'il y en a eu dans le passé.</li>
+      <li><strong>Combien ?</strong> Une régression ridge, apprise seulement sur les heures de pluie, donne la quantité s'il pleut. Ici, elle est en mm, sans logarithme.</li>
+      <li><strong>La quantité affichée</strong> est cette quantité multipliée par la probabilité, avec au moins 0,1 mm. Si la probabilité est sous le seuil : 0 mm.</li>
+    </ol>
+    <p><strong>Exemple inventé :</strong> probabilité de 40 %, seuil de 25 %, quantité de 1,5 mm s'il pleut. La prévision est de 0,4 × 1,5 = 0,6 mm.</p>
+    <p>Toutes les heures de départ servent ensemble. Par réseau, comme dans la V1.1.5, il y avait trop peu d'heures de pluie, et le résultat était moins bon.</p>
+    <h3>Résultat et limites</h3>
+    <p>Le nombre d'heures de pluie devient juste (9 %, comme observé, contre 27 % pour la V1.1.1), et la probabilité est assez fiable. Mais elle rate plus d'heures de pluie, et le score global est presque le même. Les fortes pluies restent absentes, et le total sur 24 h est souvent trop faible.</p>
+    <p>Elle tourne toutes les 3 h à côté de la V1.1.1 depuis le 1er janvier 2027. Une émission manquée est rattrapée à la suivante, avec les seuls relevés connus à son heure ; c'est aussi le cas des premières du 1er janvier, calculées vers midi. Sur la page Prévision, elle est en rouge.</p>
+    </details>
+    <details id="v1-1-7" class="version"><summary>V1.1.7 : le risque de pluie sur 24 h</summary>
+    <p><strong>En bref.</strong> La V1.1.6, avec le risque que la pluie des 24 h atteigne 0,1, 1 ou 5 mm. Toutes ses autres prévisions sont celles de la V1.1.6.</p>
+    <table class="fiche">
+      <tr><th>Variables</th><td>28, celles de la V1.1.3 ; le soleil est calculé au milieu de la période, 12 h après le départ</td></tr>
+      <tr><th>Apprend sur</th><td>les totaux de pluie de 24 h du passé, un par heure de départ : environ 30 000</td></tr>
+      <tr><th>Calcul</th><td>3 régressions logistiques, une par seuil, avec une pénalité de 300</td></tr>
+      <tr><th>Refaite</th><td>à chaque départ ; au début de chaque mois dans le rejeu de 2026</td></tr>
+      <tr><th>Script</th><td><code>scripts/forecast_v16.py</code></td></tr>
+    </table>
+    <h3>Étape par étape</h3>
+    <ol>
+      <li><strong>Construire les exemples.</strong> Pour chaque heure du passé : ses 28 variables, et la pluie tombée dans les 24 h qui ont suivi. Il faut les 24 heures complètes, et qu'elles soient finies avant le départ.</li>
+      <li><strong>Poser trois questions.</strong> Ce total atteint-il 0,1 mm ? 1 mm ? 5 mm ? Chaque question a sa régression logistique.</li>
+      <li><strong>Limiter les valeurs extrêmes.</strong> Une variable très inhabituelle est ramenée à 5 écarts-types, pour qu'un seul relevé ne décide pas de tout.</li>
+      <li><strong>Garder des risques logiques.</strong> Le risque de 5 mm ne peut pas dépasser celui de 1 mm, ni celui de 1 mm dépasser celui de 0,1 mm.</li>
+    </ol>
+    <h3>Pourquoi un risque, et pas une quantité</h3>
+    <p>La station voit si le temps est humide et perturbé, mais pas si une averse donnera 1 ou 10 mm. Une trentaine de réglages ont été essayés sur 2026 pour la quantité : 21 variables de plus (point de rosée, pluies des trois derniers jours, baisse de pression selon le vent…), une régression de Poisson, des tranches de 3 h, le total de 24 h prévu directement. Aucun ne fait mieux de façon durable.</p>
+    <h3>Résultat et limites</h3>
+    <p>Sur 2026, face au risque donné par les 25 scénarios de la V1.1.1, l'erreur baisse de 29 % pour 0,1 mm et de 16 % pour 1 mm. Pour 5 mm, on ne peut pas les départager : ces cas sont rares, et le risque était trop élevé de juillet à décembre. Détail : page <a href="./essai-v1-2.html#risque-24h">Essais</a>. Test en vrai : page <a href="./comparaison.html#risque-24h">Janvier 2027</a>.</p>
+    </details>
+    <details id="v1-jugement" class="version"><summary>Comment une version est jugée</summary>
+    <ul>
+      <li><strong>On rejoue 2026.</strong> Les 2 777 prévisions de l'année sont refaites une par une, chacune avec les seules données connues à son heure.</li>
+      <li><strong>Mêmes heures pour tous.</strong> Les versions sont comparées sur les mêmes prévisions et les mêmes observations.</li>
+      <li><strong>Choisir, puis vérifier.</strong> À partir de la V1.1.4, les réglages sont choisis sur janvier à juin, puis vérifiés sur juillet à décembre. Pour la V1.1.3, plusieurs façons de faire ont été essayées sur toute l'année : son gain peut être un peu optimiste.</li>
+      <li><strong>La fourchette à 95 %.</strong> On retire au sort des semaines entières, 1 000 fois. Si la fourchette du gain contient zéro, l'amélioration n'est pas prouvée.</li>
+      <li><strong>Le test en vrai.</strong> Seules de nouvelles prévisions confirment un gain : c'est le but de janvier 2027.</li>
+    </ul>
+    <p>Un réglage de la pénalité différent pour chaque échéance a aussi été testé : 0,2 % de gain sur la température, trop peu pour en faire une version.</p>
     </details>
 
     <h2 id="maj">Mises à jour</h2>
     <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
     <h3>01/01/2027</h3>
     <ul>
+      <li>Méthode : explication détaillée de chaque version</li>
       <li>Versions renommées : V1.1.1 à V1.1.7</li>
       <li>V1.1.7 : risque de pluie sur 24 h dans le Résumé</li>
       <li>Essais V1.1.2 à V1.1.6, puis V1.1.6 en parallèle de la V1.1.1 pendant un mois</li>
@@ -500,6 +667,12 @@
     <p><strong>Journée par journée.</strong> En bas de la page Prévision, cette section montre pour une date tous les réseaux enregistrés de chaque modèle. « Comparer » trace un réseau par modèle : pour V1.1.1, AROME, ARPEGE et PE-AROME (médiane), ce qui était disponible à la première émission du jour, en général 0 h ; pour AROME-PI, le réseau le plus récent à chaque instant. Les courbes d'AROME et d'ARPEGE commencent à la première émission de la V1.1.1 qui les utilise. L'erreur moyenne porte sur les heures communes à la V1.1.1, AROME et ARPEGE.</p>
     <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule toutes les 3 heures ; les déclenchements manqués sont rattrapés. Une prévision est <strong>terminée</strong> quand ses 24 heures sont passées et observées. Une prévision <strong>en cours</strong> entre dans les scores dès 3 heures observées, pour ces heures seulement, et une étoile * le signale ; les scores sont refaits toutes les 3 heures, à chaque nouvelle prévision. Les premières échéances sont plus faciles : au début d'un mois, un score avec étoile est donc peu représentatif. Les extrêmes et le cumul sur 24 h n'utilisent que les prévisions terminées, comme les scénarios de la V1.1.1. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
   </main>
+  <script>
+    // Un lien vers une version ouvre son explication
+    const openTarget = () => { const part = document.getElementById(location.hash.slice(1)); if (part && part.tagName === "DETAILS") { part.open = true; part.scrollIntoView(); } };
+    addEventListener("hashchange", openTarget);
+    openTarget();
+  </script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>
