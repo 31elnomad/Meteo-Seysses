@@ -1,4 +1,4 @@
-"""Essais V1.2 et V1.3 : la même régression ridge que la V1.1, avec le soleil puis la saison. La V1.1 n'est pas modifiée.
+"""Essais V1.2 à V1.4 : la même régression ridge que la V1.1, avec le soleil, la saison, puis le réseau. La V1.1 n'est pas modifiée.
 
 Toutes les émissions archivées depuis janvier 2026 sont rejouées : à chaque fois, la régression n'apprend que sur les
 observations disponibles avant l'émission. Les versions sont jugées sur les mêmes heures :
@@ -6,7 +6,9 @@ observations disponibles avant l'émission. Les versions sont jugées sur les m�
   V1.2            + heure du lever, heure du coucher et durée du jour (à la date prévue) ;
   V1.2 soleil     + course du soleil : hauteur à l'émission, à l'heure prévue, et somme des hauteurs entre les deux ;
   V1.3            les variables de la V1.2 soleil, dont le poids change avec la saison : chacune est aussi multipliée par le
-                  cosinus et le sinus de la date. Forme choisie sur janvier à juin 2026, à vérifier sur juillet à décembre.
+                  cosinus et le sinus de la date. Forme choisie sur janvier à juin 2026, à vérifier sur juillet à décembre ;
+  V1.4            la V1.3, avec une régression par réseau (heure d'émission) : elle n'apprend que sur les situations parties
+                  de la même heure, à une heure près. Forme choisie de la même façon.
 Résultat : data/previsions/essai-v1-2.json, affiché par pages/essai-v1-2.html.
 
 Refaire une régression complète à chaque émission prendrait des heures. On additionne donc les sommes (moyennes,
@@ -24,7 +26,7 @@ import pandas as pd
 import forecast as fc
 
 LATITUDE, LONGITUDE = 43.515, 1.337  # Seysses
-VERSIONS = ("v11", "v12", "v12s", "v13")
+VERSIONS = ("v11", "v12", "v12s", "v13", "v14")
 HOUR = pd.Timedelta(hours=1)
 TARGETS = [(column, key, transform) for column, (key, transform) in fc.VARIABLES.items()] + [(key, key, None) for key in fc.WIND_COMPONENTS]
 
@@ -55,7 +57,7 @@ def inputs(base, first, lead, version):
     if version != "v11":
         rise, fall, length, height = sun(target)
         columns.append(np.column_stack([rise, fall, length]))
-        if version in ("v12s", "v13"):
+        if version in ("v12s", "v13", "v14"):
             heights = [sun(first + k * HOUR)[3] for k in range(lead + 1)]
             columns.append(np.column_stack([heights[0], height, np.sum(heights, axis=0)]))
     return np.column_stack(columns)
@@ -65,6 +67,24 @@ def by_season(x, target):
     """Poids variables dans l'année : chaque variable, puis la même multipliée par le cosinus et par le sinus de la date."""
     year = 2 * np.pi * target.dayofyear.to_numpy() / 366
     return np.column_stack([x, x * np.cos(year)[:, None], x * np.sin(year)[:, None]])
+
+
+def solve(table, ends, now):
+    """Régression ridge à chaque émission i, apprise sur les lignes avant ends[i] ; colonnes : présence, cible, variables."""
+    size = table.shape[1] - 2
+    gram = table[:ends[0]].T @ table[:ends[0]]
+    out, previous = np.empty(len(ends)), ends[0]
+    for i, end in enumerate(ends):
+        if end > previous:
+            gram = gram + table[previous:end].T @ table[previous:end]
+            previous = end
+        n, mean_y, mean = gram[0, 0], gram[0, 1] / gram[0, 0], gram[0, 2:] / gram[0, 0]
+        cov = gram[2:, 2:] - n * np.outer(mean, mean)
+        scale = np.sqrt(np.clip(np.diag(cov), 0, None) / n)
+        scale[~(scale > 1e-9)] = 1  # une variable constante ne compte pas
+        weights = np.linalg.solve(cov / np.outer(scale, scale) + fc.RIDGE * np.eye(size), (gram[1, 2:] - n * mean * mean_y) / scale)
+        out[i] = mean_y + ((now[i] - mean) / scale) @ weights
+    return out
 
 
 def run_lead(job):
@@ -83,9 +103,8 @@ def run_lead(job):
         center, width = x[before].mean(axis=0), x[before].std(axis=0)
         width[~(width > 1e-9)] = 1
         x, now = (x - center) / width, (now - center) / width
-        if version == "v13":
+        if version in ("v13", "v14"):
             x, now = by_season(x, features.index + HOUR + lead * HOUR), by_season(now, issues + lead * HOUR)
-        size = x.shape[1]
         predictions = {}
         for name, key, transform in TARGETS:
             y = hourly[key].shift(-step).to_numpy()
@@ -94,20 +113,14 @@ def run_lead(job):
             valid = known & ~np.isnan(y)
             xv, yv = np.where(valid[:, None], x, 0), np.where(valid, y, 0)
             # une ligne sert à l'apprentissage si l'heure qu'elle prévoit est déjà observée à l'émission
-            ends = position - step + 1
-            table = np.column_stack([valid, yv, xv])
-            gram = table[:ends[0]].T @ table[:ends[0]]
-            out, previous = np.empty(len(issues)), ends[0]
-            for i, end in enumerate(ends):
-                if end > previous:
-                    gram = gram + table[previous:end].T @ table[previous:end]
-                    previous = end
-                n, mean_y, mean = gram[0, 0], gram[0, 1] / gram[0, 0], gram[0, 2:] / gram[0, 0]
-                cov = gram[2:, 2:] - n * np.outer(mean, mean)
-                scale = np.sqrt(np.clip(np.diag(cov), 0, None) / n)
-                scale[~(scale > 1e-9)] = 1  # une variable constante ne compte pas
-                weights = np.linalg.solve(cov / np.outer(scale, scale) + fc.RIDGE * np.eye(size), (gram[1, 2:] - n * mean * mean_y) / scale)
-                out[i] = mean_y + ((now[i] - mean) / scale) @ weights
+            ends, table = position - step + 1, np.column_stack([valid, yv, xv])
+            if version != "v14":
+                out = solve(table, ends, now)
+            else:
+                out, starts = np.empty(len(issues)), (features.index + HOUR).hour.to_numpy()
+                for hour in np.unique(issues.hour):
+                    mine, away = issues.hour == hour, np.abs(starts - hour)
+                    out[mine] = solve(table * (np.minimum(away, 24 - away) <= 1)[:, None], ends[mine], now[mine])
             predictions[name] = np.expm1(out) if transform == "log1p" else out
         predictions["Humidity"] = np.clip(predictions["Humidity"], 0, 100)
         for name in ("WindStrength", "GustStrength", "Rain"):
@@ -154,6 +167,7 @@ def compare(tables, hourly):
     """Scores des trois versions, grandeur par grandeur."""
     first = tables["v11"]
     leads, months = first["echeance"].to_numpy(), first["emission"].dt.strftime("%Y-%m").to_numpy()
+    runs = first["emission"].dt.hour.to_numpy()
     hours, weeks = first["heure"].dt.hour.to_numpy(), first["emission"].dt.strftime("%G-%V").to_numpy()
     models = fc.load_nwp(sorted(first["emission"].unique()))
     result = {}
@@ -169,11 +183,12 @@ def compare(tables, hourly):
                 "rmse": rmse(error), "mae": round(float(np.nanmean(np.abs(error))), 4), "biais": round(float(np.nanmean(error)), 4),
                 "echeances": [rmse(error[leads == lead]) for lead in range(fc.POINTS)],
                 "mois": [rmse(error[months == name]) for name in names],
+                "reseaux": [rmse(error[runs == hour]) for hour in range(0, 24, 3)],
                 "biais_heures": [round(float(np.nanmean(error[hours == hour])), 3) for hour in range(24)]}
             if version != "v11":
                 entry["versions"][version]["gain"] = round(100 * (1 - rmse(error) / rmse(errors["v11"])), 2)
                 entry["versions"][version]["fourchette"] = spread(errors["v11"], error, weeks)
-                # seconde moitié de l'année, qui n'a pas servi à choisir la forme de la V1.3
+                # seconde moitié de l'année, qui n'a pas servi à choisir la forme des V1.3 et V1.4
                 late = months >= "2026-07"
                 entry["versions"][version]["second"] = [round(100 * (1 - rmse(error[late]) / rmse(errors["v11"][late])), 2),
                                                         *spread(errors["v11"][late], error[late], weeks[late])]
