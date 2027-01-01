@@ -93,6 +93,16 @@
     <h2>Face à AROME et ARPEGE</h2>
     <p id="common-note" class="note"></p>
     <div class="wrap common"><table id="common"></table></div>
+    <section id="risque-24h" hidden>
+      <h2>V1.6 : risque de pluie sur 24 h</h2>
+      <p class="note">La V1.6 est la V1.5, avec le risque que la pluie des 24 h dépasse 0,1, 1 ou 5 mm. Résultats sur 2026 rejouée ; cette partie ne dépend pas de la période choisie en haut.</p>
+      <div class="wrap"><table id="risk-table"></table></div>
+      <p class="note">Gain : de combien le risque annoncé fait mieux que de donner toujours la fréquence moyenne (erreur de Brier). Entre parenthèses, la fourchette à 95 % : si elle touche zéro, le gain n'est pas prouvé.</p>
+      <div id="risk-chart" class="charts" style="max-width:560px;margin:12px auto"></div>
+      <h3>En vrai, depuis le 1er janvier 2027</h3>
+      <p id="risk-live" class="note"></p>
+      <div class="wrap"><table id="risk-live-table"></table></div>
+    </section>
     <h2>Comment c'est testé</h2>
     <p class="note" style="text-align:left">Toutes les versions utilisent la même régression ridge, avec le même réglage.<br><br>
       <strong>V1.1</strong> : les derniers relevés, leurs tendances, l'heure et la saison.<br>
@@ -100,11 +110,13 @@
       <strong>V1.2 soleil</strong> : + la course du soleil, c'est-à-dire sa hauteur à l'émission, sa hauteur à l'heure prévue, et la somme des hauteurs entre les deux (le soleil possible d'ici là, sans tenir compte des nuages).<br>
       <strong>V1.3</strong> : les mêmes variables que la V1.2 soleil, mais leur poids change au fil de l'année. Dans les autres versions, 1 °C de plus maintenant a le même effet en janvier et en juillet ; ici, non.<br>
       <strong>V1.4</strong> : la V1.3, avec une régression pour chaque réseau. La prévision de 6 h n'apprend que sur les journées vues à 5 h, 6 h ou 7 h, celle de 9 h sur 8 h, 9 h ou 10 h, etc.<br>
-      <strong>V1.5</strong> : la V1.4, sauf pour la pluie, prévue en deux étapes. 1. Une régression logistique donne la probabilité de pluie dans l'heure (0,1 mm ou plus). Il pleut si elle dépasse un seuil, réglé pour annoncer autant d'heures de pluie que dans le passé. 2. Si oui, une régression ridge, apprise seulement sur les heures de pluie, donne la quantité, pondérée par la probabilité.<br><br>
+      <strong>V1.5</strong> : la V1.4, sauf pour la pluie, prévue en deux étapes. 1. Une régression logistique donne la probabilité de pluie dans l'heure (0,1 mm ou plus). Il pleut si elle dépasse un seuil, réglé pour annoncer autant d'heures de pluie que dans le passé. 2. Si oui, une régression ridge, apprise seulement sur les heures de pluie, donne la quantité, pondérée par la probabilité.<br>
+      <strong>V1.6</strong> : la V1.5, avec trois risques sur 24 h (0,1, 1 et 5 mm ou plus). Chacun a sa régression logistique, apprise sur les totaux de 24 h du passé.<br><br>
       Toutes les émissions de 2026 sont rejouées une par une. À chaque fois, la régression n'apprend que sur ce qui était déjà observé. Un mois ou une saison regroupe les prévisions émises à ces dates. La V1.1 rejouée redonne les prévisions archivées, ce qui vérifie le calcul.<br><br>
       <strong>Limites</strong> : pour la V1.2 soleil, plusieurs façons de faire ont été essayées sur cette même année 2026, donc son gain peut être un peu optimiste. Pour la V1.3 et la V1.4, onze puis quatorze réglages ont été comparés, et le choix a été fait sur janvier à juin. Pour la V1.5, onze réglages ont été comparés de la même façon ; ses deux régressions sont refaites au début de chaque mois, et non à chaque émission. Seules de nouvelles prévisions confirmeront ces gains. Il n'y a que trois ans et demi de relevés : chaque saison n'a été vue que trois ou quatre fois. C'est un essai : la prévision du site reste la V1.1.</p>
   </main>
   <script src="./essai-v1-2.js?v=5"></script>
+  <script src="./risques.js?v=1"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>

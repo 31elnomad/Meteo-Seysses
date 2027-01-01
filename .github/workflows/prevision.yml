@@ -87,6 +87,13 @@ jobs:
         timeout-minutes: 10
         run: python scripts/forecast_v15.py
 
+      # V1.6 : risque de dépasser 0,1, 1 et 5 mm sur 24 h
+      - name: Calculer les risques de pluie de la V1.6
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python scripts/forecast_v16.py
+
       - name: Archiver les passages complets d'AROME et d'ARPEGE
         if: steps.hour.outputs.run == 'true'
         continue-on-error: true

@@ -59,6 +59,10 @@
     .card { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 10px 8px; }
     .card .label { display: block; font-size: 13px; color: #b7c0ca; }
     .card .own { color: #ff8c1a; }
+    .card .third { color: #7ee787; }
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 760px; margin: 8px auto; }
+    .card.tile strong { color: #7ee787; }
+    .tile .track { display: block; width: auto; margin: 6px 4px; }
     .card strong { font-size: 23px; color: #8ecbff; }
     .chart { min-width: 0; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
     #meteogram svg { width: 100%; max-width: 640px; height: auto; }
@@ -93,6 +97,12 @@
     <div id="vigilance"></div>
     <div id="periods" class="periods"></div>
     <div id="cards" class="cards"></div>
+    <section id="rain-risk" hidden>
+      <h2>Risque de pluie sur 24 h</h2>
+      <p id="rain-risk-note" class="note"></p>
+      <div id="rain-risk-tiles" class="tiles"></div>
+      <p class="note">Quand la V1.6 annonce 50 % pour 1 mm, il tombe vraiment 1 mm ou plus environ une fois sur deux. Pour 5 mm, elle est moins sûre : à prendre avec prudence. <a class="more" href="./essai-v1-2.html#risque-24h">Vérification</a></p>
+    </section>
     <h2>Heure par heure</h2>
     <div id="hours" class="hours" tabindex="0" aria-label="Temps heure par heure"></div>
     <p class="note">Fais glisser : à gauche, les 6 dernières heures avec <strong>l'observé en blanc</strong> ; à droite, la suite. De haut en bas : température, pluie dans l'heure, direction et rafales (km/h). En blanc et bleu, AROME ; <span style="color:#ff8c1a">en orange, la V1.1</span>, avec son risque de pluie (part de ses 25 scénarios avec au moins 0,1 mm dans l'heure). Elle n'a pas de nuages, donc pas de pictogramme.</p>
@@ -114,7 +124,7 @@
   </main>
   <script src="./heure.js?v=1"></script>
   <script src="./vigilance.js?v=4"></script>
-  <script src="./resume.js?v=14"></script>
+  <script src="./resume.js?v=15"></script>
   <script src="./alerte.js?v=7"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
