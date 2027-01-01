@@ -48,6 +48,9 @@
     #day-models button[aria-pressed="true"] { border-color: #8ecbff; background: #3a434d; }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 12px; }
     #result { overflow-x: auto; }
+    .source { grid-column: 1 / -1; display: flex; gap: 6px; width: 100%; max-width: 480px; margin: 8px auto 0; }
+    .source button { flex: 1; min-height: 44px; padding: 6px 4px; background: #252b33; color: #cbd5df; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; }
+    .source button[aria-pressed="true"] { border: 2px solid var(--c); background: #3a434d; color: #fff; font-weight: 600; }
     .chart { min-width: 0; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
     .chart h3 { margin: 4px 0; font-size: 15px; }
     .chart svg { width: 100%; height: auto; }
@@ -118,7 +121,7 @@
   </main>
   <script src="./heure.js?v=1"></script>
   <script src="./vigilance.js?v=4"></script>
-  <script src="./prevision-horaire.js?v=56"></script>
+  <script src="./prevision-horaire.js?v=57"></script>
   <script src="./prevision.js?v=2"></script>
   <script src="./alerte.js?v=8"></script>
   <script src="./agrandir.js?v=1"></script>

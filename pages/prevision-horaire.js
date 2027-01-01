@@ -457,8 +457,8 @@ async function loadEnsemble(rows) {
 }
 
 // Boîtes à moustaches des scénarios, sur un axe de temps exact : boîte du 1er au 3e quartile, trait à la médiane,
-// moustaches jusqu'aux scénarios extrêmes. La V1.1.1 a une boîte par heure (moyenne de H à H+1, au milieu de l'heure),
-// PE-AROME une toutes les 3 h (valeur à l'instant H, sur le trait de l'heure). Observations toutes les 5 min.
+// moustaches jusqu'aux scénarios extrêmes. Une boîte toutes les 3 h et par source. V1.1.1 et V1.1.7 : moyenne de H à H+1,
+// PE-AROME : valeur à l'instant H. Observations toutes les 5 min.
 // sources : voir scenarioChart
 // Réseaux d'AROME-PI sur 24 h. Prévision en cours : des 18 dernières heures à la fin du dernier réseau ; archive : ses 24 h.
 async function loadNowcast(rows) {
@@ -644,19 +644,16 @@ function nowcastTotals({ runs, models, start, end, obs5 }) {
     return card;
 }
 
-// Boîtes à moustaches heure par heure, avec les modèles et les observations
+// Boîtes à moustaches toutes les 3 h, une par source côte à côte, avec les modèles et les observations
 function boxChart(variable, rows, sources) {
     // Quantile q (0 à 1) d'une liste : 0,5 donne la médiane
     const quantile = (sorted, q) => { const at = q * (sorted.length - 1), low = Math.floor(at); return sorted[low] + (at - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]); };
-    const isEnsemble = source => source.name === ENSEMBLE.label, count = sources.length, together = variable.end || variable.key === "GustStrength";
-    // Décalage d'une boîte, en heures : les sources qui tombent au même endroit sont côte à côte (PE-AROME est entre deux heures, sauf rafales et cumuls)
-    const shift = source => {
-        const list = together ? sources : sources.filter(item => !isEnsemble(item)), at = list.indexOf(source);
-        return at < 0 ? 0 : count === 3 && !together ? [-0.22, 0.12][at] : (at - (list.length - 1) / 2) * (list.length === 3 ? 0.32 : 0.48);
-    };
-    const boxes = sources.flatMap(source => source.points.filter(({ x }) => !variable.end || x >= 0).map(({ x, members }) => {
+    const isEnsemble = source => source.name === ENSEMBLE.label, pe = sources.find(isEnsemble);
+    // Échéances de PE-AROME si on l'a, sinon toutes les 3 h ; nos versions : l'heure qui contient cette échéance
+    const first = pe ? pe.points.find(({ x }) => !variable.end || x >= 0).x : variable.end ? 2.5 : 0, late = x => ((first - x) % 3 + 3) % 3;
+    const boxes = sources.flatMap((source, k) => source.points.filter(({ x }) => (!variable.end || x >= 0) && late(x) < 1).map(({ x, members }) => {
         const sorted = [...members].sort((a, b) => a - b);
-        return { x, source, values: [0, 0.25, 0.5, 0.75, 1].map(q => quantile(sorted, q)) };
+        return { x, place: x + late(x) + (k - (sources.length - 1) / 2) * 0.92, source, values: [0, 0.25, 0.5, 0.75, 1].map(q => quantile(sorted, q)) };
     }));
     const models = rows.models.filter(model => !hiddenModels.has(model.key));
     const start = PARIS.time(rows[0].heure);
@@ -664,10 +661,10 @@ function boxChart(variable, rows, sources) {
     const width = 420, height = 300, margin = { top: 14, right: 8, bottom: 28, left: 36 };
     const values = [...boxes.flatMap(box => box.values), ...models.flatMap(model => placed(variable, model.rows, row => row[variable.key]).map(([, value]) => value)), ...seen.map(([, value]) => value)].filter(Number.isFinite);
     const { lo, hi, ticks } = niceScale(variable.zero ? 0 : Math.min(...values), Math.max(...values), variable);
-    const step = (width - margin.left - margin.right) / rows.length;
+    const from = Math.min(-0.5, ...boxes.map(box => box.place - 0.5)), to = Math.max(rows.length - 0.5, ...boxes.map(box => box.place + 0.5)), step = (width - margin.left - margin.right) / (to - from);
     // Position horizontale dans le dessin
-    const px = x => margin.left + (x + 0.5) * step, py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
-    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : boîtes à moustaches des scénarios, heure par heure` });
+    const px = x => margin.left + (x - from) * step, py = v => margin.top + (1 - (v - lo) / (hi - lo)) * (height - margin.top - margin.bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${variable.label} : boîtes à moustaches des scénarios, toutes les 3 h` });
     ticks.forEach(({ value: v, text }) => svg.append(svgEl("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }),
         svgEl("text", { x: margin.left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, text)));
     rows.forEach((row, i) => {
@@ -680,8 +677,8 @@ function boxChart(variable, rows, sources) {
     const text = value => value.toFixed(variable.digits);
     // Trace une courbe passant par une liste de points
     const line = (points, attrs) => svg.append(svgEl("polyline", { points: points.map(([x, value]) => `${px(x)},${py(value)}`).join(" "), fill: "none", "stroke-linejoin": "round", ...attrs }));
-    boxes.forEach(({ x, source, values: [low, q1, median, q3, high] }) => {
-        const at = px(x + shift(source)), half = step * (count === 3 ? 0.14 : 0.23), group = svgEl("g", { stroke: source.color, "stroke-width": 1 });
+    boxes.forEach(({ x, place, source, values: [low, q1, median, q3, high] }) => {
+        const at = px(place), half = step * 0.4, group = svgEl("g", { stroke: source.color, "stroke-width": 1 });
         const stroke = (x1, y1, x2, y2, attrs = {}) => group.append(svgEl("line", { x1, y1, x2, y2, ...attrs }));
         const when = PARIS.hour(start + (x + (variable.end || isEnsemble(source) && variable.key !== "GustStrength" ? 0.5 : 0)) * 3600000);
         group.append(svgEl("title", {}, `${when} h, ${source.title} : médiane ${text(median)} ${variable.unit}, moitié des scénarios de ${text(q1)} à ${text(q3)}, tous de ${text(low)} à ${text(high)}`));
@@ -699,8 +696,8 @@ function boxChart(variable, rows, sources) {
         item.style.setProperty("--c", color);
         legend.append(item);
     });
-    card.append(el("h3", `${variable.label} : boîtes à moustaches, heure par heure (${variable.unit})`), svg, legend,
-        el("p", `Boîte : la moitié des scénarios. Trait : la médiane. Moustaches : du scénario le plus bas au plus haut.${sources.some(source => source.name === ENSEMBLE.label) ? ` PE-AROME : une boîte toutes les 3 h${variable.key === "GustStrength" ? ", pour la seule heure qui précède" : ""}.` : ""}`, "note"));
+    card.append(el("h3", `${variable.label} : boîtes à moustaches toutes les 3 h (${variable.unit})`), svg, legend,
+        el("p", `Boîte : la moitié des scénarios. Trait : la médiane. Moustaches : du scénario le plus bas au plus haut.${sources.length > 1 ? " Sources côte à côte, pour la même échéance." : ""}`, "note"));
     return card;
 }
 
@@ -801,7 +798,7 @@ function addRainTotals(rows) {
 
 // Pluie de PE-AROME par tranches de 3 h : boîtes à moustaches et part des scénarios où il pleut
 const WET = 0.2; // mm en 3 h
-// Pluie : un graphique de scénarios par source (V1.1.1, V1.1.7 et PE-AROME), à la même échelle
+// Pluie : les scénarios de chaque source (V1.1.1, V1.1.7 et PE-AROME), à la même échelle : { label, color, chart }
 function rainScenarioCharts(rows) {
     const own = rows.scenarios && !hiddenModels.has("marge") ? rows.scenarios.Rain : null;
     const red = rows.second && !hiddenModels.has(V15.key) ? rows.second.Rain : null;
@@ -809,9 +806,9 @@ function rainScenarioCharts(rows) {
     const slots = own => [0, 3, 6, 9, 12, 15, 18, 21].map(i => ({ x: i + 2.5, members: own[i].map((_, k) => own[i][k] + own[i + 1][k] + own[i + 2][k]) })), mine = own ? slots(own) : [], second = red ? slots(red) : [];
     const theirs = rows.ensemble && !hiddenModels.has(ENSEMBLE.key) ? (rows.ensemble.bands.Rain || []).filter(({ x }) => x >= 2.5) : []; // tranche entière
     const top = Math.max(0, ...[...mine, ...second, ...theirs].flatMap(p => p.members)); // même échelle, pour comparer
-    return [mine.length ? rainEnsembleChart(rows, mine, { name: "V1.1.1", color: FORECAST_COLOR, top, note: " Scénarios : la pluie réellement tombée lors de 25 journées passées où la V1.1.1 prévoyait une pluie semblable." }) : null,
-        second.length ? rainEnsembleChart(rows, second, { name: V15.label, color: V15.color, top, note: " Scénarios : la pluie réellement tombée lors de 25 journées passées ; leur nombre au-dessus de 0,1, 1 et 5 mm sur 24 h suit le risque annoncé." }) : null,
-        theirs.length ? rainEnsembleChart(rows, theirs, { name: "PE-AROME", color: ENSEMBLE.color, top, note: "" }) : null].filter(Boolean);
+    return [mine.length && { label: "V1.1.1", color: FORECAST_COLOR, chart: () => rainEnsembleChart(rows, mine, { name: "V1.1.1", color: FORECAST_COLOR, top, note: " Scénarios : la pluie réellement tombée lors de 25 journées passées où la V1.1.1 prévoyait une pluie semblable." }) },
+        second.length && { label: V15.label, color: V15.color, chart: () => rainEnsembleChart(rows, second, { name: V15.label, color: V15.color, top, note: " Scénarios : la pluie réellement tombée lors de 25 journées passées ; leur nombre au-dessus de 0,1, 1 et 5 mm sur 24 h suit le risque annoncé." }) },
+        theirs.length && { label: "PE-AROME", color: ENSEMBLE.color, chart: () => rainEnsembleChart(rows, theirs, { name: "PE-AROME", color: ENSEMBLE.color, top, note: "" }) }].filter(Boolean);
 }
 // Boîtes à moustaches de pluie par tranches de 3 h, avec la part des scénarios où il pleut
 function rainEnsembleChart(rows, band, { name: source, color: tint, top, note }) {
@@ -925,6 +922,43 @@ async function loadModels(path, rows) {
         } catch { return null; }
     }));
     return found.filter(Boolean);
+}
+
+// Source des 25 membres affichée, commune avec la page Résumé
+const MEMBER_KEYS = { "V1.1.7": "v117", "V1.1.1": "v11", "PE-AROME": "pe" };
+let memberKey = null;
+try { memberKey = localStorage.getItem("membres"); } catch { /* stockage refusé : V1.1.7 */ }
+// Graphiques de chaque source : tranches de 3 h pour la pluie, puis les membres heure par heure
+const memberItems = (shown, rows, sources, slots) => [...new Set([...sources, ...slots].map(({ label }) => label))].map(label => {
+    const source = sources.find(item => item.label === label), slot = slots.find(item => item.label === label);
+    return { label, color: (source || slot).color, cards: () => [slot && slot.chart(), source && scenarioChart(shown, rows, source, sources)].filter(Boolean) };
+});
+// Boutons, puis les graphiques de la source choisie ; items : [{ label, color, cards: [graphiques] }]
+function memberCards(items) {
+    const list = [...items].sort((a, b) => Object.keys(MEMBER_KEYS).indexOf(a.label) - Object.keys(MEMBER_KEYS).indexOf(b.label));
+    if (!list.length) return [];
+    const first = list.find(({ label }) => MEMBER_KEYS[label] === memberKey) || list[0], bar = el("div", undefined, "source");
+    let shown = first.cards();
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Source des 25 membres");
+    bar.append(...list.map(({ label, color, cards }) => {
+        const button = el("button", label);
+        button.type = "button";
+        button.style.setProperty("--c", color);
+        button.setAttribute("aria-pressed", String(label === first.label));
+        button.addEventListener("click", () => {
+            memberKey = MEMBER_KEYS[label];
+            try { localStorage.setItem("membres", memberKey); } catch { /* choix non gardé */ }
+            // seuls ces graphiques changent : la page ne saute pas
+            const old = shown;
+            shown = cards();
+            bar.after(...shown);
+            old.forEach(card => card.remove());
+            [...bar.children].forEach(other => other.setAttribute("aria-pressed", String(other === button)));
+        });
+        return button;
+    }));
+    return [bar, ...shown];
 }
 
 const hiddenModels = new Set();
@@ -1107,7 +1141,8 @@ function drawVariable() {
         const strip = rows.runs && runStrip(variable, rows.runs);
         chartsEl.replaceChildren(...[nowcast, variable.bars && rows.nowcast && nowcastTotals(rows.nowcast), strip].filter(Boolean), ...(variable.cloud ? cloudCharts(variable, rows) : !hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
             : variable.angle ? [directionChart(rows)]
-                : [chart(variable, rows), ...(variable.bars ? [...chanceChart(rows), ...rainScenarioCharts(rows), rainTotalChart(rows)] : []), ...sources.map((source, _, all) => scenarioChart(shown, rows, source, all)),
+                : [chart(variable, rows), ...(variable.bars ? [...chanceChart(rows), rainTotalChart(rows)] : []),
+                    ...memberCards(memberItems(shown, rows, sources, variable.bars ? rainScenarioCharts(rows) : [])),
                     ...(sources.length ? [boxChart(shown, rows, sources)] : [])]));
     };
     showSeries(rows, draw);
