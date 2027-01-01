@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>V1.1 contre V1.5 | Météo Seysses</title>
+  <title>V1.1 contre V1.1.5 | Météo Seysses</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
@@ -59,14 +59,14 @@
     <a href="./methode.html">Méthode</a>
   </nav>
   <main>
-    <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./comparaison.html" aria-current="page">V1.1 / V1.5</a><a href="./essai-v1-2.html">Essais</a></p>
-    <h1>V1.1 contre V1.5</h1>
+    <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./comparaison.html" aria-current="page">V1.1 / V1.1.5</a><a href="./essai-v1-2.html">Essais</a></p>
+    <h1>V1.1 contre V1.1.5</h1>
     <p class="note">Du 1er au 31 janvier 2027. Les deux versions sont calculées toutes les 3 h avec les mêmes relevés, puis jugées sur les mêmes heures.</p>
     <div class="bar" role="img" aria-label="Avancement du mois"><span id="progress" style="width:0"></span></div>
     <p id="status" class="note" role="status">Chargement…</p>
     <div id="verdict"></div>
     <h2>Erreur par variable</h2>
-    <p class="note">RMSE, de 0 à 24 h : plus petit est meilleur. En vert : la meilleure des deux. Gain : baisse de l'erreur avec la V1.5.</p>
+    <p class="note">RMSE, de 0 à 24 h : plus petit est meilleur. En vert : la meilleure des deux. Gain : baisse de l'erreur avec la V1.1.5.</p>
     <div class="wrap"><table id="scores"></table></div>
     <label>Variable <select id="variable"></select></label>
     <div id="charts" class="charts"></div>
@@ -83,7 +83,7 @@
       La <strong>fourchette</strong> (à partir de 7 jours) dit entre quelles valeurs se trouve sans doute le vrai gain. Si elle contient zéro, on ne peut pas départager les deux versions.<br><br>
       Un mois d'hiver ne dit rien de l'été : sur 2026 rejouée, le gain sur la température allait de 6 % en mars à 27 % en juillet. Le détail des deux versions est dans la page <a href="./methode.html#versions" style="color:#8ecbff">Méthode</a>.</p>
   </main>
-  <script src="./comparaison.js?v=1"></script>
+  <script src="./comparaison.js?v=2"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>

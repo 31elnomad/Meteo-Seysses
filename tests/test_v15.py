@@ -1,4 +1,4 @@
-"""V1.5 en parallèle de la V1.1. Lancer : python -m unittest tests.test_v15"""
+"""V1.1.5 en parallèle de la V1.1. Lancer : python -m unittest tests.test_v15"""
 import sys
 import unittest
 from pathlib import Path

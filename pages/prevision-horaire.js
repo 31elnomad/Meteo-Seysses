@@ -8,8 +8,8 @@ const NWP = [
     { key: "arpege", label: "ARPEGE", color: "#40e0b0", dash: "2 3" }
 ];
 const FORECAST_COLOR = "#ff8c1a"; // notre prévision, identique sur tous les graphiques
-// V1.5, en parallèle de la V1.1 depuis le 01/01/2027 (scripts/forecast_v15.py) ; superposée comme un modèle
-const V15 = { key: "v15", label: "V1.5", color: "#ff5252", dash: "" };
+// V1.1.5, en parallèle de la V1.1 depuis le 01/01/2027 (scripts/forecast_v15.py) ; superposée comme un modèle
+const V15 = { key: "v15", label: "V1.1.5", color: "#ff5252", dash: "" };
 // Prévision immédiate de Météo-France (scripts/arome_pi.py) : 6 h, toutes les 15 min, un réseau par heure
 const PI = { color: "#ff6fae", step: 900000 };
 const VARIABLES = [
@@ -844,7 +844,7 @@ function rainEnsembleChart(rows, band, { name: source, color: tint, top, note })
     return card;
 }
 
-// Probabilité de pluie dans l'heure (0,1 mm ou plus) : V1.5 (régression logistique) et V1.1 (part de ses scénarios), face aux heures où il a plu
+// Probabilité de pluie dans l'heure (0,1 mm ou plus) : V1.1.5 (régression logistique) et V1.1 (part de ses scénarios), face aux heures où il a plu
 function chanceChart(rows) {
     const model = rows.models.find(({ key }) => key === V15.key);
     if (!model || hiddenModels.has(V15.key)) return [];
@@ -861,7 +861,7 @@ function chanceChart(rows) {
         points.forEach(([x, value, hour]) => { const dot = svgEl("circle", { cx: x, cy: py(value), r: 2.5, fill: color }); dot.append(svgEl("title", {}, `${hour}, ${name} : ${value} %`)); svg.append(dot); });
     });
     const card = el("article", undefined, "chart");
-    card.append(el("h3", "Risque de pluie heure par heure (0,1 mm ou plus)"), svg, el("p", "Rouge : V1.5. Orange : V1.1 (part de ses 25 scénarios). Bandes claires : heures où il a plu.", "note"));
+    card.append(el("h3", "Risque de pluie heure par heure (0,1 mm ou plus)"), svg, el("p", "Rouge : V1.1.5. Orange : V1.1 (part de ses 25 scénarios). Bandes claires : heures où il a plu.", "note"));
     return [card];
 }
 
@@ -890,7 +890,7 @@ async function loadMargins(path, rows) {
     } catch { return null; }
 }
 
-// Prévisions V1.5, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
+// Prévisions V1.1.5, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
 async function loadModels(path, rows) {
     const found = await Promise.all([{ ...V15, root: `${FORECAST_ROOT}/v1-5` }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))].map(async model => {
         try {
@@ -1091,7 +1091,7 @@ function drawVariable() {
     // Valeur mise en forme pour le tableau
     const format = value => !Number.isFinite(value) ? "—" : variable.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(variable.digits);
     if (variable.cloud) {
-        const sky = rows.models.filter(model => model.key !== V15.key); // la V1.5 ne prévoit pas les nuages
+        const sky = rows.models.filter(model => model.key !== V15.key); // la V1.1.5 ne prévoit pas les nuages
         tableEl.replaceChildren(dataTable(["Heure", ...sky.map(model => model.label)],
             rows.map((row, i) => [`${row.heure.slice(8, 10)}/${row.heure.slice(5, 7)} ${Number(row.heure.slice(11, 13))} h`, ...sky.map(model => Number.isFinite(model.rows[i].CloudCover) ? String(okta(model.rows[i].CloudCover)) : "—")])));
         return;

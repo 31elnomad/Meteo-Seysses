@@ -1,8 +1,8 @@
-"""Prévision V1.5, en parallèle de la V1.1, et comparaison des deux sur janvier 2027.
+"""Prévision V1.1.5, en parallèle de la V1.1, et comparaison des deux sur janvier 2027.
 
-La V1.5 est décrite dans scripts/essai_v12.py : soleil, saison, une régression par réseau, et pluie en deux étapes.
+La V1.1.5 est décrite dans scripts/essai_v12.py : soleil, saison, une régression par réseau, et pluie en deux étapes.
 Chaque exécution :
-  1. calcule la V1.5 de toutes les émissions de la V1.1 depuis le 01/01/2027 à 0 h qui ne l'ont pas encore ;
+  1. calcule la V1.1.5 de toutes les émissions de la V1.1 depuis le 01/01/2027 à 0 h qui ne l'ont pas encore ;
      comme la V1.1, elle n'utilise que les relevés antérieurs à l'heure d'émission ;
   2. écrit data/previsions/v1-5/AAAA/MM/AAAA-MM-JJ_HH.csv (mêmes colonnes que la V1.1, plus la probabilité de pluie) ;
   3. met à jour data/previsions/comparaison-2027-01.json, affiché par pages/comparaison.html.
@@ -36,7 +36,7 @@ def now_paris():
 
 
 def path_of(issue):
-    """Fichier de la V1.5 pour une émission."""
+    """Fichier de la V1.1.5 pour une émission."""
     return FOLDER / fc.forecast_path(issue).relative_to(fc.OUT)
 
 
@@ -48,7 +48,7 @@ def own_chance(issue):
 
 
 def forecast(hourly, issue, pool=None):
-    """Prévision V1.5 d'une émission : un tableau comme celui de la V1.1, avec RainChance (%)."""
+    """Prévision V1.1.5 d'une émission : un tableau comme celui de la V1.1, avec RainChance (%)."""
     past = hourly[hourly.index < issue]
     if past.empty or past.index[-1] != issue - essai.HOUR or past.iloc[-1].isna().all():
         return None  # pas de relevé juste avant l'émission, comme pour la V1.1
@@ -69,7 +69,7 @@ def scores(error):
 
 
 def compare(tables, hourly, now):
-    """Scores de la V1.1, de la V1.5 et des modèles sur les heures déjà observées ; tables : {source: toutes les prévisions}."""
+    """Scores de la V1.1, de la V1.1.5 et des modèles sur les heures déjà observées ; tables : {source: toutes les prévisions}."""
     first = tables["v11"]
     hours, leads = first["heure"], first["echeance"].to_numpy()
     days = [d.strftime("%Y-%m-%d") for d in pd.date_range(START.normalize(), min(now.normalize(), (END + pd.Timedelta(days=1)).normalize()))]
@@ -168,7 +168,7 @@ def write_comparison(hourly, issues, now):
 
 
 def main():
-    """Calcule les prévisions V1.5 qui manquent, puis met à jour la comparaison."""
+    """Calcule les prévisions V1.1.5 qui manquent, puis met à jour la comparaison."""
     now, hourly = now_paris(), fc.load_hourly()
     issues = [issue for issue in pd.date_range(START, now, freq="3h") if fc.forecast_path(issue).exists()]
     with ProcessPoolExecutor() as pool:
@@ -184,7 +184,7 @@ def main():
             table["calcul"] = now.strftime("%Y-%m-%d %H:%M")  # heure du calcul : dit si la prévision a été reconstituée
             path.parent.mkdir(parents=True, exist_ok=True)
             table.to_csv(path, index=False)
-            print(f"Prévision V1.5 écrite : {path.relative_to(fc.ROOT)}")
+            print(f"Prévision V1.1.5 écrite : {path.relative_to(fc.ROOT)}")
     compared = [issue for issue in issues if issue <= END and path_of(issue).exists()]
     if compared and now <= END + pd.Timedelta(days=3):  # ensuite, le bilan de janvier est définitif
         content = write_comparison(hourly, compared, now)
