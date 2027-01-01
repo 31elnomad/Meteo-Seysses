@@ -9,6 +9,7 @@ observations disponibles avant l'émission. Les versions sont jugées sur les m�
                   cosinus et le sinus de la date. Forme choisie sur janvier à juin 2026, à vérifier sur juillet à décembre ;
   V1.4            la V1.3, avec une régression par réseau (heure d'émission) : elle n'apprend que sur les situations parties
                   de la même heure, à une heure près. Forme choisie de la même façon.
+Les scores sont donnés sur toute la période, par saison et par mois, avec les taux d'occurrence des températures et de la pluie.
 Résultat : data/previsions/essai-v1-2.json, affiché par pages/essai-v1-2.html.
 
 Refaire une régression complète à chaque émission prendrait des heures. On additionne donc les sommes (moyennes,
@@ -28,6 +29,10 @@ import forecast as fc
 LATITUDE, LONGITUDE = 43.515, 1.337  # Seysses
 VERSIONS = ("v11", "v12", "v12s", "v13", "v14")
 HOUR = pd.Timedelta(hours=1)
+# Cas dont on compte la fréquence : grandeur, sens et seuil. Les deux premières grandeurs se comptent en heures, les autres en prévisions de 24 h
+CASES = {"heure_t": ("<=", (0, 5), ">=", (20, 25, 30, 35)), "heure_pluie": ("<=", (), ">=", (0.1, 0.5, 1, 2, 5)),
+         "tmin": ("<=", (0, 5), ">=", (20,)), "tmax": ("<=", (5,), ">=", (25, 30, 35)), "cumul": ("<=", (), ">=", (0.1, 1, 5, 10))}
+BANDS = np.array([0, 5, 10, 15, 20, 25, 30, 35])  # limites des tranches de température (°C)
 TARGETS = [(column, key, transform) for column, (key, transform) in fc.VARIABLES.items()] + [(key, key, None) for key in fc.WIND_COMPONENTS]
 
 
@@ -156,20 +161,25 @@ def rmse(errors):
 
 
 def spread(reference, other, weeks, draws=1000):
-    """Fourchette à 95 % du gain (%) d'une version sur la V1.1 : on retire au sort des semaines entières, 1000 fois."""
+    """Fourchette à 95 % du gain (%) d'une version sur la V1.1 : on retire au sort des semaines entières
+    (des blocs de trois jours pour un mois), 1000 fois."""
+    if not len(reference):
+        return [0.0, 0.0]
     table = pd.DataFrame({"a": reference ** 2, "b": other ** 2, "week": weeks}).dropna().groupby("week")[["a", "b"]].sum().to_numpy()
     picks = np.random.default_rng(0).integers(0, len(table), (draws, len(table)))
     sums = table[picks].sum(axis=1)
+    sums = sums[sums[:, 0] > 0]  # un mois sec peut donner un tirage sans aucune erreur de pluie
     return [round(float(v), 2) for v in np.percentile(100 * (1 - np.sqrt(sums[:, 1] / sums[:, 0])), [2.5, 97.5])]
 
 
-def compare(tables, hourly):
-    """Scores des trois versions, grandeur par grandeur."""
+def compare(tables, hourly, models, kind="total"):
+    """Scores de toutes les versions, grandeur par grandeur, sur une période (kind : total, saison ou mois)."""
     first = tables["v11"]
     leads, months = first["echeance"].to_numpy(), first["emission"].dt.strftime("%Y-%m").to_numpy()
     runs = first["emission"].dt.hour.to_numpy()
     hours, weeks = first["heure"].dt.hour.to_numpy(), first["emission"].dt.strftime("%G-%V").to_numpy()
-    models = fc.load_nwp(sorted(first["emission"].unique()))
+    if kind == "mois":
+        weeks = ((first["emission"] - first["emission"].min().normalize()).dt.days // 3).to_numpy()
     result = {}
     for column in fc.SCORED:
         errors = {}
@@ -177,21 +187,25 @@ def compare(tables, hourly):
             predicted, observed, _ = fc.series(table, hourly, column)
             errors[version] = np.asarray(fc.wrap(predicted - observed) if column == fc.WIND_ANGLE else predicted - observed, dtype=float)
         names = sorted(set(months))
-        entry = {"n": int((~np.isnan(errors["v11"])).sum()), "versions": {}, "mois": names, "communes": {}}
+        entry = {"n": int((~np.isnan(errors["v11"])).sum()), "versions": {}, "communes": {}}
+        if kind == "total":
+            entry["mois"] = names
         for version, error in errors.items():
             entry["versions"][version] = {
                 "rmse": rmse(error), "mae": round(float(np.nanmean(np.abs(error))), 4), "biais": round(float(np.nanmean(error)), 4),
                 "echeances": [rmse(error[leads == lead]) for lead in range(fc.POINTS)],
-                "mois": [rmse(error[months == name]) for name in names],
                 "reseaux": [rmse(error[runs == hour]) for hour in range(0, 24, 3)],
                 "biais_heures": [round(float(np.nanmean(error[hours == hour])), 3) for hour in range(24)]}
+            if kind == "total":
+                entry["versions"][version]["mois"] = [rmse(error[months == name]) for name in names]
             if version != "v11":
                 entry["versions"][version]["gain"] = round(100 * (1 - rmse(error) / rmse(errors["v11"])), 2)
                 entry["versions"][version]["fourchette"] = spread(errors["v11"], error, weeks)
                 # seconde moitié de l'année, qui n'a pas servi à choisir la forme des V1.3 et V1.4
-                late = months >= "2026-07"
-                entry["versions"][version]["second"] = [round(100 * (1 - rmse(error[late]) / rmse(errors["v11"][late])), 2),
-                                                        *spread(errors["v11"][late], error[late], weeks[late])]
+                if kind == "total":
+                    late = months >= "2026-07"
+                    entry["versions"][version]["second"] = [round(100 * (1 - rmse(error[late]) / rmse(errors["v11"][late])), 2),
+                                                            *spread(errors["v11"][late], error[late], weeks[late])]
         # AROME et ARPEGE, sur les émissions où ils existent
         keys = first[["emission", "echeance"]]
         others = {name: keys.merge(table, on=["emission", "echeance"], how="left")[column].to_numpy(dtype=float) for name, table in models.items()}
@@ -199,8 +213,9 @@ def compare(tables, hourly):
             _, observed, _ = fc.series(first, hourly, column)
             gaps = {name: np.asarray(fc.wrap(v - observed) if column == fc.WIND_ANGLE else v - observed, dtype=float) for name, v in others.items()}
             ok = np.all([~np.isnan(v) for v in [*gaps.values(), errors["v11"]]], axis=0)
-            entry["communes"] = {"previsions": int(first.loc[ok, "emission"].nunique()),
-                                 **{name: rmse(v[ok]) for name, v in {**errors, **gaps}.items()}}
+            if ok.any():
+                entry["communes"] = {"previsions": int(first.loc[ok, "emission"].nunique()),
+                                     **{name: rmse(v[ok]) for name, v in {**errors, **gaps}.items()}}
         result[column] = entry
     return result
 
@@ -217,12 +232,59 @@ def extremes(tables, hourly):
         result[name] = {"n": int(chosen.sum())}
         for version, table in tables.items():
             error = (pick(table["Temperature"].to_numpy().reshape(shape), axis=1) - truth)[chosen]
-            result[name][version] = {"rmse": rmse(error), "biais": round(float(np.nanmean(error)), 2)}
+            result[name][version] = {"rmse": rmse(error), "biais": round(float(np.nanmean(error)), 2) if len(error) else None}
+    return result
+
+
+def frequencies(temperature, rain):
+    """Taux d'occurrence (%) de chaque cas, pour des tableaux prévisions x échéances ; "tranches" : part des heures par tranche de 5 °C."""
+    temperature, rain = np.round(temperature, 1), np.round(rain, 1)
+    values = {"heure_t": temperature, "heure_pluie": rain, "tmin": temperature.min(axis=1), "tmax": temperature.max(axis=1),
+              "cumul": np.round(rain[:, :24].sum(axis=1), 1)}
+    result = {name: [round(100 * float(np.mean(values[name] <= limit)), 2) for limit in low]
+              + [round(100 * float(np.mean(values[name] >= limit)), 2) for limit in high] for name, (_, low, _, high) in CASES.items()}
+    counts = np.bincount(np.digitize(temperature.ravel(), BANDS), minlength=len(BANDS) + 1)
+    result["tranches"] = [round(100 * float(count) / temperature.size, 2) for count in counts]
+    return result
+
+
+def occurrences(tables, hourly, models):
+    """Taux d'occurrence observés et prévus : sur toutes les prévisions, puis sur celles où AROME et ARPEGE existent."""
+    first = tables["v11"]
+    keys, shape = first[["emission", "echeance", "heure"]], (-1, fc.POINTS)
+    truth = pd.DataFrame({"Temperature": hourly["T"].reindex(first["heure"]).to_numpy(), "Rain": hourly["R"].reindex(first["heure"]).to_numpy()})
+    others = {name: keys.merge(table, on=["emission", "echeance"], how="left") for name, table in models.items()}
+    grids = {name: [table[column].to_numpy(dtype=float).reshape(shape) for column in ("Temperature", "Rain")]
+             for name, table in {"obs": truth, **tables, **others}.items()}
+    chosen = np.all([~np.isnan(grid).any(axis=1) for pair in grids.values() for grid in pair], axis=0)
+    result = {"toutes": {name: frequencies(*grids[name]) for name in ("obs", *tables)}, "communes": {}}
+    if others and chosen.any():
+        result["communes"] = {name: frequencies(*(grid[chosen] for grid in pair)) for name, pair in grids.items()}
+    return result
+
+
+def period(tables, hourly, models, kind):
+    """Tous les résultats d'une période."""
+    return {"previsions": int(tables["v11"]["emission"].nunique()), "variables": compare(tables, hourly, models, kind),
+            "extremes": extremes(tables, hourly), "occurrences": occurrences(tables, hourly, models)}
+
+
+def periods(tables, hourly):
+    """Résultats sur toutes les émissions, puis par saison et par mois (date d'émission) : {nom: résultats}."""
+    emissions = tables["v11"]["emission"]
+    models = fc.load_nwp(sorted(emissions.unique()))
+    result = {"total": period(tables, hourly, models, "total")}
+    for kind, names in (("saison", emissions.map(fc.season_name)), ("mois", emissions.dt.strftime("%Y-%m"))):
+        for name in names.unique():
+            chosen = (names == name).to_numpy()
+            part = {version: table[chosen].reset_index(drop=True) for version, table in tables.items()}
+            here = {source: table[table["emission"].isin(part["v11"]["emission"])] for source, table in models.items()}
+            result[name] = period(part, hourly, {source: table for source, table in here.items() if len(table)}, kind)
     return result
 
 
 def main():
-    """Rejoue les trois versions et écrit les résultats."""
+    """Rejoue toutes les versions et écrit les résultats."""
     now = pd.Timestamp(datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None)).floor("h")
     hourly = fc.load_hourly()
     hourly = hourly[hourly.index < now]
@@ -231,11 +293,14 @@ def main():
     tables = replay(hourly, issues)
     gap = float(np.abs(tables["v11"]["Temperature"] - archived["Temperature"]).mean())
     content = {"fait": now.strftime("%Y-%m-%d"), "debut": issues[0].strftime("%Y-%m-%d"), "fin": issues[-1].strftime("%Y-%m-%d"),
-               "previsions": len(issues), "ecart_archive": round(gap, 4), "variables": compare(tables, hourly), "extremes": extremes(tables, hourly)}
-    (fc.OUT / "essai-v1-2.json").write_text(json.dumps(content, separators=(",", ":")))
-    for column, entry in content["variables"].items():
+               "previsions": len(issues), "ecart_archive": round(gap, 4),
+               "cas": {name: [[low, limit] for limit in lows] + [[high, limit] for limit in highs] for name, (low, lows, high, highs) in CASES.items()},
+               "periodes": periods(tables, hourly)}
+    (fc.OUT / "essai-v1-2.json").write_text(json.dumps(content, separators=(",", ":"), allow_nan=False))
+    for column, entry in content["periodes"]["total"]["variables"].items():
         print(column, {version: (item["rmse"], item.get("gain"), item.get("fourchette")) for version, item in entry["versions"].items()}, entry["communes"])
-    print(content["extremes"])
+    print(content["periodes"]["total"]["extremes"])
+    print(content["periodes"]["total"]["occurrences"])
 
 
 if __name__ == "__main__":
