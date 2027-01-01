@@ -203,7 +203,7 @@ CORE_KEYS = ("T", "H", "P", "W", "G", "R")
 
 
 def complete_forecasts(allf, hourly):
-    """Prévisions terminées : les 24 heures sont passées et observées (les scores ne portent que sur elles)."""
+    """Prévisions terminées : les 24 heures sont passées et observées."""
     keep = []
     for emission, group in allf.groupby("emission"):
         if len(group) != POINTS:
@@ -212,6 +212,19 @@ def complete_forecasts(allf, hourly):
         if not observed.isna().any().any():
             keep.append(emission)
     return allf[allf["emission"].isin(keep)].reset_index(drop=True)
+
+
+RUNNING_MIN = 3  # heures observées pour qu'une prévision en cours entre dans les scores
+
+
+def running_forecasts(allf, hourly, now):
+    """Prévisions en cours à l'heure `now` : {émission: nombre d'heures déjà observées}. Leurs scores sont provisoires."""
+    result = {}
+    for emission, group in allf[allf["emission"] >= now - pd.Timedelta(hours=HORIZON)].groupby("emission"):
+        observed = int(hourly.reindex(group["heure"])[list(CORE_KEYS)].notna().all(axis=1).sum())
+        if len(group) == POINTS and observed >= RUNNING_MIN:
+            result[emission] = observed
+    return result
 
 
 def write_matrices(allf, hourly):
@@ -267,14 +280,21 @@ def update_index_and_stats(hourly):
     write_model_matrices(sorted(allf["emission"].unique()))
     finished = complete_forecasts(allf, hourly)
     write_margins(allf, finished, hourly)
-    allf = finished
+    # Scores : prévisions terminées, et prévisions en cours pour leurs heures déjà passées (l'heure actuelle est incomplète)
+    now = pd.Timestamp(datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None)).floor("h")
+    everything, hourly = allf, hourly[hourly.index < now]
+    allf = complete_forecasts(everything, hourly)
+    running = running_forecasts(everything, hourly, now)
+    current = everything[everything["emission"].isin(list(running))].reset_index(drop=True)
     stats = {"updated": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M"),
              "forecasts": int(allf["emission"].nunique()), "archived": archived, "variables": lead_errors(allf, hourly)}
     (OUT / "stats.json").write_text(json.dumps(stats, indent=1))
     scores = compute_scores(allf, hourly)
     scores["archived"] = archived
+    scores["en_cours"] = len(running)
+    scores["detail"] += [{**entry, "heures": running[pd.Timestamp(entry["emission"])]} for entry in forecast_details(current, hourly)]
     (OUT / "scores.json").write_text(json.dumps(scores, indent=1))
-    write_periods(allf, hourly)
+    write_periods(pd.concat([allf, current], ignore_index=True), hourly, running)
 
 
 MARGIN_DAYS = 60  # erreurs utilisées : prévisions terminées des 60 jours précédant l'émission
@@ -551,8 +571,8 @@ def load_nwp(emissions):
     return result
 
 
-def compare_models(allf, nwp, hourly):
-    """Notre modèle, AROME, ARPEGE et la persistance sur exactement les mêmes prévisions terminées et les mêmes heures."""
+def compare_models(allf, nwp, hourly, running=()):
+    """Notre modèle, AROME, ARPEGE et la persistance sur exactement les mêmes prévisions et les mêmes heures."""
     if len(nwp) < len(NWP):
         return None
     common = set(allf["emission"]).intersection(*(set(table["emission"]) for table in nwp.values()))
@@ -561,7 +581,7 @@ def compare_models(allf, nwp, hourly):
     base = allf[allf["emission"].isin(common)].sort_values(["emission", "echeance"]).reset_index(drop=True)
     others = {name: base[["emission", "echeance"]].merge(table, on=["emission", "echeance"], how="left") for name, table in nwp.items()}
     leads = base["echeance"].to_numpy()
-    result = {"forecasts": len(common), "debut": min(common).strftime("%Y-%m-%d"), "fin": max(common).strftime("%Y-%m-%d"),
+    result = {"forecasts": len(common), "en_cours": sum(e in running for e in common), "debut": min(common).strftime("%Y-%m-%d"), "fin": max(common).strftime("%Y-%m-%d"),
               "horaire": {}, "echeances": {}, "heures": {}, "evenements": {}, "journalier": {}}
     hours = base["heure"].dt.hour.to_numpy()
     events = {"Rain": ("pluie", RAIN_THRESHOLDS), "GustStrength": ("rafales", GUST_THRESHOLDS)}
@@ -633,7 +653,7 @@ def season_name(moment):
 
 def period_summary(content):
     """Résumé d'une période : [RMSE du modèle, RMSE de la persistance] par variable, de 0 à 24 h."""
-    summary = {"previsions": content["forecasts"], "horaire": {}}
+    summary = {"previsions": content["forecasts"], "en_cours": content["en_cours"], "horaire": {}}
     for column, groups in content["horaire"].items():
         for group in groups:
             if group["groupe"] == "0–24 h":
@@ -645,8 +665,8 @@ def period_summary(content):
     return summary
 
 
-def write_periods(allf, hourly):
-    """Scores par période d'émission (prévisions terminées), dans data/previsions/periodes/ :
+def write_periods(allf, hourly, running=()):
+    """Scores par période d'émission (prévisions terminées, et en cours pour leurs heures observées), dans data/previsions/periodes/ :
     total.json, AAAA.json, AAAA-saison.json et AAAA-MM.json, plus synthese.json pour les comparer."""
     folder = OUT / "periodes"
     folder.mkdir(parents=True, exist_ok=True)
@@ -659,8 +679,9 @@ def write_periods(allf, hourly):
     for name, group in periods:
         group = group.reset_index(drop=True)
         content = compute_scores(group, hourly, details=False)
+        content["en_cours"] = int(sum(e in running for e in group["emission"].unique()))
         content["variables"] = lead_errors(group, hourly)
-        content["comparaison"] = compare_models(group, nwp, hourly)
+        content["comparaison"] = compare_models(group, nwp, hourly, running)
         content["diagnostic"] = diagnostics(group, hourly)
         summaries[name] = period_summary(content)
         text = json.dumps(content, separators=(",", ":"))
@@ -710,7 +731,7 @@ def contingency(pred_event, obs_event):
 
 
 def forecast_details(allf, hourly):
-    """Une ligne par prévision terminée : erreurs de chaque variable (RMSE modèle / persistance) et extrêmes 24 h."""
+    """Une ligne par prévision : erreurs de chaque variable (RMSE modèle / persistance) et extrêmes 24 h si tout est observé."""
     details = []
     for emission, group in allf.groupby("emission"):
         sub = allf.loc[group.index]
@@ -729,7 +750,7 @@ def forecast_details(allf, hourly):
         times = group["heure"]
         for name, (column, key, fn) in {"tmin": ("Temperature", "T", np.min), "tmax": ("Temperature", "T", np.max),
                                         "pluie": ("Rain", "R", rain_total), "rafale_max": ("GustStrength", "G", np.max)}.items():
-            if column in group and not group[column].isna().any():
+            if column in group and not group[column].isna().any() and not hourly[key].reindex(times).isna().any():
                 entry[name] = [round(float(fn(group[column])), 1), round(float(fn(hourly[key].reindex(times))), 1)]
         details.append(entry)
     return details

@@ -99,7 +99,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores
 node --test tests/graphiques.test.js
 ```
 
