@@ -96,6 +96,30 @@ async function loadSecond() {
     }
     return null;
 }
+// Dernière V1.6 (scripts/forecast_v16.py) : risque de dépasser 0,1, 1 et 5 mm sur les 24 h après son émission
+async function loadRisk() {
+    const index = await (await get("previsions/index.json")).json();
+    for (const path of index.slice(-2).reverse()) {
+        try { return await (await get(`previsions/v1-6/${path.replace(/\.csv$/, ".json")}`)).json(); } catch { /* pas encore calculée */ }
+    }
+    return null;
+}
+const mmText = limit => `${String(limit).replace(".", ",")} mm`;
+// Risque de pluie sur 24 h : V1.6 en grand, V1.1 (part de ses scénarios) en petit
+function rainRisk(risk) {
+    const box = document.getElementById("rain-risk");
+    box.hidden = !risk;
+    if (!risk) return;
+    document.getElementById("rain-risk-note").textContent = `De ${hourText(local(risk.emission))} à ${hourText(local(risk.fin))}${PARIS.day(local(risk.fin)) === PARIS.day(now) ? " aujourd'hui" : " demain"}, selon la V1.6 (station seule).`;
+    document.getElementById("rain-risk-tiles").replaceChildren(...risk.seuils.map((limit, k) => {
+        const tile = el("div", undefined, "card tile"), track = el("span", undefined, "track"), fill = el("span");
+        fill.style.cssText = `width:${risk.v16[k]}%;background:#7ee787`;
+        track.append(fill);
+        tile.append(el("span", `${mmText(limit)} ou plus`, "label"), el("strong", risk.v16[k] > 99 ? "> 99 %" : risk.v16[k] < 1 ? "< 1 %" : `${risk.v16[k]} %`), track);
+        if (risk.v11) tile.append(el("span", `V1.1 : ${risk.v11[k]} %`, "label own"));
+        return tile;
+    }));
+}
 // Relevés de la station depuis 0 h, et au moins sur les heures passées affichées : { five : relevés toutes les 5 min, hours : instant -> valeurs de l'heure, last, today }
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 async function loadSeen() {
@@ -273,15 +297,15 @@ function periods({ hours }, ensemble, own, second) {
 }
 
 // Les quatre chiffres clés : minimum, maximum, pluie, rafale maximale
-function cards(arome, ensemble, own) {
+function cards(arome, ensemble, own, risk) {
     const { hours } = arome, by = (key, best) => hours.reduce((a, b) => best(b[key], a[key]) ? b : a), low = by("temperature", (a, b) => a < b), high = by("temperature", (a, b) => a > b), gust = by("gust", (a, b) => a > b);
     const rain = hours.reduce((sum, hour) => sum + hour.rain, 0), list = [["Minimum", `${num(low.temperature)} °C`, `vers ${hourText(low.t)}`], ["Maximum", `${num(high.temperature)} °C`, `vers ${hourText(high.t)}`]];
     const totals = ensemble && ensemble.rain.length ? ensemble.rain[0].members.map((_, k) => ensemble.rain.reduce((sum, p) => sum + p.members[k], 0)) : null;
-    // la V1.1 s'arrête 24 h après son émission : elle peut couvrir un peu moins que la période
-    const mine = own && own.rows.length ? `V1.1 : ${num(own.rows.reduce((sum, row) => sum + row.Rain, 0), 1)} mm${own.rows.length < SPAN ? ` sur ${own.rows.length} h` : ""}` : null;
+    // la quantité de la V1.1 est peu fiable : on donne plutôt le risque de la V1.6, sauf s'il manque
+    const mine = risk ? `V1.6 : ${Math.min(99, risk.v16[1])} % de risque d'avoir ${mmText(risk.seuils[1])} ou plus` : own && own.rows.length ? `V1.1 : ${num(own.rows.reduce((sum, row) => sum + row.Rain, 0), 1)} mm${own.rows.length < SPAN ? ` sur ${own.rows.length} h` : ""}` : null;
     list.push(["Pluie", `${num(rain, 1)} mm`, totals ? `scénarios : ${num(quantile(totals, 0.1))} à ${num(quantile(totals, 0.9))} mm` : "sur 24 h", mine], ["Rafale maximale", `${num(gust.gust)} km/h`, `vers ${hourText(gust.t)}, en terrain dégagé`]);
     document.getElementById("cards").replaceChildren(...list.map(([label, value, note, extra]) => { const card = el("div", undefined, "card"); card.append(el("span", label, "label"), el("strong", value), el("span", note, "label"));
-        if (extra) card.append(el("span", extra, "label own")); return card; }));
+        if (extra) card.append(el("span", extra, risk ? "label third" : "label own")); return card; }));
 }
 
 let showOwn = true, showSecond = true;
@@ -465,10 +489,11 @@ function risks(ensemble, own) {
 
 // Point de départ : charge les trois sources en parallèle, puis remplit la page
 async function init() {
-    const status = document.getElementById("status"), [arome, ensemble, own, seen, second] = await Promise.all([loadArome(), loadEnsemble(), loadOwn(), loadSeen().catch(() => null), loadSecond().catch(() => null), VIGILANCE.current().then(card => { vigilance = card; })]);
+    const status = document.getElementById("status"), [arome, ensemble, own, seen, second, risk] = await Promise.all([loadArome(), loadEnsemble(), loadOwn(), loadSeen().catch(() => null), loadSecond().catch(() => null), loadRisk().catch(() => null), VIGILANCE.current().then(card => { vigilance = card; })]);
     document.getElementById("period").textContent = `De ${hourText(start)} aujourd'hui à ${hourText(end)} demain, à Seysses.`;
     showSeen(seen);
-    if (arome) { periods(arome, ensemble, own, second); hourStrip(arome, own, seen); cards(arome, ensemble, own); meteogram(arome, ensemble, own, seen, second); }
+    rainRisk(risk);
+    if (arome) { periods(arome, ensemble, own, second); hourStrip(arome, own, seen); cards(arome, ensemble, own, risk); meteogram(arome, ensemble, own, seen, second); }
     risks(ensemble, own);
     // Heure UTC d'un réseau : « 09Z »
     const zulu = t => `${new Date(t).toISOString().slice(11, 13)}Z`;

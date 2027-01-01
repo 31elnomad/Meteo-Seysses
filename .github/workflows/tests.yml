@@ -29,4 +29,4 @@ jobs:
         if: always()
         run: |
           pip install -q -r requirements.txt
-          python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15
+          python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16

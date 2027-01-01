@@ -29,6 +29,7 @@ Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soi
 |---|---|---|---|
 | **V1.1** | Mon modèle : régression ridge sur l'historique de la station, avec 25 scénarios | 24 h, heure par heure | toutes les 3 h |
 | V1.5 | Nouvelle version à l'essai : soleil, saison, une régression par réseau, pluie en deux étapes | 24 h, heure par heure | avec chaque V1.1 |
+| V1.6 | La V1.5, avec le risque de dépasser 0,1, 1 et 5 mm | total sur 24 h | avec chaque V1.1 |
 | AROME, ARPEGE | Météo-France, via Open-Meteo | 24 h, heure par heure | avec chaque V1.1 |
 | PE-AROME | Météo-France (API) : 25 scénarios | toutes les 3 h | 4 réseaux par jour |
 | AROME-PI | Météo-France, via Open-Meteo | 6 h, tous les quarts d'heure | toutes les heures |
@@ -46,7 +47,7 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 | Automatisme | Quand | Lance | Écrit |
 |---|---|---|---|
 | `cron.yml` | toutes les 5 à 10 min | `main.py`, `scripts/bilans.py`, `scripts/vigilance.py` | relevés, piles, bilans journaliers, vigilance |
-| `prevision.yml` | 0 h, 3 h, … 21 h (Paris) | `scripts/forecast.py`, `modeles.py`, `forecast_v15.py`, `archive_modeles.py`, `controle.py` | V1.1, scores, AROME, ARPEGE, contrôle des capteurs |
+| `prevision.yml` | 0 h, 3 h, … 21 h (Paris) | `scripts/forecast.py`, `modeles.py`, `forecast_v15.py`, `forecast_v16.py`, `archive_modeles.py`, `controle.py` | V1.1, scores, AROME, ARPEGE, contrôle des capteurs |
 | `ensembles.yml` | à chaque réseau PE-AROME | `scripts/ensembles.py` | PE-AROME |
 | `arome-pi.yml` | toutes les heures | `scripts/arome_pi.py` | AROME-PI |
 | `tests.yml` | à chaque pull request | les tests | rien |
@@ -61,6 +62,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `journaliers.csv` | Un bilan par jour : extrêmes de chaque paramètre, température moyenne, pluie |
 | `previsions/AAAA/MM/AAAA-MM-JJ_HH.csv` | Une prévision V1.1, nommée par son heure de départ (Paris) |
 | `previsions/v1-5/AAAA/MM/` | Prévisions V1.5, avec la probabilité de pluie (`RainChance`) ; comparaison dans `previsions/comparaison-2027-01.json` |
+| `previsions/v1-6/AAAA/MM/` | V1.6 : risque de dépasser 0,1, 1 et 5 mm sur 24 h ; vérification dans `previsions/risques-24h.json` (`pages/risques.js`) |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1 (scénarios gardés 30 jours) |
 | `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période |
 | `modeles/arome/`, `modeles/arpege/` | AROME et ARPEGE, aux mêmes heures et avec les mêmes colonnes que la V1.1 |
@@ -104,7 +106,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16
 node --test tests/graphiques.test.js
 ```
 
