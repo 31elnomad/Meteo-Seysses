@@ -1,4 +1,4 @@
-"""Les 25 membres (scénarios) de la V1.1.7.
+"""Les 25 membres (scénarios) de la V1.1.6 (appelée V1.1.7 jusqu'au 01/01/2027).
 
 Pour tout sauf la pluie, même méthode que la V1.1.1 (forecast.py, scenarios), avec les erreurs de la V1.1.6 : à chaque échéance,
 25 quantiles des erreurs des 60 derniers jours, rangés dans l'ordre de 25 vraies prévisions passées.
@@ -125,7 +125,7 @@ def all_members(group, emission, emissions, errors, rain, observed_rain):
 
 
 def members_of(issue, hourly, features, past):
-    """Membres de la V1.1.7 pour une émission dont la V1.1.6 est calculée ; {} s'il manque des données."""
+    """Membres de la V1.1.6 pour une émission dont les prévisions horaires sont calculées ; {} s'il manque des données."""
     chance, before = v117.risks_and_past(hourly, features, pd.DatetimeIndex([issue]))
     row = features.index.get_indexer(pd.DatetimeIndex([issue - essai.HOUR]))[0]
     if row < 0 or np.isnan(chance).any():
@@ -191,7 +191,7 @@ def score_row(issue, own, new, seen):
 
 
 def summary(table, days):
-    """Scores moyens des deux ensembles et gain de la V1.1.7, avec sa marge (tirages par blocs de `days` jours)."""
+    """Scores moyens des deux ensembles et gain de la V1.1.6, avec sa marge (tirages par blocs de `days` jours)."""
     emission = pd.to_datetime(table["emission"])
     block = ((emission - emission.min()).dt.days // days).to_numpy()
     draws = np.random.default_rng(0).integers(0, block.max() + 1, (2000, block.max() + 1)) if block.max() >= 2 else None
@@ -305,7 +305,7 @@ def write_members(hourly, now):
                    "scenarios": {column: fc.compact(column, values) for column, values in members.items()}}
         path_of(issue).parent.mkdir(parents=True, exist_ok=True)
         path_of(issue).write_text(json.dumps(content, separators=(",", ":")))
-        print(f"Membres V1.1.7 écrits : {path_of(issue).relative_to(fc.ROOT)}")
+        print(f"Membres V1.1.6 écrits : {path_of(issue).relative_to(fc.ROOT)}")
 
 
 def update_scores(hourly):

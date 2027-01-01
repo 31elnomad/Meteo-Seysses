@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scores, double : V1.1.7 contre V1.1.1 | Météo Seysses</title>
+  <title>Scores, double : V1.1.6 contre V1.1.1 | Météo Seysses</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
@@ -60,27 +60,27 @@
   </nav>
   <main>
     <p class="subpages"><a href="./scores-v1-1.html">Oper</a><a href="./comparaison.html" aria-current="page">Double</a><a href="./essai-v1-2.html">Essais</a></p>
-    <h1>Double : V1.1.7 contre V1.1.1</h1>
-    <p class="note">La V1.1.7 tourne en double de la V1.1.1, avec les mêmes relevés, et les deux sont jugées sur les mêmes heures. Comparaison du 1er au 31 janvier 2027 ; le 1er février, la meilleure passe en oper.</p>
+    <h1>Double : V1.1.6 contre V1.1.1</h1>
+    <p class="note">La V1.1.6 tourne en double de la V1.1.1, avec les mêmes relevés, et les deux sont jugées sur les mêmes heures. Comparaison du 1er au 31 janvier 2027 ; le 1er février, la meilleure passe en oper.</p>
     <div class="bar" role="img" aria-label="Avancement du mois"><span id="progress" style="width:0"></span></div>
     <p id="status" class="note" role="status">Chargement…</p>
     <div id="verdict"></div>
     <h2>Erreur par variable</h2>
-    <p class="note">RMSE, de 0 à 24 h : plus petit est meilleur. En vert : la meilleure des deux. Gain : baisse de l'erreur avec la V1.1.7 (pour ces variables, mêmes valeurs que la V1.1.6).</p>
+    <p class="note">RMSE, de 0 à 24 h : plus petit est meilleur. En vert : la meilleure des deux. Gain : baisse de l'erreur avec la V1.1.6.</p>
     <div class="wrap"><table id="scores"></table></div>
     <label>Variable <select id="variable"></select></label>
     <div id="charts" class="charts"></div>
     <h2>Pluie</h2>
     <div id="rain"></div>
     <section id="risque-24h" hidden>
-      <h2>Risque de pluie sur 24 h : V1.1.1 contre V1.1.7</h2>
+      <h2>Risque de pluie sur 24 h : V1.1.1 contre V1.1.6</h2>
       <p id="risk-live" class="note"></p>
       <div class="wrap"><table id="risk-live-table"></table></div>
       <p class="note">Erreur de Brier : 0 serait parfait ; en vert, la plus faible. Sur 2026 rejouée : page <a href="./essai-v1-2.html#risque-24h" style="color:#8ecbff">Essais</a>.</p>
     </section>
     <section id="membres" hidden>
-      <h2>V1.1.7 : ses 25 scénarios</h2>
-      <p class="note">Les 25 scénarios de la V1.1.1 et ceux de la V1.1.7, jugés sur les mêmes prévisions terminées de janvier.</p>
+      <h2>V1.1.6 : ses 25 scénarios</h2>
+      <p class="note">Les 25 scénarios de la V1.1.1 et ceux de la V1.1.6, jugés sur les mêmes prévisions terminées de janvier.</p>
       <p id="members-verdict" class="note"></p>
       <h3>Erreur des 25 scénarios</h3>
       <div class="wrap"><table id="members-errors"></table></div>
@@ -102,9 +102,9 @@
       La <strong>fourchette</strong> (à partir de 7 jours) dit entre quelles valeurs se trouve sans doute le vrai gain. Si elle contient zéro, on ne peut pas départager les deux versions.<br><br>
       Un mois d'hiver ne dit rien de l'été : sur 2026 rejouée, le gain sur la température allait de 6 % en mars à 27 % en juillet. Le détail des deux versions est dans la page <a href="./methode.html#versions" style="color:#8ecbff">Méthode</a>.</p>
   </main>
-  <script src="./comparaison.js?v=4"></script>
-  <script src="./risques.js?v=5"></script>
-  <script src="./membres.js?v=1"></script>
+  <script src="./comparaison.js?v=5"></script>
+  <script src="./risques.js?v=6"></script>
+  <script src="./membres.js?v=2"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>

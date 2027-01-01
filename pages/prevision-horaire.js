@@ -8,9 +8,9 @@ const NWP = [
     { key: "arpege", label: "ARPEGE", color: "#40e0b0", dash: "2 3" }
 ];
 const FORECAST_COLOR = "#ff8c1a"; // notre prévision, identique sur tous les graphiques
-// V1.1.7, en parallèle de la V1.1.1 depuis le 01/01/2027 ; superposée comme un modèle. Ses valeurs sont celles de la V1.1.6
-// (scripts/forecast_v15.py), ses 25 scénarios sont calculés par scripts/membres_v117.py
-const V15 = { key: "v15", label: "V1.1.7", color: "#ff5252", dash: "" };
+// V1.1.6, en parallèle de la V1.1.1 depuis le 01/01/2027 ; superposée comme un modèle. Ses valeurs sont calculées par
+// scripts/forecast_v15.py, ses 25 scénarios sont calculés par scripts/membres_v117.py
+const V15 = { key: "v15", label: "V1.1.6", color: "#ff5252", dash: "" };
 // Prévision immédiate de Météo-France (scripts/arome_pi.py) : 6 h, toutes les 15 min, un réseau par heure
 const PI = { color: "#ff6fae", step: 900000 };
 const VARIABLES = [
@@ -457,7 +457,7 @@ async function loadEnsemble(rows) {
 }
 
 // Boîtes à moustaches des scénarios, sur un axe de temps exact : boîte du 1er au 3e quartile, trait à la médiane,
-// moustaches jusqu'aux scénarios extrêmes. Une boîte toutes les 3 h et par source. V1.1.1 et V1.1.7 : moyenne de H à H+1,
+// moustaches jusqu'aux scénarios extrêmes. Une boîte toutes les 3 h et par source. V1.1.1 et V1.1.6 : moyenne de H à H+1,
 // PE-AROME : valeur à l'instant H. Observations toutes les 5 min.
 // sources : voir scenarioChart
 // Réseaux d'AROME-PI sur 24 h. Prévision en cours : des 18 dernières heures à la fin du dernier réseau ; archive : ses 24 h.
@@ -701,7 +701,7 @@ function boxChart(variable, rows, sources) {
     return card;
 }
 
-// Scénarios de la V1.1.1 (scripts/forecast.py, scenarios), de la V1.1.7 (scripts/membres_v117.py) ou de PE-AROME, avec les probabilités.
+// Scénarios de la V1.1.1 (scripts/forecast.py, scenarios), de la V1.1.6 (scripts/membres_v117.py) ou de PE-AROME, avec les probabilités.
 // source : { name, color, light, points: [{ x, members }], main: [[x, valeur]], others: modèles à superposer, note } ;
 // all : toutes les sources affichées, pour garder la même échelle
 const RISKS = { Temperature: [["gel (0 °C ou moins)", members => Math.min(...members) <= 0], ["plus de 30 °C", members => Math.max(...members) >= 30], ["plus de 35 °C", members => Math.max(...members) >= 35]] };
@@ -798,7 +798,7 @@ function addRainTotals(rows) {
 
 // Pluie de PE-AROME par tranches de 3 h : boîtes à moustaches et part des scénarios où il pleut
 const WET = 0.2; // mm en 3 h
-// Pluie : les scénarios de chaque source (V1.1.1, V1.1.7 et PE-AROME), à la même échelle : { label, color, chart }
+// Pluie : les scénarios de chaque source (V1.1.1, V1.1.6 et PE-AROME), à la même échelle : { label, color, chart }
 function rainScenarioCharts(rows) {
     const own = rows.scenarios && !hiddenModels.has("marge") ? rows.scenarios.Rain : null;
     const red = rows.second && !hiddenModels.has(V15.key) ? rows.second.Rain : null;
@@ -855,7 +855,7 @@ function rainEnsembleChart(rows, band, { name: source, color: tint, top, note })
     return card;
 }
 
-// Probabilité de pluie dans l'heure (0,1 mm ou plus) : V1.1.7 (régression logistique) et V1.1.1 (part de ses scénarios), face aux heures où il a plu
+// Probabilité de pluie dans l'heure (0,1 mm ou plus) : V1.1.6 (régression logistique) et V1.1.1 (part de ses scénarios), face aux heures où il a plu
 function chanceChart(rows) {
     const model = rows.models.find(({ key }) => key === V15.key);
     if (!model || hiddenModels.has(V15.key)) return [];
@@ -872,7 +872,7 @@ function chanceChart(rows) {
         points.forEach(([x, value, hour]) => { const dot = svgEl("circle", { cx: x, cy: py(value), r: 2.5, fill: color }); dot.append(svgEl("title", {}, `${hour}, ${name} : ${value} %`)); svg.append(dot); });
     });
     const card = el("article", undefined, "chart");
-    card.append(el("h3", "Risque de pluie heure par heure (0,1 mm ou plus)"), svg, el("p", "Rouge : V1.1.7. Orange : V1.1.1 (part de ses 25 scénarios). Bandes claires : heures où il a plu.", "note"));
+    card.append(el("h3", "Risque de pluie heure par heure (0,1 mm ou plus)"), svg, el("p", "Rouge : V1.1.6. Orange : V1.1.1 (part de ses 25 scénarios). Bandes claires : heures où il a plu.", "note"));
     return [card];
 }
 
@@ -901,7 +901,7 @@ async function loadMargins(path, rows) {
     } catch { return null; }
 }
 
-// Scénarios de la V1.1.7, même format ; absents avant 2027 et après 30 jours
+// Scénarios de la V1.1.6, même format ; absents avant 2027 et après 30 jours
 async function loadSecondMembers(path, rows) {
     try {
         const response = await fetch(`${FORECAST_ROOT}/v1-6/membres/${path.replace(/\.csv$/, ".json")}`, { cache: "no-cache" });
@@ -911,7 +911,7 @@ async function loadSecondMembers(path, rows) {
     } catch { return null; }
 }
 
-// Prévisions V1.1.7, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
+// Prévisions V1.1.6, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
 async function loadModels(path, rows) {
     const found = await Promise.all([{ ...V15, root: `${FORECAST_ROOT}/v1-5` }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))].map(async model => {
         try {
@@ -925,9 +925,9 @@ async function loadModels(path, rows) {
 }
 
 // Source des 25 membres affichée, commune avec la page Résumé
-const MEMBER_KEYS = { "V1.1.7": "v117", "V1.1.1": "v11", "PE-AROME": "pe" };
+const MEMBER_KEYS = { "V1.1.6": "v117", "V1.1.1": "v11", "PE-AROME": "pe" };
 let memberKey = null;
-try { memberKey = localStorage.getItem("membres"); } catch { /* stockage refusé : V1.1.7 */ }
+try { memberKey = localStorage.getItem("membres"); } catch { /* stockage refusé : V1.1.6 */ }
 // Graphiques de chaque source : tranches de 3 h pour la pluie, puis les membres heure par heure
 const memberItems = (shown, rows, sources, slots) => [...new Set([...sources, ...slots].map(({ label }) => label))].map(label => {
     const source = sources.find(item => item.label === label), slot = slots.find(item => item.label === label);
@@ -1150,7 +1150,7 @@ function drawVariable() {
     // Valeur mise en forme pour le tableau
     const format = value => !Number.isFinite(value) ? "—" : variable.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(variable.digits);
     if (variable.cloud) {
-        const sky = rows.models.filter(model => model.key !== V15.key); // la V1.1.7 ne prévoit pas les nuages
+        const sky = rows.models.filter(model => model.key !== V15.key); // la V1.1.6 ne prévoit pas les nuages
         tableEl.replaceChildren(dataTable(["Heure", ...sky.map(model => model.label)],
             rows.map((row, i) => [`${row.heure.slice(8, 10)}/${row.heure.slice(5, 7)} ${Number(row.heure.slice(11, 13))} h`, ...sky.map(model => Number.isFinite(model.rows[i].CloudCover) ? String(okta(model.rows[i].CloudCover)) : "—")])));
         return;

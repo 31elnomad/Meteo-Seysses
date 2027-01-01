@@ -32,7 +32,7 @@
 
     // Record d'une colonne parmi des jours : { value, date, extra }, ou null ; à égalité, le plus ancien
     function record(days, [, column, sense, , , whole]) {
-        const best = days.filter(day => Number.isFinite(day[column]) && (!whole || day.releves >= FULL_DAY)).reduce((top, day) => !top || (day[column] - top[column]) * sense > 0 ? day : top, null);
+        const best = days.filter(day => Number.isFinite(day[column]) && (!whole || !day.partial && day.releves >= FULL_DAY)).reduce((top, day) => !top || (day[column] - top[column]) * sense > 0 ? day : top, null);
         return best && { value: best[column], date: best.date, extra: column === "rafale" ? compass(best.rafale_dir) : "" };
     }
 
@@ -41,6 +41,11 @@
         const sums = new Map();
         days.filter(day => day.pluie !== null).forEach(day => { const key = day.date.slice(0, length), sum = sums.get(key) || { value: 0, count: 0 }; sum.value += day.pluie; sum.count++; sums.set(key, sum); });
         return [...sums].filter(([key, { count }]) => length === 4 ? count >= 353 : count >= new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0)).getUTCDate() - 1).map(([date, { value }]) => ({ date, value }));
+    }
+    // Cumul du mois ou de l'année en cours, journée en cours comprise ; null si rien n'est mesuré
+    function soFar(days, date) {
+        const list = days.filter(day => day.date.startsWith(date) && day.pluie !== null);
+        return list.length ? { date, value: list.reduce((sum, day) => sum + day.pluie, 0), extra: "", running: true } : null;
     }
     // Cumul le plus fort ou le plus faible
     const extremeTotal = (list, sense) => list.reduce((top, item) => !top || (item.value - top.value) * sense > 0 ? item : top, null);
@@ -52,6 +57,7 @@
         if (found.date.length === 10 && Date.now() - PARIS.time(found.date) < 8 * 86400000) td.classList.add("fresh"); // moins d'une semaine
         const link = el("a", french(found.date)), period = { 10: "quotidien", 7: "mensuel", 4: "annuel" }[found.date.length];
         link.href = `./graphiques.html?periode=${period}&date=${found.date}`;
+        if (found.running) link.textContent = "en cours";
         td.append(el("strong", `${number(found.value, digits)}${unit ? ` ${unit}` : ""}${found.extra ? ` ${found.extra}` : ""}`), link);
         return td;
     }
@@ -60,7 +66,9 @@
     function show(days, year) {
         byId("records").classList.toggle("year", Boolean(year)); // le record d'une seule année n'est pas mis en couleur
         const chosen = year ? days.filter(day => day.date.startsWith(year)) : days, head = el("tr"), body = el("tbody"), thead = el("thead");
-        const byMonth = MONTHS.map((_, i) => chosen.filter(day => Number(day.date.slice(5, 7)) === i + 1)), months = totals(chosen, 7), years = totals(chosen, 4);
+        const byMonth = MONTHS.map((_, i) => chosen.filter(day => Number(day.date.slice(5, 7)) === i + 1)), today = PARIS.day(Date.now()), month = today.slice(0, 7), now = year === today.slice(0, 4);
+        // un mois ou une année en cours n'est pas un record : son cumul provisoire n'est montré que dans le tableau de l'année
+        const months = totals(chosen, 7).filter(({ date }) => date !== month), years = totals(chosen, 4).filter(({ date }) => date !== today.slice(0, 4));
         head.append(el("th", "Record"), el("th", year ? `Année ${year}` : "Toutes les années", "whole"), ...MONTHS.map(name => el("th", name)));
         thead.append(head);
         Object.entries(ROWS).forEach(([group, rows]) => {
@@ -70,9 +78,9 @@
             body.append(title);
             rows.filter(row => !(year && row[1] === "total" && row[2] === LOW)).forEach(row => { // une seule année : un seul cumul par mois
                 const total = row[1] === "total", tr = el("tr");
-                const all = total ? extremeTotal(years, row[2]) : record(chosen, row);
-                const each = byMonth.map((list, i) => total ? extremeTotal(months.filter(({ date }) => Number(date.slice(5, 7)) === i + 1), row[2]) : record(list, row));
-                const best = !total && all ? all.date : total ? (extremeTotal(each.filter(Boolean), row[2]) || {}).date : null;
+                const all = total ? now ? soFar(chosen, year) : extremeTotal(years, row[2]) : record(chosen, row);
+                const each = byMonth.map((list, i) => total ? now && i + 1 === Number(month.slice(5)) ? soFar(chosen, month) : extremeTotal(months.filter(({ date }) => Number(date.slice(5, 7)) === i + 1), row[2]) : record(list, row));
+                const best = !total && all ? all.date : total ? (extremeTotal(each.filter(found => found && !found.running), row[2]) || {}).date : null;
                 tr.append(el("th", total && year ? "Cumul" : row[0]), cell(all, row, "whole"), ...each.map(found => cell(found, row, found && found.date === best ? "best" : "")));
                 body.append(tr);
             });
@@ -97,9 +105,13 @@
     async function init() {
         const response = await fetch("../data/journaliers.csv", { cache: "no-cache" });
         if (!response.ok) throw new Error("Les bilans journaliers ne sont pas disponibles.");
-        const days = parse(await response.text()), years = [...new Set(days.map(day => day.date.slice(0, 4)))].reverse(), select = byId("year");
+        const days = parse(await response.text());
+        // bilan provisoire de la journée en cours ; absent, les journées terminées suffisent
+        const [current] = await fetch("../data/jour.csv", { cache: "no-cache" }).then(async answer => answer.ok ? parse(await answer.text()) : []).catch(() => []);
+        if (current && current.date > days[days.length - 1].date) days.push({ ...current, partial: true });
+        const years = [...new Set(days.map(day => day.date.slice(0, 4)))].reverse(), select = byId("year");
         select.replaceChildren(new Option("Toutes les années", ""), ...years.map(year => new Option(year, year)));
-        byId("status").textContent = `Du ${french(days[0].date)} au ${french(days[days.length - 1].date)}. Les relevés commencent mi-juin 2023 : de janvier à mai, il n'y a donc que ${years.length - 1} années.`;
+        byId("status").textContent = `Du ${french(days[0].date)} au ${french(days[days.length - 1].date)}${days[days.length - 1].partial ? " (journée en cours)" : ""}. Les relevés commencent mi-juin 2023 : de janvier à mai, l'année 2023 manque donc.`;
         select.addEventListener("change", () => show(days, select.value));
         show(days, "");
         fetch("../data/records.json", { cache: "no-cache" }).then(answer => answer.ok ? answer.json() : []).then(showRecent).catch(() => {}); // pas encore de fichier

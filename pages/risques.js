@@ -1,7 +1,7 @@
-// Risque de dépasser 0,1, 1 et 5 mm sur 24 h, V1.1.1 et V1.1.7 (data/previsions/risques-24h.json, scripts/forecast_v16.py) :
+// Risque de dépasser 0,1, 1 et 5 mm sur 24 h, V1.1.1 et V1.1.6 (data/previsions/risques-24h.json, scripts/forecast_v16.py) :
 // 2026 rejouée dans la page Essais, et test en vrai de janvier 2027 dans la page Double
 (() => {
-    const SVG_NS = "http://www.w3.org/2000/svg", VERSIONS = [["V1.1.1", "#ff8c1a"], ["V1.1.7", "#ff5252"]], byId = id => document.getElementById(id);
+    const SVG_NS = "http://www.w3.org/2000/svg", VERSIONS = [["V1.1.1", "#ff8c1a"], ["V1.1.6", "#ff5252"]], byId = id => document.getElementById(id);
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
     const svgEl = (tag, attrs, text) => { const node = document.createElementNS(SVG_NS, tag); Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, value)); if (text !== undefined) node.textContent = text; return node; };
     const num = (value, digits = 0) => value.toFixed(digits).replace(".", ",").replace(/^-(0(?:,0+)?)$/, "$1").replace("-", "−");
@@ -42,7 +42,7 @@
         const seasonName = name => { const [year, part] = name.split("-"); return part === "hiver" ? `Hiver ${year.slice(2)}-${Number(year.slice(2)) + 1}` : SEASONS[part]; };
         const keys = Object.keys(periodes).filter(name => name.includes("-")).sort((a, b) => order(a) - order(b)), months = keys.filter(name => /-\d\d$/.test(name)), seasons = keys.filter(name => !months.includes(name)), select = byId("risk-limit");
         const sure = seuils.filter((_, k) => periodes.total[k].fourchette[0] > 0), unsure = seuils.filter((_, k) => periodes.total[k].fourchette[0] <= 0 && periodes.total[k].fourchette[1] >= 0), list = limits => limits.map(limit => `${String(limit).replace(".", ",")} mm`).join(" et ");
-        byId("risk-verdict").textContent = [sure.length ? `La V1.1.7 est meilleure que la V1.1.1 pour ${list(sure)}.` : "", unsure.length ? `Pour ${list(unsure)}, on ne peut pas les départager.` : ""].join(" ");
+        byId("risk-verdict").textContent = [sure.length ? `La V1.1.6 est meilleure que la V1.1.1 pour ${list(sure)}.` : "", unsure.length ? `Pour ${list(unsure)}, on ne peut pas les départager.` : ""].join(" ");
         const names = VERSIONS.map(([name]) => name);
         fill(byId("risk-table"), ["Erreur de Brier", ...names, "Gain"], seuils.map((limit, k) => [label(limit), ...scores(periodes.total[k])]));
         fill(byId("risk-rates"), ["Risque moyen", "Observé", ...names], seuils.map((limit, k) => [label(limit), `${num(periodes.total[k].observe)} %`, ...periodes.total[k].annonce.map(value => `${num(value)} %`)]));
@@ -56,7 +56,7 @@
         };
         select.addEventListener("change", draw);
         draw();
-        byId("risk-note").textContent = `${periodes.total[0].n.toLocaleString("fr-FR")} prévisions, depuis le ${debut.split("-").reverse().join("/")} : avant, la V1.1.1 n'avait pas assez de prévisions passées pour faire ses scénarios. Sur un seul mois, la fourchette est large. De juillet à décembre, période qui n'a pas servi à régler la V1.1.7, le gain est de ${seuils.map((limit, k) => `${signed(periodes.fin[k].gain)} % pour ${list([limit])}`).join(", ")}.`;
+        byId("risk-note").textContent = `${periodes.total[0].n.toLocaleString("fr-FR")} prévisions, depuis le ${debut.split("-").reverse().join("/")} : avant, la V1.1.1 n'avait pas assez de prévisions passées pour faire ses scénarios. Sur un seul mois, la fourchette est large. De juillet à décembre, période qui n'a pas servi à régler la V1.1.6, le gain est de ${seuils.map((limit, k) => `${signed(periodes.fin[k].gain)} % pour ${list([limit])}`).join(", ")}.`;
     }
     // Page Double : les deux versions en vrai
     function drawLive({ seuils, direct }) {

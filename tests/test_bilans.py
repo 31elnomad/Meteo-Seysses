@@ -1,6 +1,9 @@
 """Records battus : bilans inventés. Lancer : python -m unittest tests.test_bilans"""
+import csv
+import tempfile
 import unittest
 from datetime import date, timedelta
+from pathlib import Path
 
 from scripts import bilans
 
@@ -43,6 +46,18 @@ class Records(unittest.TestCase):
         dry = {f"d2026_01_{day:02d}": {"pluie": 0.0} for day in range(1, 32)}
         self.assertEqual([r["date"] for r in self.found(date(2026, 1, 30), "2026-01-31", **dry)], [])  # mois pas fini
         self.assertEqual([(r["nom"], r["date"]) for r in self.found(date(2026, 1, 31), "2026-02-01", **dry)], [("Mois le plus sec", "2026-01-31")])
+
+
+class Journee(unittest.TestCase):
+    def test_ecriture_relue_avec_les_memes_colonnes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "jour.csv"
+            bilans.write(path, days(date(2027, 1, 1), date(2027, 1, 1)))
+            with path.open(newline="") as file:
+                reader = csv.DictReader(file)
+                rows = list(reader)
+        self.assertEqual(reader.fieldnames, bilans.FIELDS)
+        self.assertEqual([(row["date"], row["pluie"]) for row in rows], [("2027-01-01", "1.0")])
 
 
 if __name__ == "__main__":
