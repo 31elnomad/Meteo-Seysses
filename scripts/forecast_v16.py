@@ -18,7 +18,7 @@ import pandas as pd
 
 import essai_v12 as essai
 import forecast as fc
-from forecast_v15 import LATE, START, now_paris
+from forecast_v15 import END, LATE, MIN_DAYS, START, now_paris
 
 FOLDER, RESULT = fc.OUT / "v1-6", fc.OUT / "risques-24h.json"
 LIMITS = (0.1, 1, 5)  # mm en 24 h
@@ -96,8 +96,43 @@ def verify(chance, wet, blocks=None):
     return result
 
 
+def paired(own, new, wet, blocks=None):
+    """Compare deux risques sur les mêmes prévisions : baisse (%) de l'erreur de Brier de la V1.1.1 (own) à la V1.1.7 (new)."""
+    own, new, wet = (np.asarray(values, dtype=float) for values in (own, new, wet))
+    first, second = (own - wet) ** 2, (new - wet) ** 2
+    result = {"n": len(wet), "observe": round(100 * float(wet.mean()), 1), "annonce": [round(100 * float(v.mean()), 1) for v in (own, new)],
+              "brier": [round(float(v.mean()), 4) for v in (first, second)], "gain": round(100 * float(1 - second.sum() / first.sum()), 1) if first.sum() > 0 else None}
+    if blocks is not None and first.sum() > 0:
+        table = pd.DataFrame({"a": first, "b": second}).groupby(np.asarray(blocks)).sum().to_numpy()
+        draws = table[np.random.default_rng(1).integers(0, len(table), (1000, len(table)))].sum(axis=1)
+        draws = draws[draws[:, 0] > 0.05 * first.sum()]  # un mois sec peut donner un tirage presque sans erreur
+        result["fourchette"] = [round(float(v), 1) for v in np.percentile(100 * (1 - draws[:, 1] / draws[:, 0]), [2.5, 97.5])]
+    return result
+
+
+def own_replay(hourly, issues):
+    """Risques de la V1.1.1 rejoués, avec sa vraie méthode : les 25 scénarios de pluie tirés des prévisions passées (forecast.py).
+
+    NaN tant qu'il n'y a pas assez de prévisions passées, comme sur le site à l'époque (début 2026)."""
+    table = essai.archive(hourly)
+    predicted, observed, _ = fc.series(table, hourly, "Rain")
+    predicted, observed = (np.asarray(values, dtype=float).reshape(-1, fc.POINTS) for values in (predicted, observed))
+    emissions = pd.DatetimeIndex(table["emission"].to_numpy()[::fc.POINTS])
+    result = np.full((len(issues), len(LIMITS)), np.nan)
+    for i, issue in enumerate(issues):
+        gap = np.abs(emissions.hour.to_numpy() - issue.hour)
+        pool = (emissions + fc.POINTS * essai.HOUR <= issue) & (np.minimum(gap, 24 - gap) <= 3)
+        if not pool.any():
+            continue
+        members = fc.rain_scenarios(predicted[emissions.get_loc(issue)], predicted[pool], observed[pool], emissions[pool], np.zeros(fc.SCENARIOS))
+        if members is not None:
+            totals = members.round(1)[:HOURS].sum(axis=0)
+            result[i] = [np.mean(totals >= limit - MARGIN) for limit in LIMITS]
+    return result
+
+
 def replay(hourly):
-    """Rejoue toutes les émissions terminées de 2026, avec des régressions refaites au début de chaque mois."""
+    """Rejoue toutes les émissions terminées de 2026, avec des régressions refaites au début de chaque mois, et les compare à la V1.1.1."""
     issues = pd.DatetimeIndex(sorted(essai.archive(hourly)["emission"].unique()))
     issues = issues[issues < START]
     features = fc.base_features(hourly)
@@ -108,19 +143,36 @@ def replay(hourly):
     for name, chosen in (("annee", issues.month <= 12), ("debut", issues.month <= 6), ("fin", issues.month > 6)):
         chosen = np.asarray(chosen) & ~np.isnan(total)
         result[name] = [verify(chance[chosen, k], total[chosen] >= limit - MARGIN, weeks[chosen]) for k, limit in enumerate(LIMITS)]
+    # face à la V1.1.1, sur les émissions où elle a ses 25 scénarios
+    own = own_replay(hourly, issues)
+    both = ~np.isnan(own).any(axis=1) & ~np.isnan(total)
+    days = ((issues - START).days // 3).to_numpy()
+    groups = [("total", np.ones(len(issues), dtype=bool), weeks), ("fin", np.asarray(issues.month > 6), weeks)]
+    groups += [(name, np.array([fc.season_name(issue) == name for issue in issues]), weeks) for name in dict.fromkeys(fc.season_name(issue) for issue in issues)]
+    groups += [(f"2026-{month:02d}", np.asarray(issues.month == month), days) for month in range(1, 13)]
+    result["face_v11"] = {"debut": issues[both][0].strftime("%Y-%m-%d"), "periodes": {}}
+    for name, chosen, blocks in groups:
+        chosen = chosen & both
+        if chosen.sum() >= 100:  # moins de deux semaines : pas de score
+            result["face_v11"]["periodes"][name] = [paired(own[chosen, k], chance[chosen, k], total[chosen] >= limit - MARGIN, blocks[chosen]) for k, limit in enumerate(LIMITS)]
+    result["face_v11"]["fiabilite"] = [[verify(risk[both, k], total[both] >= limit - MARGIN, weeks[both])["classes"] for risk in (own, chance)] for k, limit in enumerate(LIMITS)]
     return result
 
 
 def live(hourly, issues):
-    """Vérifie les prévisions faites en vrai : V1.1.7 et V1.1.1, sur les mêmes émissions terminées."""
+    """Test en vrai de janvier 2027 : V1.1.1 et V1.1.7, sur les mêmes émissions terminées."""
+    issues = [issue for issue in issues if issue <= END]
     contents = [json.loads(path_of(issue).read_text()) for issue in issues]
     total = totals_after(hourly, pd.DatetimeIndex(issues))
-    done = [(content, value) for content, value in zip(contents, total) if not np.isnan(value) and content["v11"]]
-    result = {"emissions": len(issues), "terminees": len(done), "reconstituees": sum(content["reconstituee"] for content in contents), "seuils": []}
+    done = [(issue, content, value) for issue, content, value in zip(issues, contents, total) if not np.isnan(value) and content["v11"]]
+    result = {"debut": START.strftime("%Y-%m-%d"), "fin": END.strftime("%Y-%m-%d"), "prevues": len(pd.date_range(START, END, freq="3h")), "emissions": len(issues), "terminees": len(done),
+              "reconstituees": sum(content["reconstituee"] for content in contents), "seuils": []}
     if done:
+        days = [(issue - START).days for issue, _, _ in done]
+        blocks = [day // 3 for day in days] if len(set(days)) >= MIN_DAYS else None
         for k, limit in enumerate(LIMITS):
-            wet = [value >= limit - MARGIN for _, value in done]
-            result["seuils"].append({source: verify([content[source][k] / 100 for content, _ in done], wet) for source in ("v16", "v11")})
+            own, new = ([content[source][k] / 100 for _, content, _ in done] for source in ("v11", "v16"))
+            result["seuils"].append(paired(own, new, [value >= limit - MARGIN for _, _, value in done], blocks))
     return result
 
 
