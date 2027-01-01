@@ -25,6 +25,7 @@ import forecast as fc  # noqa: E402
 
 FOLDER = fc.OUT / "v1-5"
 START, END = pd.Timestamp("2027-01-01 00:00"), pd.Timestamp("2027-01-31 21:00")  # émissions comparées
+CHAINS = {"v15": fc.OUT / "v1-5", "v121": fc.OUT / "v1-2-1"}  # les deux chaînes en double : V1.1.6 et V1.2.1
 RESULT = fc.OUT / "comparaison-2027-01.json"
 LATE = pd.Timedelta(hours=2)  # calculée plus tard que cela après l'émission : prévision reconstituée
 MIN_DAYS = 7  # jours nécessaires avant de donner une fourchette
@@ -69,7 +70,7 @@ def scores(error):
 
 
 def compare(tables, hourly, now):
-    """Scores de la V1.1.1, de la V1.1.6 et des modèles sur les heures déjà observées ; tables : {source: toutes les prévisions}."""
+    """Scores de la V1.1.1, des chaînes en double et des modèles sur les heures déjà observées ; tables : {source: toutes les prévisions}."""
     first = tables["v11"]
     hours, leads = first["heure"], first["echeance"].to_numpy()
     days = [d.strftime("%Y-%m-%d") for d in pd.date_range(START.normalize(), min(now.normalize(), (END + pd.Timedelta(days=1)).normalize()))]
@@ -82,7 +83,7 @@ def compare(tables, hourly, now):
         for source, table in tables.items():
             predicted, observed, _ = fc.series(table, hourly, column)
             errors[source] = np.asarray(fc.wrap(predicted - observed) if column == fc.WIND_ANGLE else predicted - observed, dtype=float)
-        ours = {source: errors[source] for source in ("v11", "v15")}
+        ours = {source: errors[source] for source in ("v11", *CHAINS) if source in errors}
         entry = {"n": int((~np.isnan(ours["v11"])).sum()), "scores": {source: scores(error) for source, error in ours.items()},
                  "echeances": {source: [essai.rmse(error[leads == lead]) for lead in range(fc.POINTS)] for source, error in ours.items()},
                  "jours": {source: [essai.rmse(error[target == day]) for day in days] for source, error in ours.items()}}
@@ -90,8 +91,16 @@ def compare(tables, hourly, now):
             entry["gain"] = round(100 * (1 - entry["scores"]["v15"][0] / entry["scores"]["v11"][0]), 1)
             if enough:
                 entry["fourchette"] = essai.spread(ours["v11"], ours["v15"], blocks)
+        if "v121" in ours:
+            # la 2e chaîne, face à l'oper puis face à la V1.1.6, sur les heures que les deux prévisions couvrent
+            for name, reference in (("v121", "v11"), ("v121_v15", "v15")):
+                both = ~np.isnan(ours["v121"]) & ~np.isnan(ours[reference])
+                if both.any() and np.abs(ours[reference][both]).max() > 0:
+                    entry[f"gain_{name}"] = round(100 * (1 - essai.rmse(ours["v121"][both]) / essai.rmse(ours[reference][both])), 1)
+                    if enough:
+                        entry[f"fourchette_{name}"] = essai.spread(ours[reference][both], ours["v121"][both], blocks[both])
         common = np.all([~np.isnan(error) for error in errors.values()], axis=0)
-        if len(errors) == 4 and common.any():
+        if {"arome", "arpege"} <= set(errors) and common.any():
             entry["communes"] = {"n": int(common.sum()), **{source: essai.rmse(error[common]) for source, error in errors.items()}}
         result["variables"][column] = entry
     result["pluie"] = rain(tables, hourly)
@@ -113,8 +122,8 @@ def rain(tables, hourly):
             continue
         result["sources"][source] = {"n": int(known.sum()), "frequence": [round(100 * float((np.round(predicted[known], 1) >= limit).mean()), 1) for limit in (0.1, 0.5, 1)],
                                      "detection": essai.detection(predicted[known], observed[seen][known])}
-    chances = {"v11": tables["v15"]["RainChanceV11"].to_numpy(dtype=float)[seen], "v15": tables["v15"]["RainChance"].to_numpy(dtype=float)[seen]}
-    both = ~np.isnan(chances["v11"]) & ~np.isnan(chances["v15"])
+    chances = {"v11": tables["v15"]["RainChanceV11"].to_numpy(dtype=float)[seen], **{source: tables[source]["RainChance"].to_numpy(dtype=float)[seen] for source in CHAINS if source in tables}}
+    both = np.all([~np.isnan(chance) for chance in chances.values()], axis=0)
     if both.any():
         result["brier"] = {"n": int(both.sum()), **{source: round(float(((chance[both] / 100 - wet[both]) ** 2).mean()), 4) for source, chance in chances.items()},
                            "annonce": {source: round(float(chance[both].mean()), 1) for source, chance in chances.items()}, "observe": round(100 * float(wet[both].mean()), 1)}
@@ -130,7 +139,9 @@ def extremes(tables, hourly, finished):
     hours = tables["v11"].loc[chosen, "heure"]
     temperature, water = (hourly[key].reindex(hours).to_numpy().reshape(shape) for key in ("T", "R"))
     result = {"tmin": {}, "tmax": {}, "cumul": {}}
-    for source in ("v11", "v15"):
+    for source in ("v11", *CHAINS):
+        if source not in tables or tables[source].loc[chosen, "Temperature"].isna().any():
+            continue
         own, drops = (tables[source].loc[chosen, column].to_numpy(dtype=float).reshape(shape) for column in ("Temperature", "Rain"))
         result["tmin"][source] = scores(own.min(axis=1) - temperature.min(axis=1))
         result["tmax"][source] = scores(own.max(axis=1) - temperature.max(axis=1))
@@ -160,6 +171,13 @@ def write_comparison(hourly, issues, now):
     if used:
         keys = ["emission", "echeance"]
         tables = {"v11": own[own["emission"].isin(used)].reset_index(drop=True), "v15": other[other["emission"].isin(used)].reset_index(drop=True)}
+        # 2e chaîne (scripts/forecast_v121.py) ; une émission qu'elle n'a pas encore reste vide
+        paths = [path for path in (CHAINS["v121"] / fc.forecast_path(issue).relative_to(fc.OUT) for issue in issues) if path.exists()]
+        if paths:
+            second = read(paths)
+            content["v121"] = {"emissions": len(paths), "reconstituees": int((pd.to_datetime(second.groupby("emission")["calcul"].first()) - second.groupby("emission")["emission"].first() > LATE).sum())}
+            if second["emission"].isin(used).any():
+                tables["v121"] = tables["v11"][[*keys, "heure"]].merge(second.drop(columns="heure"), on=keys, how="left")
         for name, table in fc.load_nwp(used).items():
             tables[name] = tables["v11"][[*keys, "heure"]].merge(table.drop(columns="heure"), on=keys, how="left")
         content.update(compare(tables, past, now), extremes=extremes(tables, past, finished))

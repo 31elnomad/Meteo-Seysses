@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scores, double : V1.1.6 contre V1.1.1 | Météo Seysses</title>
+  <title>Scores, double : V1.1.6 et V1.2.1 | Météo Seysses</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
@@ -38,7 +38,7 @@
     @media (max-width: 480px) { table { font-size: 13px; } th, td { padding: 8px 4px; } }
     th:first-child { text-align: left; font-weight: 400; }
     [hidden] { display: none !important; }
-    @media (max-width: 480px) { #rates-t, #rates-r, #common { font-size: 11.5px; } #rates-t :is(th, td), #rates-r :is(th, td), #common :is(th, td) { padding: 7px 2px; } }
+    @media (max-width: 480px) { #rates-t, #rates-r, #common, #models, #gains { font-size: 11.5px; } #rates-t :is(th, td), #rates-r :is(th, td), #common :is(th, td), #models :is(th, td), #gains :is(th, td) { padding: 7px 2px; } }
     .choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0; }
     .choice button { padding: 8px 12px; background: #252b33; color: #cbd5df; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 14px; }
     .choice button[aria-pressed="true"] { border-color: #8ecbff; color: #8ecbff; background: #3a434d; } .choice button:disabled { opacity: .45; }
@@ -60,14 +60,16 @@
   </nav>
   <main>
     <p class="subpages"><a href="./scores-v1-1.html">Oper</a><a href="./comparaison.html" aria-current="page">Double</a><a href="./essai-v1-2.html">Essais</a></p>
-    <h1>Double : V1.1.6 contre V1.1.1</h1>
-    <p class="note">La V1.1.6 tourne en double de la V1.1.1, avec les mêmes relevés, et les deux sont jugées sur les mêmes heures. Comparaison du 1er au 31 janvier 2027 ; le 1er février, la meilleure passe en oper.</p>
+    <h1>Double : V1.1.6 et V1.2.1</h1>
+    <p class="note">Deux chaînes tournent en double de l'oper (V1.1.1), avec les mêmes relevés : la V1.1.6 et la V1.2.1. Toutes sont jugées sur les mêmes heures. Du 1er janvier 2027 à 0 h au 31 janvier à 21 h ; le 1er février, la meilleure passe en oper.</p>
     <div class="bar" role="img" aria-label="Avancement du mois"><span id="progress" style="width:0"></span></div>
     <p id="status" class="note" role="status">Chargement…</p>
     <div id="verdict"></div>
     <h2>Erreur par variable</h2>
-    <p class="note">RMSE, de 0 à 24 h : plus petit est meilleur. En vert : la meilleure des deux. Gain : baisse de l'erreur avec la V1.1.6.</p>
+    <p class="note">RMSE, de 0 à 24 h : plus petit est meilleur. En vert : la meilleure.</p>
     <div class="wrap"><table id="scores"></table></div>
+    <p class="note">Gain : baisse de l'erreur, et sa fourchette à partir de 7 jours. En vert : le gain est prouvé.</p>
+    <div class="wrap"><table id="gains"></table></div>
     <label>Variable <select id="variable"></select></label>
     <div id="charts" class="charts"></div>
     <h2>Pluie</h2>
@@ -95,14 +97,14 @@
     <p id="extremes-note" class="note"></p>
     <div class="wrap"><table id="extremes"></table></div>
     <h2>Face à AROME et ARPEGE</h2>
-    <p class="note">RMSE, sur les heures où les quatre prévisions existent. Pour le vent, AROME et ARPEGE prévoient en terrain dégagé et la station est abritée : la comparaison n'est pas juste pour eux.</p>
+    <p class="note">RMSE, sur les heures où toutes les prévisions existent. Pour le vent, AROME et ARPEGE prévoient en terrain dégagé et la station est abritée : la comparaison n'est pas juste pour eux.</p>
     <div class="wrap"><table id="models"></table></div>
     <h2>Comment lire cette page</h2>
     <p class="note" style="text-align:left">Une prévision compte dès que 3 de ses heures sont observées, pour ces heures seulement : l'étoile * le signale. Les premières heures étant plus faciles à prévoir, les scores bougent beaucoup au début.<br><br>
-      La <strong>fourchette</strong> (à partir de 7 jours) dit entre quelles valeurs se trouve sans doute le vrai gain. Si elle contient zéro, on ne peut pas départager les deux versions.<br><br>
-      Un mois d'hiver ne dit rien de l'été : sur 2026 rejouée, le gain sur la température allait de 6 % en mars à 27 % en juillet. Le détail des deux versions est dans la page <a href="./methode.html#versions" style="color:#8ecbff">Méthode</a>.</p>
+      La <strong>fourchette</strong> (à partir de 7 jours) dit entre quelles valeurs se trouve sans doute le vrai gain. Si elle contient zéro, on ne peut pas départager les deux versions. La quantité de pluie de la V1.2.1 est celle de la V1.1.6. Risques de pluie sur 24 h et scénarios : V1.1.6 seulement, la V1.2.1 n'en a pas.<br><br>
+      Un mois d'hiver ne dit rien de l'été : sur 2026 rejouée, le gain sur la température allait de 6 % en mars à 27 % en juillet. Le détail des versions est dans la page <a href="./methode.html#versions" style="color:#8ecbff">Méthode</a>.</p>
   </main>
-  <script src="./comparaison.js?v=5"></script>
+  <script src="./comparaison.js?v=6"></script>
   <script src="./risques.js?v=6"></script>
   <script src="./membres.js?v=2"></script>
   <script src="./agrandir.js?v=1"></script>
