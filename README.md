@@ -12,7 +12,7 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 |---|---|---|
 | Accueil | Derniers relevés | `index.html` |
 | Observations, relevés | Graphiques par jour, mois, année ou dates libres | `pages/graphiques.html`, `graphiques.js` |
-| Scores, essais V1.2 à V1.4 | V1.1 comparée à quatre versions avec le soleil, la saison et le réseau, sur 2026 rejouée : scores par mois et par saison, taux d'occurrence des températures et de la pluie | `pages/essai-v1-2.html`, `essai-v1-2.js`, `scripts/essai_v12.py` |
+| Scores, essais V1.2 à V1.5 | V1.1 comparée à cinq essais (soleil, saison, réseau, pluie en deux étapes), à AROME et à ARPEGE, sur 2026 rejouée : scores par mois et par saison, taux d'occurrence des températures et de la pluie | `pages/essai-v1-2.html`, `essai-v1-2.js`, `scripts/essai_v12.py` |
 | Observations, records | Records de chaque paramètre, par mois et par année | `pages/records.html`, `records.js` |
 | Observations, capteurs | État des capteurs, alertes, écart avec AROME | `pages/capteurs.html`, `controle.js` |
 | Prévision, résumé | Prochaines 24 h, avec pictogrammes et risques | `pages/resume.html`, `resume.js` |
