@@ -194,6 +194,7 @@ function showMembers(sources, arome, seen) {
     document.getElementById("source").replaceChildren(...sources.map(({ key, label, color }) => {
         const button = el("button", label);
         button.type = "button";
+        button.dataset.version = label;
         button.style.setProperty("--c", color);
         button.setAttribute("aria-pressed", String(key === source.key));
         button.onclick = () => { chosenKey = key; try { localStorage.setItem("membres", key); } catch { /* choix non gardé */ } showMembers(sources, arome, seen); document.querySelector(`#source button[aria-pressed="true"]`).focus({ preventScroll: true }); };
@@ -334,7 +335,9 @@ function ownPeriod(own, from, to) {
     if (!rows.length) return "";
     const box = el("span", undefined, "mine"), temps = rows.map(row => row.Temperature), low = num(Math.min(...temps)), high = num(Math.max(...temps));
     const rain = rows.reduce((sum, row) => sum + (row.Rain || 0), 0), gusts = rows.map(row => row.GustStrength).filter(Number.isFinite), last = rows[rows.length - 1].t + HOUR;
-    box.append(el("span", last < to ? `V1.1.1 (jusqu'à ${hourText(last)})` : "V1.1.1"), el("strong", low === high ? `${low}°` : `${low} à ${high}°`),
+    const name = el("span", last < to ? `V1.1.1 (jusqu'à ${hourText(last)})` : "V1.1.1");
+    name.dataset.version = "V1.1.1"; // pages/oper.js ajoute « · oper » à la version en service
+    box.append(name, el("strong", low === high ? `${low}°` : `${low} à ${high}°`),
         el("span", rain >= 0.1 ? `Pluie ${num(rain, 1)} mm` : "Sec"));
     if (rows.every(row => row.members)) {
         // comme pour PE-AROME : la plus forte part de scénarios avec au moins 0,2 mm en 3 h
@@ -387,6 +390,7 @@ function periods({ hours }, ensemble, own, second) {
             const red = el("span", undefined, style);
             red.append(el("span", `${label}${last < to ? ` (jusqu'à ${hourText(last)})` : ""}`), el("strong", a === b ? `${a}°` : `${a} à ${b}°`), el("span", amount >= 0.05 ? `Pluie ${num(amount, 1)} mm` : "Sec"),
                 el("span", `Risque de pluie : ${Math.max(...rows.map(row => row.RainChance))} %`, "chance"), el("span", `Rafales ${num(Math.max(...rows.map(row => row.GustStrength)))} km/h`));
+            red.firstChild.dataset.version = label;
             card.append(red);
         });
         return card;
