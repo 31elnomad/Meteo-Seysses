@@ -19,7 +19,7 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 | Scores | Erreurs des prévisions passées | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
 | Méthode | Tout ce qui est calculé, expliqué | `pages/methode.html` |
 
-Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soit l'appareil) et `pages/alerte.js` (bandeaux « Données en retard », « Capteur à vérifier » et « Record battu »).
+Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soit l'appareil) et `pages/alerte.js` (bandeaux « Données en retard », « Capteur à vérifier » et « Record battu »). `pages/agrandir.js` ajoute le bouton qui met un graphique en plein écran.
 
 ## Les prévisions
 

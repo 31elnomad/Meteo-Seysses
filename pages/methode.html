@@ -80,6 +80,7 @@
     <h2 id="resume-page">La page Résumé</h2>
     <p>Elle couvre les 24 h qui suivent l'heure actuelle. Le <strong>pictogramme</strong>, la pluie et le vent viennent du dernier réseau AROME archivé : le ciel est choisi d'après la couverture nuageuse, et la pluie s'affiche à partir de 0,1 mm dans l'heure (faible sous 1 mm, forte à partir de 4 mm). Avec un ciel qui n'est pas couvert, on parle d'averse. La pluie de la V1.1 est ajoutée en orange, avec son total. L'orage et le brouillard suivent le code de temps d'Open-Meteo, la neige sa quantité prévue.</p>
     <p>Les <strong>périodes</strong> vont de 22 h à 6 h (nuit), 6 à 12 h, 12 à 18 h et 18 à 22 h. Le pictogramme est celui de l'heure la plus pluvieuse s'il pleut assez, sinon le temps le plus fréquent. Le risque de pluie est le plus fort des tranches de 3 h de la période. En <strong>orange</strong>, les valeurs de la V1.1 : elle part toutes les 3 h et ne couvre donc pas toujours la dernière période en entier ; l'heure de fin est alors indiquée. Son risque de pluie suit la même règle que celui de PE-AROME (part des 25 scénarios avec au moins 0,2 mm en 3 h, la plus forte de la période) ; dans la bande heure par heure, c'est la part des scénarios avec au moins 0,1 mm dans l'heure. Elle ne prévoit pas les nuages, donc pas de pictogramme.</p>
+    <p>Dans <strong>Évolution</strong>, le violet contient 8 scénarios de PE-AROME sur 10. Pour la pluie, c'est l'intensité moyenne de chaque tranche de 3 h, avec un trait pour la médiane ; pour la direction, un trait par scénario.</p>
     <p>Les <strong>risques</strong> sont la part des 25 scénarios de PE-AROME qui dépassent le seuil sur la période, à côté de celle des 25 scénarios de la V1.1. La pluie est le total des tranches de 3 h complètes pour PE-AROME, et des heures restantes de la prévision pour la V1.1. PE-AROME ne donne la température que toutes les 3 h, donc un minimum ou un maximum bref peut lui échapper. Les minimums et maximums portent sur ces 24 h, pas sur la journée climatologique. Les probabilités de PE-AROME n'ont pas encore été vérifiées avec la station.</p>
 
     <h2 id="alerte-donnees">Le bandeau « Données en retard »</h2>
@@ -308,18 +309,20 @@
       <tr><th>Réseaux</th><td>3, 9, 15 et 21 h UTC, soit 4 par jour</td></tr>
       <tr><th>Délai retenu</th><td>5 h : on prend le dernier réseau parti au moins 5 h avant l'émission</td></tr>
       <tr><th>Échéances</th><td>de 6 à 36 h après le départ, toutes les 3 h</td></tr>
-      <tr><th>Variables</th><td>température, humidité, pression, vent moyen, direction, pluie (cumul sur 3 h) ; pas les rafales</td></tr>
+      <tr><th>Variables</th><td>température, humidité, pression, vent moyen, direction, pluie (cumul sur 3 h), rafales (la plus forte de l'heure qui précède ; depuis janvier 2027)</td></tr>
       <tr><th>Récupération</th><td>API de Météo-France, avec une clé personnelle gardée secrète dans GitHub</td></tr>
       <tr><th>Quand</th><td>à partir de 1 h 10, 7 h 10, 13 h 10 et 19 h 10 UTC (<code>ensembles.yml</code>)</td></tr>
-      <tr><th>Durée</th><td>environ 1 h par réseau : chaque valeur demande un appel, soit 1&nbsp;650 appels, et le service en accepte une cinquantaine par minute</td></tr>
+      <tr><th>Durée</th><td>environ 1 h 15 par réseau : chaque valeur demande un appel, soit 2&nbsp;200 appels, et le service en accepte une cinquantaine par minute</td></tr>
       <tr><th>Script</th><td><code>scripts/ensembles.py</code></td></tr>
       <tr><th>Fichiers</th><td><code>data/modeles/pe-arome/</code></td></tr>
     </table>
     <h3>Lire les graphiques</h3>
     <ul>
-      <li><strong>Dégradé violet</strong> (température, humidité, pression, vent moyen) : la courbe est la médiane des scénarios. La bande la plus pâle va du scénario le plus bas au plus haut, les suivantes contiennent 80 %, 60 %, 40 % puis 20 % des scénarios.</li>
+      <li><strong>Dégradé violet</strong> (température, humidité, pression, vent moyen, rafales, pluie cumulée) : la courbe est la médiane des scénarios. La bande la plus pâle va du scénario le plus bas au plus haut, les suivantes contiennent 80 %, 60 %, 40 % puis 20 % des scénarios.</li>
       <li><strong>Boîtes à moustaches</strong> : la boîte contient la moitié des scénarios, le trait est la médiane, les moustaches vont jusqu'aux extrêmes.</li>
       <li><strong>Pluie</strong> : le pourcentage est la part des scénarios avec au moins 0,2 mm en 3 h.</li>
+      <li><strong>Pluie cumulée</strong> : la pluie de chaque scénario est additionnée depuis le début. Pour PE-AROME, seules les tranches de 3 h entières comptent : le cumul peut donc commencer une ou deux heures après l'émission.</li>
+      <li><strong>Rafales</strong> : seule l'heure avant chaque échéance est connue, soit une heure sur trois ; un pic entre deux points n'apparaît pas.</li>
       <li><strong>Direction</strong> : un trait par scénario, du centre vers où va le vent. Un éventail large montre une direction incertaine.</li>
     </ul>
     <p>Contrairement à la marge d'erreur de la V1.1, ces scénarios ne sont pas réglés sur les observations de la station : rien ne garantit qu'ils contiennent l'observation 8 fois sur 10. Les probabilités de pluie n'ont pas encore été vérifiées avec la station.</p>
@@ -396,5 +399,6 @@
     <p><strong>Journée par journée.</strong> En bas de la page Prévision, cette section montre pour une date tous les réseaux enregistrés de chaque modèle. « Comparer » trace un réseau par modèle : pour V1.1, AROME, ARPEGE et PE-AROME (médiane), ce qui était disponible à la première émission du jour, en général 0 h ; pour AROME-PI, le réseau le plus récent à chaque instant. Les courbes d'AROME et d'ARPEGE commencent à la première émission de la V1.1 qui les utilise. L'erreur moyenne porte sur les heures communes à la V1.1, AROME et ARPEGE.</p>
     <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule toutes les 3 heures ; les déclenchements manqués sont rattrapés. Les scores ne portent que sur les prévisions <strong>terminées</strong>, c'est-à-dire dont les 24 heures sont passées et observées : toutes les échéances sont ainsi évaluées sur le même échantillon. Une prévision en cours n'entre dans les scores qu'une fois sa dernière échéance observée ; la page Scores détaille aussi chaque prévision terminée. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
   </main>
+  <script src="./agrandir.js?v=1"></script>
 </body>
 </html>

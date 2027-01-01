@@ -123,9 +123,15 @@
         });
         canvas.addEventListener("click", event => {
             const area = canvas.getBoundingClientRect();
-            const col = Math.min(columns - 1, Math.floor((event.clientX - area.left) / width));
-            const lead = LEADS - 1 - Math.floor((event.clientY - area.top) / ROW);
-            if (lead >= 0 && lead < LEADS) detailEl.textContent = detail(col, lead);
+            const col = Math.min(columns - 1, Math.floor((event.clientX - area.left) / area.width * total / width));
+            const lead = LEADS - 1 - Math.floor((event.clientY - area.top) / area.height * (height + AXIS) / ROW);
+            if (lead < 0 || lead >= LEADS) return;
+            detailEl.textContent = detail(col, lead);
+            if (box.closest("dialog")) { // agrandie : le détail de la page est caché, on l'écrit sous la matrice
+                let note = box.querySelector(".zoom-note");
+                if (!note) { note = document.createElement("p"); note.className = "note zoom-note"; box.append(note); }
+                note.textContent = detailEl.textContent;
+            }
         });
     }
 

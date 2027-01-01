@@ -34,7 +34,7 @@ jobs:
           T=$(( $(date -u +%s) - 4 * 3600 - 600 ))                      # publié environ 4 h après son départ
           T=$(( (T - 10800) / 21600 * 21600 + 10800 ))                   # réseaux de 3, 9, 15 et 21 h UTC
           F="data/modeles/pe-arome/$(date -u -d @$T '+%Y/%m/%Y-%m-%d_%H')Z.json"
-          if [ -f "$F" ] && grep -q '"Pressure"' "$F"; then echo "$F : complet"; exit 0; fi   # la pression est téléchargée en dernier
+          if [ -f "$F" ] && grep -q '"GustStrength"' "$F" && grep -q '"Pressure"' "$F"; then echo "$F : complet"; exit 0; fi   # la pression est téléchargée en dernier
           # un téléchargement dure environ 1 h : on n'en lance pas un second
           BUSY=$(gh api "repos/${{ github.repository }}/actions/workflows/ensembles.yml/runs?status=in_progress&per_page=20" \
             --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select((now - (.run_started_at | fromdate)) > 120)] | length")
