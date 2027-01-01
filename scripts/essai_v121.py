@@ -109,18 +109,27 @@ def batches(issues):
 
 
 # --- méthode 2 : arbre boosté ---
-def tree(hourly, now, issues, key):
-    """Prévisions de l'arbre boosté : émissions x échéances. Il prévoit l'écart à la dernière valeur, ou la valeur pour U et V."""
+def tree_model(hourly, now, key, last, examples=None):
+    """Apprend l'arbre d'un paramètre sur ce qui était observé à l'heure numéro `last`. Il prévoit l'écart à la dernière valeur, ou la valeur pour U et V."""
     import lightgbm as lgb
     wind = key in fc.WIND_COMPONENTS
-    x, y, start, target = rows(hourly, now, np.arange(FIRST, len(hourly), 2), key)
-    out = np.empty((len(issues), LEADS))
+    x, y, start, target = examples or rows(hourly, now, np.arange(FIRST, len(hourly), 2), key)
+    past = (target <= last) & ~np.isnan(y) & ~np.isnan(start)
+    return lgb.train(TREES, lgb.Dataset(x[past], y[past] - (0 if wind else start[past])), 200 if wind else 300)
+
+
+def tree_predict(model, hourly, now, position, key):
+    """Applique un arbre appris : départs x échéances."""
+    wanted, _, base, _ = rows(hourly, now, position, key)
+    return (model.predict(wanted) + (0 if key in fc.WIND_COMPONENTS else base)).reshape(LEADS, -1).T
+
+
+def tree(hourly, now, issues, key):
+    """Prévisions de l'arbre boosté : émissions x échéances."""
+    examples, out = rows(hourly, now, np.arange(FIRST, len(hourly), 2), key), np.empty((len(issues), LEADS))
     for mine in batches(issues):
         position = hourly.index.get_indexer(issues[mine] - HOUR)
-        past = (target <= position[0]) & ~np.isnan(y) & ~np.isnan(start)
-        model = lgb.train(TREES, lgb.Dataset(x[past], y[past] - (0 if wind else start[past])), 200 if wind else 300)
-        wanted, _, base, _ = rows(hourly, now, position, key)
-        out[mine] = (model.predict(wanted) + (0 if wind else base)).reshape(LEADS, -1).T
+        out[mine] = tree_predict(tree_model(hourly, now, key, position[0], examples), hourly, now, position, key)
     return out
 
 
@@ -143,8 +152,8 @@ def sequence(hourly, now, position):
     return np.column_stack(columns).astype("float32")
 
 
-def fit_network(x, y, wanted, seed, drop, decay):
-    """Apprend un réseau sur les exemples x -> y (paramètres x échéances), et l'applique à `wanted`."""
+def train_network(x, y, seed, drop, decay):
+    """Apprend un réseau sur les exemples x -> y (paramètres x échéances) ; renvoie ses poids, à donner à apply_network."""
     import torch
     from torch import nn
     torch.manual_seed(seed)
@@ -179,33 +188,59 @@ def fit_network(x, y, wanted, seed, drop, decay):
             (((gap * gap) * present[chosen]).sum() / present[chosen].sum()).backward()
             optimizer.step()
             speed.step()
-    network.eval()
-    with torch.no_grad():
-        return network(ready(wanted)).numpy() * scale + shift
+    weights = {name.replace(".", "_"): value.detach().numpy() for name, value in network.named_parameters()}
+    return {"center": center, "width": width, "shift": shift, "scale": scale, **weights}
+
+
+def apply_network(weights, wanted):
+    """Applique un réseau appris, avec numpy seul. Une valeur manquante est remplacée par sa moyenne."""
+    x = np.clip((np.where(np.isnan(wanted), weights["center"], wanted) - weights["center"]) / weights["width"], -5, 5)
+    values = x
+    for layer in (0, 3, 6):
+        values = values @ weights[f"deep_{layer}_weight"].T + weights[f"deep_{layer}_bias"]
+        if layer < 6:
+            values = values / (1 + np.exp(-values))  # SiLU
+    values = values + x @ weights["direct_weight"].T + weights["direct_bias"]
+    return values.reshape(-1, *weights["shift"].shape) * weights["scale"] + weights["shift"]
+
+
+def network_examples(hourly, now):
+    """Exemples du réseau : numéro de l'heure, variables, et écarts à la dernière valeur (paramètres x échéances)."""
+    position, count, filled = np.arange(FIRST, len(hourly)), len(hourly), hourly.ffill(limit=6)
+    target = position[:, None] + 1 + np.arange(LEADS)
+    y = np.stack([np.where(target < count, hourly[key].to_numpy()[np.clip(target, 0, count - 1)], np.nan) - filled[key].to_numpy()[position][:, None] for key in COLUMNS], axis=1).astype("float32")
+    return position, sequence(hourly, now, position), y
+
+
+def train_networks(examples, last, drop, decay):
+    """4 réseaux appris sur ce qui était observé à l'heure numéro `last`."""
+    position, x, y = examples
+    past = (position + LEADS <= last) & ~np.isnan(x).any(axis=1)
+    return [train_network(x[past], y[past], seed, drop, decay) for seed in range(4)]
+
+
+def network_predict(networks, hourly, now, position):
+    """Moyenne des réseaux : {paramètre : départs x échéances}."""
+    wanted, filled = sequence(hourly, now, position), hourly.ffill(limit=6)
+    found = np.mean([apply_network(weights, wanted) for weights in networks], axis=0)
+    return {key: found[:, k] + filled[key].to_numpy()[position][:, None] for k, key in enumerate(COLUMNS)}
 
 
 def network(hourly, now, issues, drop, decay):
     """Prévisions moyennes de 4 réseaux : {paramètre : émissions x échéances}."""
-    position, count = np.arange(FIRST, len(hourly)), len(hourly)
-    x, filled = sequence(hourly, now, position), hourly.ffill(limit=6)
-    target = position[:, None] + 1 + np.arange(LEADS)
-    y = np.stack([np.where(target < count, hourly[key].to_numpy()[np.clip(target, 0, count - 1)], np.nan) - filled[key].to_numpy()[position][:, None] for key in COLUMNS], axis=1).astype("float32")
-    out = {key: np.empty((len(issues), LEADS)) for key in COLUMNS}
+    examples, out = network_examples(hourly, now), {key: np.empty((len(issues), LEADS)) for key in COLUMNS}
     for mine in batches(issues):
         here = hourly.index.get_indexer(issues[mine] - HOUR)
-        past = (position + LEADS <= here[0]) & ~np.isnan(x).any(axis=1)
-        wanted = sequence(hourly, now, here)
-        wanted = np.where(np.isnan(wanted), x[past].mean(axis=0), wanted)
-        found = np.mean([fit_network(x[past], y[past], wanted, seed, drop, decay) for seed in range(4)], axis=0)
-        for k, key in enumerate(COLUMNS):
-            out[key][mine] = found[:, k] + filled[key].to_numpy()[here][:, None]
+        for key, values in network_predict(train_networks(examples, here[0], drop, decay), hourly, now, here).items():
+            out[key][mine] = values
     return out
 
 
 # --- pluie des deux premières heures : relevés par 10 minutes ---
 def ten_minutes(index):
     """Variables de la dernière heure et demie, par 10 minutes, pour chaque heure de `index` (jusqu'à la fin de l'heure)."""
-    frames = [pd.read_csv(path).rename(columns=fc.LEGACY) for path in sorted(fc.DATA.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv")) if path.stat().st_size]
+    frames = [pd.read_csv(path).rename(columns=fc.LEGACY) for path in sorted(fc.DATA.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))
+              if path.stat().st_size and path.stem >= index[0].strftime("%Y-%m-%d")]
     names = {"T": ("Temperature", "mean"), "H": ("Humidity", "mean"), "P": ("Pressure", "mean"), "W": ("WindStrength", "mean"), "G": ("GustStrength", "max"), "R": ("Rain", "sum")}
     raw = pd.concat([frame.reindex(columns=["heure", *(column for column, _ in names.values())]) for frame in frames if "heure" in frame.columns and len(frame)], ignore_index=True)
     raw["slot"] = pd.to_datetime(raw["heure"].astype(str).str.slice(0, 19), errors="coerce").dt.floor("10min")
@@ -232,21 +267,30 @@ def recent(table):
     return out.set_axis(out.index.floor("h"))
 
 
-def near_rain(hourly, now, issues):
-    """Risque de pluie (0 à 1) des premières échéances : émissions x NEAR_LEADS. Réappris tous les deux mois."""
-    import lightgbm as lgb
+def rain_inputs(hourly, now):
+    """Variables du risque de pluie des premières heures."""
     index = hourly.index
-    x = np.column_stack([now.to_numpy(), ten_minutes(index).to_numpy(), index.hour, index.dayofyear, essai.sun(index)[3]])
+    return np.column_stack([now.to_numpy(), ten_minutes(index).to_numpy(), index.hour, index.dayofyear, essai.sun(index)[3]])
+
+
+def rain_models(hourly, x, last, lead):
+    """Deux arbres pour une échéance, appris sur ce qui était observé à l'heure numéro `last`."""
+    import lightgbm as lgb
     rain = hourly["R"].to_numpy()
     wet = np.where(np.isnan(rain), np.nan, np.round(rain, 1) >= essai.WET)
-    position, group = index.get_indexer(issues - HOUR), (issues.month - 1) // 2
+    past = np.arange(FIRST, last - lead)
+    past = past[~np.isnan(wet[past + lead + 1])]
+    return [lgb.train({**RAIN_TREES, "seed": seed}, lgb.Dataset(x[past], wet[past + lead + 1]), 150) for seed in (0, 1)]
+
+
+def near_rain(hourly, now, issues):
+    """Risque de pluie (0 à 1) des premières échéances : émissions x NEAR_LEADS. Réappris tous les deux mois."""
+    x, position, group = rain_inputs(hourly, now), hourly.index.get_indexer(issues - HOUR), (issues.month - 1) // 2
     out = np.empty((len(issues), NEAR_LEADS))
     for lead in range(NEAR_LEADS):
         for value in np.unique(group):
             mine = np.flatnonzero(group == value)
-            past = np.arange(FIRST, position[mine[0]] - lead)
-            past = past[~np.isnan(wet[past + lead + 1])]
-            out[mine, lead] = np.mean([lgb.train({**RAIN_TREES, "seed": seed}, lgb.Dataset(x[past], wet[past + lead + 1]), 150).predict(x[position[mine]]) for seed in (0, 1)], axis=0)
+            out[mine, lead] = np.mean([model.predict(x[position[mine]]) for model in rain_models(hourly, x, position[mine[0]], lead)], axis=0)
     return out
 
 

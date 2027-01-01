@@ -1,7 +1,8 @@
-// Page V1.1.1 / V1.1.6 : onglet « Double », les deux versions en parallèle sur janvier 2027 (data/previsions/comparaison-2027-01.json, scripts/forecast_v15.py)
+// Onglet « Double » : l'oper (V1.1.1) et les deux chaînes en double, V1.1.6 et V1.2.1, sur janvier 2027
+// (data/previsions/comparaison-2027-01.json, scripts/forecast_v15.py et forecast_v121.py)
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", byId = id => document.getElementById(id);
-    const OURS = [["v11", "V1.1.1", "#ff8c1a"], ["v15", "V1.1.6", "#ff5252"]], ALL = [...OURS, ["arome", "AROME", "#4da3ff"], ["arpege", "ARPEGE", "#40e0b0"]];
+    let OURS = [["v11", "V1.1.1", "#ff8c1a"], ["v15", "V1.1.6", "#ff5252"], ["v121", "V1.2.1", "#c6ff4a"]], ALL = [...OURS, ["arome", "AROME", "#4da3ff"], ["arpege", "ARPEGE", "#40e0b0"]];
     const VARIABLES = { Temperature: ["Température", "°C", 2], Humidity: ["Humidité", "%", 1], Pressure: ["Pression", "hPa", 2], WindStrength: ["Vent moyen", "km/h", 2], GustStrength: ["Rafales", "km/h", 1], WindAngle: ["Direction du vent", "°", 0], Rain: ["Pluie horaire", "mm", 3] };
     // Crée un élément HTML : balise, texte et classe CSS facultatifs
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
@@ -21,7 +22,7 @@
     // Cellules : la plus petite valeur en vert, sauf si toutes sont égales
     const cells = (values, digits, show = value => num(value, digits)) => { const texts = values.map(value => num(value, digits)), best = num(Math.min(...values.filter(Number.isFinite)), digits); return values.map((value, i) => ({ text: show(value, i), best: texts[i] === best && texts.some(text => text !== best) })); };
 
-    // Courbes V1.1.1 et V1.1.6 ; une valeur seule est un point
+    // Courbes de l'oper et des chaînes en double ; une valeur seule est un point
     function lineChart(title, note, lists, labels, unit) {
         const width = 420, height = 230, margin = { top: 12, right: 20, bottom: 28, left: 46 }, values = lists.flat().filter(Number.isFinite), count = labels.length;
         const top = Math.max(...values, 0.01), power = 10 ** Math.floor(Math.log10(top / 4)), step = [1, 2, 5, 10].find(k => k * power * 4 >= top * 0.999) * power, hi = Math.ceil(top / step - 1e-9) * step, digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
@@ -43,12 +44,14 @@
     // Conclusion : seulement si la fourchette ne contient pas zéro
     function verdict(data) {
         const box = el("div", undefined, "verdict"), entries = Object.entries(VARIABLES).map(([key, [name]]) => [name.toLowerCase(), data.variables[key]]), ranged = entries.filter(([, entry]) => entry.fourchette);
+        // Duels : titre, suffixe des résultats dans le fichier, les deux versions
+        const duels = [["V1.1.6 contre l'oper", "", "V1.1.6", "V1.1.1"], ["V1.2.1 contre l'oper", "_v121", "V1.2.1", "V1.1.1"], ["V1.2.1 contre V1.1.6", "_v121_v15", "V1.2.1", "V1.1.6"]].filter(([, key]) => ranged.some(([, entry]) => entry[`fourchette${key}`]));
         const say = (title, text) => { const line = el("p"); line.append(el("strong", title), text); box.append(line); };
         if (!ranged.length) { say("Trop tôt pour conclure. ", "Il faut au moins 7 jours de prévisions. Les chiffres ci-dessous sont provisoires."); return box; }
-        const list = test => ranged.filter(([, entry]) => test(entry.fourchette)).map(([name, entry]) => `${name} ${signed(entry.gain)} %`).join(", ");
-        say("V1.1.6 meilleure : ", `${list(([low]) => low > 0) || "sur aucune variable pour l'instant"}.`);
-        say("V1.1.1 meilleure : ", `${list(([, high]) => high < 0) || "sur aucune variable"}.`);
-        say("Pas de différence nette : ", `${list(([low, high]) => low <= 0 && high >= 0) || "aucune variable"}.`);
+        duels.forEach(([title, key, first, second]) => {
+            const list = test => ranged.filter(([, entry]) => entry[`fourchette${key}`] && test(entry[`fourchette${key}`])).map(([name, entry]) => `${name} ${signed(entry[`gain${key}`])} %`).join(", "), better = list(([low]) => low > 0), worse = list(([, high]) => high < 0), even = list(([low, high]) => low <= 0 && high >= 0);
+            say(`${title} : `, [better ? `${first} meilleure pour ${better}.` : `${first} meilleure sur aucune variable pour l'instant.`, worse ? `${second} meilleure pour ${worse}.` : "", even ? `Pas de différence nette : ${even}.` : ""].filter(Boolean).join(" "));
+        });
         return box;
     }
     // Pluie : fréquence, pluies trouvées, fausses alertes et qualité de la probabilité
@@ -62,7 +65,7 @@
             const { brier } = pluie, second = el("div", undefined, "wrap"), inner = el("table");
             second.append(inner);
             fill(inner, ["Risque de pluie", ...OURS.map(([, name]) => name)], [["Annoncé en moyenne", ...OURS.map(([source]) => `${num(brier.annonce[source])} %`)], ["Score de Brier", ...cells(OURS.map(([source]) => brier[source]), 3)]]);
-            nodes.push(second, el("p", `Observé en moyenne : ${num(brier.observe)} %. Score de Brier : erreur moyenne de la probabilité, au carré ; 0 serait parfait. Pour la V1.1.1, le risque est la part de ses 25 scénarios où il pleut.`, "note"));
+            nodes.push(second, el("p", `Observé en moyenne : ${num(brier.observe)} %. Score de Brier : erreur moyenne de la probabilité, au carré ; 0 serait parfait. Pour la V1.1.1, le risque est la part de ses 25 scénarios où il pleut. La V1.2.1 ne change que le risque des deux premières heures.`, "note"));
         }
         return nodes;
     }
@@ -71,15 +74,21 @@
         const answer = await fetch("../data/previsions/comparaison-2027-01.json", { cache: "no-cache" });
         if (!answer.ok) throw new Error("Comparaison indisponible.");
         const data = await answer.json(), [day, hour] = data.fait.split(" ");
+        if (!data.variables?.Temperature.scores.v121) [OURS, ALL] = [OURS, ALL].map(list => list.filter(([source]) => source !== "v121")); // 2e chaîne pas encore calculée
         byId("progress").style.width = `${Math.max(1, 100 * data.terminees / data.prevues)}%`;
-        byId("status").textContent = `${plural(data.terminees, "prévision")} terminée${data.terminees > 1 ? "s" : ""} sur ${data.prevues}${data.en_cours ? `, et ${data.en_cours} en cours *` : ""}. Mis à jour le ${day.split("-").reverse().join("/")} à ${hour}.${data.reconstituees ? ` ${plural(data.reconstituees, "prévision")} V1.1.6 calculée${data.reconstituees > 1 ? "s" : ""} après coup, avec les seuls relevés connus à l'émission.` : ""}`;
+        byId("status").textContent = `${plural(data.terminees, "prévision")} terminée${data.terminees > 1 ? "s" : ""} sur ${data.prevues}${data.en_cours ? `, et ${data.en_cours} en cours *` : ""}. Mis à jour le ${day.split("-").reverse().join("/")} à ${hour}.${data.reconstituees ? ` ${plural(data.reconstituees, "prévision")} V1.1.6 calculée${data.reconstituees > 1 ? "s" : ""} après coup, avec les seuls relevés connus à l'émission.` : ""}${data.v121?.reconstituees ? ` Même chose pour ${data.v121.reconstituees} de la V1.2.1.` : ""}`;
         if (!data.variables) { byId("verdict").replaceChildren(el("p", "Aucune prévision n'a encore assez d'heures observées.", "note")); return; }
         const star = data.en_cours ? " *" : "", select = byId("variable"), { variables } = data;
         byId("verdict").replaceChildren(verdict(data));
-        fill(byId("scores"), ["", ...OURS.map(([, name]) => name + star), "Gain"], Object.entries(VARIABLES).filter(([key]) => variables[key].scores.v11 && variables[key].scores.v15).map(([key, [name, unit, digits]]) => {
-            const entry = variables[key], range = entry.fourchette ? ` (${signed(entry.fourchette[0], 0)} à ${signed(entry.fourchette[1], 0)})` : "";
-            return [`${name} (${unit})`, ...cells(OURS.map(([source]) => entry.scores[source][0]), digits), Number.isFinite(entry.gain) ? `${signed(entry.gain, 0)} %${range}` : "—"];
+        fill(byId("scores"), ["", ...OURS.map(([, name]) => name + star)], Object.entries(VARIABLES).filter(([key]) => variables[key].scores.v11 && variables[key].scores.v15).map(([key, [name, unit, digits]]) => {
+            return [`${name} (${unit})`, ...cells(OURS.map(([source]) => variables[key].scores[source]?.[0]), digits)];
         }));
+        // Gains : chaque chaîne face à l'oper, puis la 2e face à la 1re ; en vert quand la fourchette est au-dessus de zéro
+        const duels = [["V1.1.6 / oper", ""], ...(OURS.length > 2 ? [["V1.2.1 / oper", "_v121"], ["V1.2.1 / V1.1.6", "_v121_v15"]] : [])];
+        fill(byId("gains"), ["Gain", ...duels.map(([name]) => name)], Object.entries(VARIABLES).filter(([key]) => Number.isFinite(variables[key].gain)).map(([key, [name]]) => [name, ...duels.map(([, suffix]) => {
+            const gain = variables[key][`gain${suffix}`], range = variables[key][`fourchette${suffix}`];
+            return Number.isFinite(gain) ? { text: `${signed(gain, 0)} %${range ? ` (${signed(range[0], 0)} à ${signed(range[1], 0)})` : ""}`, best: Boolean(range) && range[0] > 0 } : "—";
+        })]));
         Object.entries(VARIABLES).forEach(([key, [name]]) => select.append(new Option(name, key)));
         // Graphiques de la variable choisie
         const draw = () => {
@@ -93,7 +102,7 @@
         byId("rain").replaceChildren(...rain(data));
         byId("extremes-note").textContent = data.extremes ? "Prévisions terminées seulement. RMSE, puis biais entre parenthèses : + si la prévision est trop forte." : "Il faut des prévisions terminées : la première l'est 24 h après son départ.";
         byId("extremes").parentElement.hidden = !data.extremes;
-        if (data.extremes) fill(byId("extremes"), ["", ...OURS.map(([, name]) => name)], [["tmin", "Minimum (°C)"], ["tmax", "Maximum (°C)"], ["cumul", "Pluie (mm)"]].map(([key, name]) => [name, ...cells(OURS.map(([source]) => data.extremes[key][source][0]), 1, (value, i) => `${num(value)} (${signed(data.extremes[key][OURS[i][0]][2])})`)]));
+        if (data.extremes) fill(byId("extremes"), ["", ...OURS.map(([, name]) => name)], [["tmin", "Minimum (°C)"], ["tmax", "Maximum (°C)"], ["cumul", "Pluie (mm)"]].map(([key, name]) => [name, ...cells(OURS.map(([source]) => data.extremes[key][source]?.[0]), 1, (value, i) => Number.isFinite(value) ? `${num(value)} (${signed(data.extremes[key][OURS[i][0]][2])})` : "—")]));
         fill(byId("models"), ["", ...ALL.map(([, name]) => name)], Object.entries(VARIABLES).filter(([key]) => variables[key].communes).map(([key, [name, unit, digits]]) => [`${name} (${unit})`, ...cells(ALL.map(([source]) => variables[key].communes[source]), Math.min(digits, 2))]));
     }
     init().catch(error => { byId("status").textContent = error.message; });

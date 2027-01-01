@@ -8,6 +8,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import essai_v121 as v121  # noqa: E402
+import forecast as fc  # noqa: E402
+import forecast_v121 as live  # noqa: E402
 
 
 class OtherMethod(unittest.TestCase):
@@ -51,6 +53,35 @@ class OtherMethod(unittest.TestCase):
         found = v121.recent(table)
         self.assertGreater(found.loc["2026-01-01 02:00", "pluie-0"], 0)
         self.assertEqual(found.loc["2026-01-01 01:00", "pluie-0"], 0)
+
+    def test_reseau_applique_sans_torch(self):
+        weights = {"center": np.array([1.0, 2]), "width": np.array([2.0, 1]), "shift": np.zeros((1, 2)), "scale": np.ones((1, 2)), "direct_weight": np.eye(2), "direct_bias": np.zeros(2)}
+        for layer in (0, 3, 6):
+            weights |= {f"deep_{layer}_weight": np.zeros((2, 2)), f"deep_{layer}_bias": np.zeros(2)}
+        np.testing.assert_allclose(v121.apply_network(weights, np.array([[3.0, np.nan], [1, 50]])), [[[1, 0]], [[0, 5]]])  # manquant : moyenne ; extrême : limité à 5
+
+    def test_prevision_en_direct(self):
+        issue = pd.Timestamp("2026-01-29 06:00")
+        hours = [issue + lead * v121.HOUR for lead in range(25)]
+        ridge = pd.DataFrame({"emission": issue.strftime("%Y-%m-%d %H:%M"), "heure": [hour.strftime("%Y-%m-%d %H:%M") for hour in hours], "echeance": range(25), **{column: 10.0 for column in fc.SCORED}, "RainChance": 40})
+        emissions = pd.date_range("2026-01-10", issue - v121.HOUR, freq="3h")
+        past = pd.DataFrame({"emission": np.repeat(emissions, 25), "echeance": np.tile(range(25), len(emissions)), **{column: 50.0 for column in live.RAW.values()}})
+        means, chance = live.means, live.near_chance
+        live.means = lambda models, hourly, issues, own: ({key: np.full((1, 25), 50.0) for key in v121.COLUMNS}, np.full((1, 25), 359.8))
+        live.near_chance = lambda models, hourly: [0.8, 0.6]
+        try:
+            self.hourly["H"] = 60.0
+            changed = self.hourly.copy()
+            changed.loc[changed.index >= issue] = 99.0
+            first, second = (live.forecast({}, hourly, issue, ridge, past) for hourly in (self.hourly, changed))
+            self.hourly.loc[issue - v121.HOUR] = np.nan
+            self.assertIsNone(live.forecast({}, self.hourly, issue, ridge, past))  # pas de relevé juste avant
+        finally:
+            live.means, live.near_chance = means, chance
+        pd.testing.assert_frame_equal(first, second)
+        self.assertTrue((first["HumidityBrut"] == 50).all() and first["Humidity"].between(52, 60).all())  # corrigée vers les 60 % observés
+        self.assertEqual(list(first["RainChance"][:3]), [80, 60, 40])
+        self.assertEqual(set(first[fc.WIND_ANGLE]), {0})
 
 
 if __name__ == "__main__":

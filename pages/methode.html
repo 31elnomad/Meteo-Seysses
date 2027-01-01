@@ -75,7 +75,7 @@
     <p><strong>L'automatisation.</strong> Tout tourne sur GitHub Actions, qui lance les scripts, puis enregistre les fichiers dans le dépôt. Les lancements ont souvent quelques minutes de retard ; un second passage rattrape ceux qui manquent.</p>
 
     <h2 id="versions">Mes versions : de la V1 à la V1.2.1</h2>
-    <p>Toutes mes versions n'utilisent que les relevés de la station. Chacune part de la précédente et change une seule chose. Le deuxième chiffre change quand la méthode change : V1.1 pour la régression, V1.2 pour la moyenne de trois méthodes. <strong>La prévision du site est la V1.1.1</strong> ; les V1.1.2 à V1.2.1 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais</a>). Depuis le 1er janvier 2027 à 0 h, <strong>la V1.1.6 tourne en parallèle</strong> de la V1.1.1, et les deux sont comparées sur tout le mois de janvier (page <a href="./comparaison.html">Double</a>), risques de pluie et scénarios compris.</p>
+    <p>Toutes mes versions n'utilisent que les relevés de la station. Chacune part de la précédente et change une seule chose. Le deuxième chiffre change quand la méthode change : V1.1 pour la régression, V1.2 pour la moyenne de trois méthodes. <strong>La prévision du site est la V1.1.1</strong> ; les V1.1.2 à V1.2.1 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais</a>). Depuis le 1er janvier 2027 à 0 h, <strong>la V1.1.6 et la V1.2.1 tournent en parallèle</strong> de la V1.1.1, et les trois sont comparées sur tout le mois de janvier (page <a href="./comparaison.html">Double</a>).</p>
     <table class="fiche">
       <tr><th>Version</th><th>Ce qui change</th><th>Gain sur la V1.1.1</th></tr>
       <tr><th>Lendemain<br><small>27/12/2026</small></th><td>Tn, Tx et pluie du lendemain, à partir de résumés journaliers. Gardée en bas de la page Détail</td><td>Pas comparable</td></tr>
@@ -286,12 +286,12 @@
     <p>Sur 2026, face au risque donné par les 25 scénarios de la V1.1.1, l'erreur baisse de 29 % pour 0,1 mm et de 16 % pour 1 mm. Pour 5 mm, on ne peut pas les départager : ces cas sont rares, et le risque était trop élevé de juillet à décembre. Détail : page <a href="./essai-v1-2.html#risque-24h">Essais</a>. Test en vrai : page <a href="./comparaison.html#risque-24h">Double</a>.</p>
     </details>
     <details id="v1-2-1" class="version"><summary>V1.2.1 : la moyenne de trois méthodes</summary>
-    <p><strong>En bref.</strong> Toujours les seuls relevés de la station, mais une autre façon de calculer : trois méthodes prévoient la même chose, et on fait la moyenne. Elles ne se trompent pas au même moment, donc leurs erreurs se compensent en partie. C'est un essai, rejoué sur 2026 : elle n'est pas calculée en direct.</p>
+    <p><strong>En bref.</strong> Toujours les seuls relevés de la station, mais une autre façon de calculer : trois méthodes prévoient la même chose, et on fait la moyenne. Elles ne se trompent pas au même moment, donc leurs erreurs se compensent en partie. Elle a été rejouée sur 2026, et c'est la 2e chaîne en double : elle tourne en direct du 1er au 31 janvier 2027 à 21 h, sans être affichée dans Prévision.</p>
     <table class="fiche">
       <tr><th>Méthodes</th><td>la V1.1.6, un arbre boosté, un réseau de neurones</td></tr>
       <tr><th>Apprend sur</th><td>toutes les heures du passé (une sur deux pour l'arbre)</td></tr>
-      <tr><th>Refaite</th><td>tous les trois mois dans le rejeu, sur le passé seulement ; tous les deux mois pour la pluie des premières heures</td></tr>
-      <tr><th>Script</th><td><code>scripts/essai_v121.py</code></td></tr>
+      <tr><th>Refaite</th><td>tous les trois mois dans le rejeu, sur le passé seulement (deux mois pour la pluie des premières heures). En direct : une seule fois, avec les relevés d'avant le 1er janvier 2027 à 0 h ; les modèles appris sont enregistrés, et chaque départ ne fait que les appliquer</td></tr>
+      <tr><th>Script</th><td><code>scripts/essai_v121.py</code> (méthode et rejeu), <code>scripts/forecast_v121.py</code> (en direct)</td></tr>
     </table>
     <h3>Les deux nouvelles méthodes</h3>
     <ol>
@@ -325,6 +325,7 @@
     <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
     <h3>01/01/2027</h3>
     <ul>
+      <li>Double : la V1.2.1 devient la 2e chaîne, jusqu'au 31 janvier à 21 h</li>
       <li>V1.2.1 : moyenne de trois méthodes, dans Essais</li>
       <li>Résumé : plus court, pluie de la V1.1.6 en mm, fourchettes sur les 25 membres ; vigilance en tête à partir de l'orange</li>
       <li>Détail : bien moins de fichiers à charger</li>
@@ -689,7 +690,7 @@
       <tr><td>Biais de fréquence</td><td>(H + F) / (H + M)</td><td>1 = autant d'événements prévus qu'observés ; &lt; 1 : sous-prévision</td></tr>
     </table>
 
-    <p><strong>Trois onglets dans Scores</strong> : Oper, la prévision du site (V1.1.1) ; Double, la V1.1.6 calculée en parallèle et comparée à elle ; Essais, les versions rejouées sur 2026.</p>
+    <p><strong>Trois onglets dans Scores</strong> : Oper, la prévision du site (V1.1.1) ; Double, la V1.1.6 et la V1.2.1 calculées en parallèle et comparées à elle ; Essais, les versions rejouées sur 2026.</p>
     <p><strong>Essais</strong> : la page <a href="./essai-v1-2.html">Essais</a> compare la V1.1.1 aux essais décrits dans <a href="#versions">Mes versions</a>, et à AROME et ARPEGE depuis fin novembre 2026, sur toute l'année 2026 rejouée, puis par saison et par mois. Le <strong>taux d'occurrence</strong> est la part des heures (ou des prévisions de 24 h) où un cas se produit, par exemple 30 °C ou plus : on compare celui observé à celui prévu par chaque version. La page est calculée à la demande (<code>scripts/essai_v12.py</code>), pas à chaque prévision.</p>
 
     <h2 id="exemples">7. Mise en place et exemples</h2>
