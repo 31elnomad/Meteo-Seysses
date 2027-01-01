@@ -28,7 +28,6 @@
         "vent": { short: "Vent", value: day => [day.rafale, "km/h", 0], charts: [GUST] },
         "pluie-inondation": { short: "Pluie", value: day => [day.pluie, "mm", 1], charts: [RAIN] },
         "orages": { short: "Orages", value: day => [day.pluie_1h, "mm/h", 1], charts: [RAIN, GUST] },
-        "crues": { short: "Crues", value: day => [day.pluie, "mm", 1], charts: [RAIN] },
         "neige-verglas": { short: "Neige", value: day => [day.tmin, "°C", 1], charts: [COLD, RAIN] },
         "canicule": { short: "Canicule", value: day => [day.tmax, "°C", 1], charts: [HEAT] },
         "grand froid": { short: "Froid", value: day => [day.tmin, "°C", 1], charts: [COLD] }
@@ -147,7 +146,6 @@
             if (found.own) notes.push(`V1.1 : prévision de ${Number(issue.slice(11))} h${issue.startsWith(date) ? "" : " la veille"}.`); else notes.push("V1.1 : pas de prévision archivée (elle commence en janvier 2026).");
             if (arome?.chained || arpege?.chained) notes.push("AROME et ARPEGE : suite de prévisions à très courte échéance, plus faciles qu'une vraie prévision de 24 h."); else if (arome || arpege) notes.push("AROME et ARPEGE : ce qui était disponible au même moment que la V1.1."); else notes.push("AROME et ARPEGE : pas de données.");
             if (PHENOMENA[name].charts.includes(GUST)) notes.push("Les modèles donnent les rafales en terrain dégagé ; la station est abritée.");
-            if (name === "crues") notes.push("La station ne mesure pas le niveau des rivières : voici la pluie.");
             if (name === "neige-verglas") notes.push("La station ne mesure pas la neige : voici la température et la pluie.");
             body.replaceChildren(...PHENOMENA[name].charts.map(variable => chart(variable, found, date, data, name)), el("p", notes.join(" "), "note"));
             const link = (href, text) => { const node = el("a", text); node.href = href; links.append(node); };

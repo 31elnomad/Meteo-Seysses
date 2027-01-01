@@ -4,8 +4,8 @@ const VIGILANCE = (() => {
     const HOUR = 3600000, DAY = 24 * HOUR, FIRST = Date.parse("2023-06-01T05:00Z"), LATE = 20 * HOUR; // une carte paraît au moins toutes les 14 h
     const NAMES = ["inconnue", "verte", "jaune", "orange", "rouge"], COLORS = ["#6b7683", "#4fae5a", "#f5d90a", "#ff9800", "#e5383b"];
     const ROOT = new URL("../data/vigilance/", document.currentScript.src), TABLE_PAGE = new URL("vigilances.html", document.currentScript.src).href, OFFICIAL = "https://vigilance.meteofrance.fr/fr/haute-garonne";
-    const MOUNTAIN = "avalanches"; // concerne les Pyrénées, pas Seysses : jamais affiché
-    const ORDER = ["vent", "pluie-inondation", "orages", "crues", "neige-verglas", "canicule", "grand froid"];
+    const HIDDEN = ["avalanches", "crues"]; // ne concernent pas la station : gardés dans les données, jamais affichés
+    const ORDER = ["vent", "pluie-inondation", "orages", "neige-verglas", "canicule", "grand froid"];
     const rank = name => (ORDER.indexOf(name) + 1 || 99), capital = text => text[0].toUpperCase() + text.slice(1);
     // Crée un élément HTML : balise, texte et classe CSS facultatifs
     const el = (tag, text, className) => {
@@ -47,12 +47,12 @@ const VIGILANCE = (() => {
     // Dernière carte publiée ; null si elle est trop vieille pour s'y fier
     const current = () => latest ||= get("actuelle.json").then(answer => answer.json()).then(card => {
         const issued = Date.parse(card.publiee);
-        return Date.now() - issued > LATE ? null : { issued, from: Date.parse(card.debut), to: Date.parse(card.fin), parts: card.tranches.map(part).filter(p => p.name !== MOUNTAIN) };
+        return Date.now() - issued > LATE ? null : { issued, from: Date.parse(card.debut), to: Date.parse(card.fin), parts: card.tranches.map(part).filter(p => !HIDDEN.includes(p.name)) };
     }).catch(() => null);
     // Passé et carte du moment réunis
     const all = () => everything ||= Promise.all([get("historique.csv").then(answer => answer.text()).catch(() => null), current()]).then(([text, card]) => {
         if (text === null) return card;
-        const rows = text.trim().split(/\r?\n/).slice(1).filter(Boolean).map(line => { const [debut, fin, phenomene, couleur] = line.split(","); return part({ debut, fin, phenomene, couleur }); }).filter(p => p.name !== MOUNTAIN);
+        const rows = text.trim().split(/\r?\n/).slice(1).filter(Boolean).map(line => { const [debut, fin, phenomene, couleur] = line.split(","); return part({ debut, fin, phenomene, couleur }); }).filter(p => !HIDDEN.includes(p.name));
         return { from: FIRST, to: card ? card.to : Math.max(FIRST, ...rows.map(row => row.to)), parts: [...rows, ...(card ? card.parts : [])] };
     });
     // Un seul phénomène ; les trous de l'archive restent inconnus
@@ -154,7 +154,7 @@ const VIGILANCE = (() => {
         const from = start(dates[0]), to = next(dates[dates.length - 1]);
         all().then(data => {
             if (!segments(data, from, to).length) { box.remove(); return; }
-            const names = active(data, from, to), note = el("p", "Couleur de la dernière carte publiée avant chaque heure, pour tout le département. Gris : pas de carte dans l'archive. Avalanches non affichées. ", "small");
+            const names = active(data, from, to), note = el("p", "Couleur de la dernière carte publiée avant chaque heure, pour tout le département. Gris : pas de carte dans l'archive. Crues et avalanches non affichées. ", "small");
             note.append(tableLink());
             if (dates.length === 1) {
                 const top = worst(data, from, to).color;
