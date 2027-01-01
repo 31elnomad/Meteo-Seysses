@@ -32,6 +32,18 @@ class Essai(unittest.TestCase):
             for column in fc.SCORED:
                 self.assertAlmostEqual(found[column], expected.iloc[lead][column], delta=0.11 if column != fc.WIND_ANGLE else 1)
 
+    def test_regression_logistique(self):
+        noise = np.random.default_rng(2)
+        x = noise.normal(size=(20000, 2))
+        rain = noise.random(20000) < 1 / (1 + np.exp(-(-2 + 1.5 * x[:, 0])))
+        weights = essai.logistic(x, rain.astype(float), 1)
+        np.testing.assert_allclose(weights, [-2, 1.5, 0], atol=0.1)
+
+    def test_pluie_au_bon_moment(self):
+        # une pluie trouvée, une fausse alerte, une manquée
+        self.assertEqual(essai.detection(np.array([0.2, 0.1, 0, 0]), np.array([1.0, 0, 0.1, 0])), [50, 50, 33.3])
+        self.assertEqual(essai.detection(np.zeros(3), np.zeros(3)), [None, None, None])
+
     def test_taux_d_occurrence(self):
         temperature = np.array([[-1.0] * 5 + [6.0] * 20, [30.0] * 25])
         rain = np.array([[0.101] * 10 + [0.0] * 15, [0.0] * 24 + [9.0]])

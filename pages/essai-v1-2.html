@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Essais V1.2 à V1.4 | Météo Seysses</title>
+  <title>Essais V1.2 à V1.5 | Météo Seysses</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
@@ -38,7 +38,10 @@
     @media (max-width: 480px) { table { font-size: 13px; } th, td { padding: 8px 4px; } }
     th:first-child { text-align: left; font-weight: 400; }
     [hidden] { display: none !important; }
-    #common-rates { font-size: 12px; } #common-rates th, #common-rates td { padding: 7px 2px; }
+    @media (max-width: 480px) { #rates-t, #rates-r, #common { font-size: 11.5px; } #rates-t :is(th, td), #rates-r :is(th, td), #common :is(th, td) { padding: 7px 2px; } }
+    .choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0; }
+    .choice button { padding: 8px 12px; background: #252b33; color: #cbd5df; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 14px; }
+    .choice button[aria-pressed="true"] { border-color: #8ecbff; color: #8ecbff; background: #3a434d; } .choice button:disabled { opacity: .45; }
     th a { color: #8ecbff; }
     main h3 { margin: 18px 0 4px; font-size: 16px; }
     .best { color: #7ee787; font-weight: 700; }
@@ -54,8 +57,8 @@
     <a href="./methode.html">Méthode</a>
   </nav>
   <main>
-    <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./essai-v1-2.html" aria-current="page">Essais V1.2 à V1.4</a></p>
-    <h1>Essais V1.2 à V1.4</h1>
+    <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./essai-v1-2.html" aria-current="page">Essais V1.2 à V1.5</a></p>
+    <h1>Essais V1.2 à V1.5</h1>
     <label>Période <select id="period"></select></label>
     <p id="status" class="note" role="status">Chargement…</p>
     <div id="verdict"></div>
@@ -75,28 +78,33 @@
     <div class="wrap"><table id="extremes"></table></div>
     <h2>Taux d'occurrence</h2>
     <p class="note">À quelle fréquence un cas se produit, et à quelle fréquence chaque version le prévoit. Cela dit si une version prévoit assez de gel, de chaleur ou de pluie, mais pas si elle le prévoit au bon moment.</p>
+    <div id="rates-choice" class="choice"></div>
+    <p id="rates-note" class="note"></p>
     <div id="rates" class="charts"></div>
     <p class="note">En % des heures, ou en % des prévisions pour les valeurs sur 24 h. En vert : la version la plus proche de l'observé, si elle ne s'en écarte pas de plus de la moitié.</p>
     <h3>Températures</h3>
     <div class="wrap"><table id="rates-t"></table></div>
     <h3>Pluie</h3>
     <div class="wrap"><table id="rates-r"></table></div>
+    <h3>Pluie : au bon moment ?</h3>
+    <p class="note">Heure par heure, à partir de 0,1 mm. Pluies trouvées : part des heures de pluie qui avaient été prévues. Fausses alertes : part des heures de pluie prévues où il n'a pas plu. CSI : les deux à la fois, 100 % serait parfait.</p>
+    <div class="wrap"><table id="rain-yes"></table></div>
+    <div id="rain-chance" class="charts" style="max-width:560px;margin:12px auto"></div>
     <h2>Face à AROME et ARPEGE</h2>
     <p id="common-note" class="note"></p>
     <div class="wrap common"><table id="common"></table></div>
-    <p class="note common">Taux d'occurrence sur ces mêmes prévisions, en %.</p>
-    <div class="wrap common"><table id="common-rates"></table></div>
     <h2>Comment c'est testé</h2>
     <p class="note" style="text-align:left">Toutes les versions utilisent la même régression ridge, avec le même réglage.<br><br>
       <strong>V1.1</strong> : les derniers relevés, leurs tendances, l'heure et la saison.<br>
       <strong>V1.2</strong> : + heure du lever du soleil, heure du coucher et durée du jour, à la date prévue.<br>
       <strong>V1.2 soleil</strong> : + la course du soleil, c'est-à-dire sa hauteur à l'émission, sa hauteur à l'heure prévue, et la somme des hauteurs entre les deux (le soleil possible d'ici là, sans tenir compte des nuages).<br>
       <strong>V1.3</strong> : les mêmes variables que la V1.2 soleil, mais leur poids change au fil de l'année. Dans les autres versions, 1 °C de plus maintenant a le même effet en janvier et en juillet ; ici, non.<br>
-      <strong>V1.4</strong> : la V1.3, avec une régression pour chaque réseau. La prévision de 6 h n'apprend que sur les journées vues à 5 h, 6 h ou 7 h, celle de 9 h sur 8 h, 9 h ou 10 h, etc.<br><br>
+      <strong>V1.4</strong> : la V1.3, avec une régression pour chaque réseau. La prévision de 6 h n'apprend que sur les journées vues à 5 h, 6 h ou 7 h, celle de 9 h sur 8 h, 9 h ou 10 h, etc.<br>
+      <strong>V1.5</strong> : la V1.4, sauf pour la pluie, prévue en deux étapes. 1. Une régression logistique donne la probabilité de pluie dans l'heure (0,1 mm ou plus). Il pleut si elle dépasse un seuil, réglé pour annoncer autant d'heures de pluie que dans le passé. 2. Si oui, une régression ridge, apprise seulement sur les heures de pluie, donne la quantité, pondérée par la probabilité.<br><br>
       Toutes les émissions de 2026 sont rejouées une par une. À chaque fois, la régression n'apprend que sur ce qui était déjà observé. Un mois ou une saison regroupe les prévisions émises à ces dates. La V1.1 rejouée redonne les prévisions archivées, ce qui vérifie le calcul.<br><br>
-      <strong>Limites</strong> : pour la V1.2 soleil, plusieurs façons de faire ont été essayées sur cette même année 2026, donc son gain peut être un peu optimiste. Pour la V1.3 et la V1.4, onze puis quatorze réglages ont été comparés, et le choix a été fait sur janvier à juin. Seules de nouvelles prévisions confirmeront ces gains. Il n'y a que trois ans et demi de relevés : chaque saison n'a été vue que trois ou quatre fois. C'est un essai : la prévision du site reste la V1.1.</p>
+      <strong>Limites</strong> : pour la V1.2 soleil, plusieurs façons de faire ont été essayées sur cette même année 2026, donc son gain peut être un peu optimiste. Pour la V1.3 et la V1.4, onze puis quatorze réglages ont été comparés, et le choix a été fait sur janvier à juin. Pour la V1.5, onze réglages ont été comparés de la même façon ; ses deux régressions sont refaites au début de chaque mois, et non à chaque émission. Seules de nouvelles prévisions confirmeront ces gains. Il n'y a que trois ans et demi de relevés : chaque saison n'a été vue que trois ou quatre fois. C'est un essai : la prévision du site reste la V1.1.</p>
   </main>
-  <script src="./essai-v1-2.js?v=4"></script>
+  <script src="./essai-v1-2.js?v=5"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>

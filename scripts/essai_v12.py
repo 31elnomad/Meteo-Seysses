@@ -1,4 +1,4 @@
-"""Essais V1.2 à V1.4 : la même régression ridge que la V1.1, avec le soleil, la saison, puis le réseau. La V1.1 n'est pas modifiée.
+"""Essais V1.2 à V1.5 : la même régression ridge que la V1.1, avec le soleil, la saison, puis le réseau. La V1.1 n'est pas modifiée.
 
 Toutes les émissions archivées depuis janvier 2026 sont rejouées : à chaque fois, la régression n'apprend que sur les
 observations disponibles avant l'émission. Les versions sont jugées sur les mêmes heures :
@@ -8,7 +8,9 @@ observations disponibles avant l'émission. Les versions sont jugées sur les m�
   V1.3            les variables de la V1.2 soleil, dont le poids change avec la saison : chacune est aussi multipliée par le
                   cosinus et le sinus de la date. Forme choisie sur janvier à juin 2026, à vérifier sur juillet à décembre ;
   V1.4            la V1.3, avec une régression par réseau (heure d'émission) : elle n'apprend que sur les situations parties
-                  de la même heure, à une heure près. Forme choisie de la même façon.
+                  de la même heure, à une heure près. Forme choisie de la même façon ;
+  V1.5            la V1.4, avec la pluie en deux étapes : une régression logistique donne la probabilité de pluie dans l'heure
+                  (0,1 mm ou plus), une régression ridge apprise sur les seules heures de pluie donne la quantité.
 Les scores sont donnés sur toute la période, par saison et par mois, avec les taux d'occurrence des températures et de la pluie.
 Résultat : data/previsions/essai-v1-2.json, affiché par pages/essai-v1-2.html.
 
@@ -27,7 +29,9 @@ import pandas as pd
 import forecast as fc
 
 LATITUDE, LONGITUDE = 43.515, 1.337  # Seysses
-VERSIONS = ("v11", "v12", "v12s", "v13", "v14")
+VERSIONS = ("v11", "v12", "v12s", "v13", "v14", "v15")
+WET = 0.1  # mm dans l'heure : au-dessous, il ne pleut pas
+RAIN_RIDGE = 100.0  # réglage des deux régressions de la pluie (V1.5), choisi sur janvier à juin 2026
 HOUR = pd.Timedelta(hours=1)
 # Cas dont on compte la fréquence : grandeur, sens et seuil. Les deux premières grandeurs se comptent en heures, les autres en prévisions de 24 h
 CASES = {"heure_t": ("<=", (0, 5), ">=", (20, 25, 30, 35)), "heure_pluie": ("<=", (), ">=", (0.1, 0.5, 1, 2, 5)),
@@ -92,6 +96,54 @@ def solve(table, ends, now):
     return out
 
 
+def logistic(x, y, penalty=RAIN_RIDGE):
+    """Régression logistique avec pénalité ridge (méthode de Newton) : poids, la constante en premier ; y vaut 0 ou 1."""
+    x = np.column_stack([np.ones(len(x)), x])
+    ridge, weights = penalty * np.eye(x.shape[1]), np.zeros(x.shape[1])
+    ridge[0, 0] = 0
+    weights[0] = np.log(y.mean() / (1 - y.mean()))
+
+    def cost(w):
+        z = x @ w
+        return np.logaddexp(0, z).sum() - y @ z + 0.5 * w @ ridge @ w
+
+    current = cost(weights)
+    for _ in range(50):
+        chance = 1 / (1 + np.exp(-np.clip(x @ weights, -500, 500)))
+        step = np.linalg.solve((x * (chance * (1 - chance))[:, None]).T @ x + ridge, x.T @ (y - chance) - ridge @ weights)
+        size = 1.0
+        while size > 1e-6 and cost(weights + size * step) > current:  # un pas trop grand ferait diverger le calcul
+            size /= 2
+        weights = weights + size * step
+        previous, current = current, cost(weights)
+        if previous - current < 1e-3:
+            break
+    return weights
+
+
+def two_steps(x, now, rain, ends, months):
+    """Pluie de la V1.5 : (quantité, probabilité) à chaque émission. Les deux régressions sont refaites au début de chaque mois."""
+    amount, chance = np.empty(len(now)), np.empty(len(now))
+    for month in np.unique(months):
+        mine = months == month
+        past = np.arange(len(x)) < ends[mine][0]
+        known = past & ~np.isnan(x).any(axis=1) & ~np.isnan(rain)
+        wet = known & (rain >= WET)
+        weights = logistic(x[known], (rain[known] >= WET).astype(float))
+        score = weights[0] + now[mine] @ weights[1:]
+        chance[mine] = 1 / (1 + np.exp(-np.clip(score, -500, 500)))
+        # il pleut si la probabilité dépasse un seuil : celui qui donne, dans le passé, autant d'heures de pluie qu'observé
+        limit = np.quantile(weights[0] + x[known] @ weights[1:], 1 - wet.sum() / known.sum())
+        design = np.column_stack([np.ones(wet.sum()), x[wet]])
+        ridge = RAIN_RIDGE * np.eye(design.shape[1])
+        ridge[0, 0] = 0
+        slopes = np.linalg.solve(design.T @ design + ridge, design.T @ rain[wet])
+        quantity = np.maximum(slopes[0] + now[mine] @ slopes[1:], WET)
+        # la quantité est pondérée par la probabilité : c'est ce qui se trompe le moins en moyenne
+        amount[mine] = np.where(score >= limit, np.maximum(chance[mine] * quantity, WET), 0)
+    return amount, chance
+
+
 def run_lead(job):
     """Une échéance : prévisions de toutes les grandeurs, pour chaque version et chaque émission."""
     hourly, features, issues, lead = job
@@ -99,7 +151,7 @@ def run_lead(job):
     base, filled = features.to_numpy(), features.ffill().to_numpy()
     position = features.index.get_indexer(issues - HOUR)  # dernière heure observée
     result = {}
-    for version in VERSIONS:
+    for version in VERSIONS[:-1]:
         x = inputs(base, features.index + HOUR, lead, version)
         now = inputs(filled[position], issues, lead, version)
         known = ~np.isnan(x).any(axis=1)
@@ -110,6 +162,8 @@ def run_lead(job):
         x, now = (x - center) / width, (now - center) / width
         if version in ("v13", "v14"):
             x, now = by_season(x, features.index + HOUR + lead * HOUR), by_season(now, issues + lead * HOUR)
+        if version == "v13":  # mêmes variables pour la pluie de la V1.5
+            rain, chance = two_steps(x, now, hourly["R"].shift(-step).to_numpy(), position - step + 1, issues.strftime("%Y-%m").to_numpy())
         predictions = {}
         for name, key, transform in TARGETS:
             y = hourly[key].shift(-step).to_numpy()
@@ -135,6 +189,7 @@ def run_lead(job):
         u, v = (predictions[key] for key in fc.WIND_COMPONENTS)
         table[fc.WIND_ANGLE] = np.round(np.degrees(np.arctan2(u, v))) % 360
         result[version] = pd.DataFrame({"emission": issues, "heure": issues + lead * HOUR, "echeance": lead, **table})
+    result["v15"] = result["v14"].assign(Rain=np.round(rain, 1), chance=chance)  # la V1.4, sauf la pluie
     return result
 
 
@@ -168,7 +223,7 @@ def spread(reference, other, weeks, draws=1000):
     table = pd.DataFrame({"a": reference ** 2, "b": other ** 2, "week": weeks}).dropna().groupby("week")[["a", "b"]].sum().to_numpy()
     picks = np.random.default_rng(0).integers(0, len(table), (draws, len(table)))
     sums = table[picks].sum(axis=1)
-    sums = sums[sums[:, 0] > 0]  # un mois sec peut donner un tirage sans aucune erreur de pluie
+    sums = sums[sums[:, 0] > 0.05 * table[:, 0].sum()]  # un mois sec peut donner un tirage presque sans pluie
     return [round(float(v), 2) for v in np.percentile(100 * (1 - np.sqrt(sums[:, 1] / sums[:, 0])), [2.5, 97.5])]
 
 
@@ -184,6 +239,8 @@ def compare(tables, hourly, models, kind="total"):
     for column in fc.SCORED:
         errors = {}
         for version, table in tables.items():
+            if version == "v15" and column != "Rain":
+                continue  # identique à la V1.4
             predicted, observed, _ = fc.series(table, hourly, column)
             errors[version] = np.asarray(fc.wrap(predicted - observed) if column == fc.WIND_ANGLE else predicted - observed, dtype=float)
         names = sorted(set(months))
@@ -231,6 +288,8 @@ def extremes(tables, hourly):
     for name, (pick, truth, chosen) in cases.items():
         result[name] = {"n": int(chosen.sum())}
         for version, table in tables.items():
+            if version == "v15":
+                continue
             error = (pick(table["Temperature"].to_numpy().reshape(shape), axis=1) - truth)[chosen]
             result[name][version] = {"rmse": rmse(error), "biais": round(float(np.nanmean(error)), 2) if len(error) else None}
     return result
@@ -248,6 +307,23 @@ def frequencies(temperature, rain):
     return result
 
 
+def detection(predicted, observed):
+    """Pluie oui ou non, heure par heure (%) : pluies trouvées, fausses alertes, et score CSI ; None si le cas n'existe pas."""
+    predicted, observed = np.round(predicted, 1) >= WET, np.round(observed, 1) >= WET
+    hits = float((predicted & observed).sum())
+    counts = (float(observed.sum()), float(predicted.sum()), float((predicted | observed).sum()))
+    return [round(100 * (hits if i != 1 else count - hits) / count, 1) if count else None for i, count in enumerate(counts)]
+
+
+def reliability(chance, observed):
+    """Qualité de la probabilité de pluie de la V1.5 : par classe, probabilité moyenne, fréquence observée et nombre d'heures."""
+    wet, chance = (np.round(observed, 1) >= WET).ravel(), chance.ravel()
+    place = np.digitize(chance, [0.05, 0.1, 0.2, 0.3, 0.4, 0.5])
+    groups = [[round(100 * float(chance[place == k].mean()), 1), round(100 * float(wet[place == k].mean()), 1), int((place == k).sum())]
+              for k in range(7) if (place == k).sum() >= 30]
+    return {"classes": groups, "frequence": round(100 * float(wet.mean()), 1)}
+
+
 def occurrences(tables, hourly, models):
     """Taux d'occurrence observés et prévus : sur toutes les prévisions, puis sur celles où AROME et ARPEGE existent."""
     first = tables["v11"]
@@ -258,8 +334,11 @@ def occurrences(tables, hourly, models):
              for name, table in {"obs": truth, **tables, **others}.items()}
     chosen = np.all([~np.isnan(grid).any(axis=1) for pair in grids.values() for grid in pair], axis=0)
     result = {"toutes": {name: frequencies(*grids[name]) for name in ("obs", *tables)}, "communes": {}}
+    result["toutes"] = {name: {**entry, "pluie": detection(grids[name][1], grids["obs"][1])} for name, entry in result["toutes"].items()}
+    result["fiabilite"] = reliability(tables["v15"]["chance"].to_numpy(), truth["Rain"].to_numpy())
     if others and chosen.any():
-        result["communes"] = {name: frequencies(*(grid[chosen] for grid in pair)) for name, pair in grids.items()}
+        result["communes"] = {name: {**frequencies(*(grid[chosen] for grid in pair)), "pluie": detection(pair[1][chosen], grids["obs"][1][chosen])}
+                              for name, pair in grids.items()}
     return result
 
 
