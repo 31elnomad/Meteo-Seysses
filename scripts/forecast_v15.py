@@ -25,7 +25,7 @@ import forecast as fc  # noqa: E402
 
 FOLDER = fc.OUT / "v1-5"
 START, END = pd.Timestamp("2027-01-01 00:00"), pd.Timestamp("2027-01-31 21:00")  # émissions comparées
-CHAINS = {"v15": fc.OUT / "v1-5", "v121": fc.OUT / "v1-2-1"}  # les deux chaînes en double : V1.1.6 et V1.2.1
+CHAINS = {"v15": fc.OUT / "v1-5", "v121": fc.OUT / "v1-2-1"}  # les deux chaînes en double : V1.1.6 et V1.2.2
 RESULT = fc.OUT / "comparaison-2027-01.json"
 LATE = pd.Timedelta(hours=2)  # calculée plus tard que cela après l'émission : prévision reconstituée
 MIN_DAYS = 7  # jours nécessaires avant de donner une fourchette

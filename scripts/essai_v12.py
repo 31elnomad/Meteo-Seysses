@@ -11,7 +11,7 @@ observations disponibles avant l'émission. Les versions sont jugées sur les m�
                   de la même heure, à une heure près. Forme choisie de la même façon ;
   V1.1.6            la V1.1.5, avec la pluie en deux étapes : une régression logistique donne la probabilité de pluie dans l'heure
                   (0,1 mm ou plus), une régression ridge apprise sur les seules heures de pluie donne la quantité.
-La V1.2.1 (autre méthode) est rejouée à part, par scripts/essai_v121.py ; ses prévisions sont lues ici et jugées comme les autres.
+La V1.2.2 (autre méthode) est rejouée à part, par scripts/essai_v121.py et essai_v122.py (pluie) ; ses prévisions sont lues ici et jugées comme les autres.
 Les scores sont donnés sur toute la période, par saison et par mois, avec les taux d'occurrence des températures et de la pluie.
 Résultat : data/previsions/essai-v1-2.json, affiché par pages/essai-v1-2.html.
 
@@ -31,7 +31,7 @@ import forecast as fc
 
 LATITUDE, LONGITUDE = 43.515, 1.337  # Seysses
 VERSIONS = ("v11", "v12", "v12s", "v13", "v14", "v15")
-OTHER = fc.OUT / "v1-2-1" / "rejeu-2026.csv.gz"  # V1.2.1 rejouée
+OTHER = fc.OUT / "v1-2-1" / "rejeu-2026.csv.gz"  # V1.2.2 rejouée
 WET = 0.1  # mm dans l'heure : au-dessous, il ne pleut pas
 RAIN_RIDGE = 100.0  # réglage des deux régressions de la pluie (V1.1.6), choisi sur janvier à juin 2026
 HOUR = pd.Timedelta(hours=1)
@@ -248,8 +248,8 @@ def compare(tables, hourly, models, kind="total"):
     for column in fc.SCORED:
         errors = {}
         for version, table in tables.items():
-            if (version == "v15" and column != "Rain") or (version == "v121" and column == "Rain"):
-                continue  # identique à la V1.1.5, ou à la V1.1.6
+            if version == "v15" and column != "Rain":
+                continue  # identique à la V1.1.5
             predicted, observed, _ = fc.series(table, hourly, column)
             errors[version] = np.asarray(fc.wrap(predicted - observed) if column == fc.WIND_ANGLE else predicted - observed, dtype=float)
         names = sorted(set(months))
@@ -306,9 +306,10 @@ def extremes(tables, hourly):
 
 def frequencies(temperature, rain):
     """Taux d'occurrence (%) de chaque cas, pour des tableaux prévisions x échéances ; "tranches" : part des heures par tranche de 5 °C."""
+    total = np.round(rain[:, :24].sum(axis=1), 1)  # avant d'arrondir les heures : la V1.2.2 a des centièmes de mm
     temperature, rain = np.round(temperature, 1), np.round(rain, 1)
     values = {"heure_t": temperature, "heure_pluie": rain, "tmin": temperature.min(axis=1), "tmax": temperature.max(axis=1),
-              "cumul": np.round(rain[:, :24].sum(axis=1), 1)}
+              "cumul": total}
     result = {name: [round(100 * float(np.mean(values[name] <= limit)), 2) for limit in low]
               + [round(100 * float(np.mean(values[name] >= limit)), 2) for limit in high] for name, (_, low, _, high) in CASES.items()}
     counts = np.bincount(np.digitize(temperature.ravel(), BANDS), minlength=len(BANDS) + 1)
@@ -372,7 +373,7 @@ def periods(tables, hourly):
 
 
 def other_method(tables):
-    """V1.2.1 rejouée par essai_v121.py, rangée comme les autres versions ; None si elle manque ou ne couvre pas les mêmes émissions."""
+    """V1.2.2 rejouée par essai_v121.py, rangée comme les autres versions ; None si elle manque ou ne couvre pas les mêmes émissions."""
     if not OTHER.exists():
         return None
     table = tables["v15"][["emission", "heure", "echeance"]].merge(pd.read_csv(OTHER, parse_dates=["emission"]), on=["emission", "echeance"], how="left")
@@ -380,7 +381,7 @@ def other_method(tables):
 
 
 def face_to_face(tables, hourly):
-    """La V1.2.1 face à la V1.1.6 : gain de chaque grandeur, sur l'année puis de juillet à décembre, et risque des premières heures (Brier)."""
+    """La V1.2.2 face à la V1.1.6 : gain de chaque grandeur, sur l'année puis de juillet à décembre, et risque des premières heures (Brier)."""
     first, other = tables["v14"], tables["v121"]
     weeks, late = first["emission"].dt.strftime("%G-%V").to_numpy(), (first["emission"].dt.month > 6).to_numpy()
     result = {"variables": {}, "risque": []}

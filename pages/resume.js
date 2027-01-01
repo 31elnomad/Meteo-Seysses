@@ -105,7 +105,7 @@ async function loadSecond() {
     }
     return null;
 }
-// Dernière prévision V1.2.1 (scripts/forecast_v121.py), 2e chaîne en double jusqu'au 31/01/2027 ; null quand elle ne tourne plus
+// Dernière prévision V1.2.2 (scripts/forecast_v121.py), 2e chaîne en double jusqu'au 31/01/2027 ; null quand elle ne tourne plus
 let third = null;
 async function loadThird() {
     const index = await (await get("previsions/index.json")).json();
@@ -324,7 +324,7 @@ function seenValues(hour) {
     return box;
 }
 
-// Valeurs d'une de nos versions pour une heure, sous celles d'AROME : V1.1.1 en orange, V1.1.6 en rouge, V1.2.1 en vert clair
+// Valeurs d'une de nos versions pour une heure, sous celles d'AROME : V1.1.1 en orange, V1.1.6 en rouge, V1.2.2 en vert clair
 function ownValues(row, color = V11) {
     const box = el("span", undefined, { [V15]: "mine second", [V121]: "mine third" }[color] || "mine"), wind = el("span", undefined, "wind"), gust = row && Number.isFinite(row.GustStrength);
     box.append(el("strong", row ? `${num(row.Temperature)}°` : "–"), el("span", row && row.Rain >= 0.1 ? `${num(row.Rain, 1)} mm` : "–"));
@@ -387,7 +387,7 @@ function periods({ hours }, ensemble, own, second) {
         card.append(el("span", `Rafales ${num(Math.max(...list.map(h => h.gust)))} km/h`));
         card.append(...VIGILANCE.chips(vigilance, from, to));
         if (own) card.append(ownPeriod(own, from, to));
-        [["V1.1.6", second && second.all, "mine second"], ["V1.2.1", third, "mine third"]].forEach(([label, list, style]) => {
+        [["V1.1.6", second && second.all, "mine second"], ["V1.2.2", third, "mine third"]].forEach(([label, list, style]) => {
             const rows = (list || []).filter(row => row.t >= from && row.t < to);
             if (!rows.length) return;
             const values = rows.map(row => row.Temperature), [a, b] = [Math.min(...values), Math.max(...values)].map(value => num(value));
@@ -541,7 +541,7 @@ function meteogram(arome, sources, source, seen) {
         const at = red ? red.rows.findIndex(row => row.t === hour.t) : -1;
         if (next) reader.append(el("span", `V1.1.6 : ${num(next.Temperature)}°${range(red.members, at)}, ${num(next.Rain, 1)} mm (risque ${next.RainChance} %), raf. ${num(next.GustStrength)}${range(red.gust, at)} km/h`, "second"));
         const other = third && third.find(row => row.t === hour.t);
-        if (other) reader.append(el("span", `V1.2.1 : ${num(other.Temperature)}°, ${num(other.Rain, 1)} mm (risque ${other.RainChance} %), raf. ${num(other.GustStrength)} km/h`, "third"));
+        if (other) reader.append(el("span", `V1.2.2 : ${num(other.Temperature)}°, ${num(other.Rain, 1)} mm (risque ${other.RainChance} %), raf. ${num(other.GustStrength)} km/h`, "third"));
         const warm = ensemble && near(ensemble.temperature, p => p.t), wet = ensemble && ensemble.rain.find(p => hour.t >= p.t - 3 * HOUR && hour.t < p.t), blow = ensemble && near(ensemble.gust, p => p.t - HOUR);
         const parts = [warm && `${span(warm)}°`, wet && `${span(wet, 1)} mm/3 h`, blow && `raf. ${span(blow)} km/h`].filter(Boolean);
         if (parts.length) reader.append(el("span", `PE-AROME : ${parts.join(", ")}`, "pe"));

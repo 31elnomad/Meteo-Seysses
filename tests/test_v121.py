@@ -1,4 +1,4 @@
-"""V1.2.1 : moyenne de trois méthodes. Lancer : python -m unittest tests.test_v121 (sans lightgbm ni torch)"""
+"""V1.2.2 : moyenne de trois méthodes. Lancer : python -m unittest tests.test_v121 (sans lightgbm ni torch)"""
 import sys
 import unittest
 from pathlib import Path
@@ -66,9 +66,10 @@ class OtherMethod(unittest.TestCase):
         ridge = pd.DataFrame({"emission": issue.strftime("%Y-%m-%d %H:%M"), "heure": [hour.strftime("%Y-%m-%d %H:%M") for hour in hours], "echeance": range(25), **{column: 10.0 for column in fc.SCORED}, "RainChance": 40})
         emissions = pd.date_range("2026-01-10", issue - v121.HOUR, freq="3h")
         past = pd.DataFrame({"emission": np.repeat(emissions, 25), "echeance": np.tile(range(25), len(emissions)), **{column: 50.0 for column in live.RAW.values()}})
-        means, chance = live.means, live.near_chance
+        means, chance, rain = live.means, live.near_chance, live.v122.live
         live.means = lambda models, hourly, issues, own: ({key: np.full((1, 25), 50.0) for key in v121.COLUMNS}, np.full((1, 25), 359.8))
         live.near_chance = lambda models, hourly: [0.8, 0.6]
+        live.v122.live = lambda hourly, issue, chance: live.v122.spread(2.4, chance)
         try:
             self.hourly["H"] = 60.0
             changed = self.hourly.copy()
@@ -77,11 +78,13 @@ class OtherMethod(unittest.TestCase):
             self.hourly.loc[issue - v121.HOUR] = np.nan
             self.assertIsNone(live.forecast({}, self.hourly, issue, ridge, past))  # pas de relevé juste avant
         finally:
-            live.means, live.near_chance = means, chance
+            live.means, live.near_chance, live.v122.live = means, chance, rain
         pd.testing.assert_frame_equal(first, second)
         self.assertTrue((first["HumidityBrut"] == 50).all() and first["Humidity"].between(52, 60).all())  # corrigée vers les 60 % observés
         self.assertEqual(list(first["RainChance"][:3]), [80, 60, 40])
         self.assertEqual(set(first[fc.WIND_ANGLE]), {0})
+        self.assertAlmostEqual(first["Rain"][:24].sum(), 2.4)
+        self.assertGreater(first["Rain"][0], first["Rain"][5])  # plus de pluie quand le risque est plus fort
 
 
 if __name__ == "__main__":

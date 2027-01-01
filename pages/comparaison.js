@@ -1,8 +1,8 @@
-// Onglet « Double » : l'oper (V1.1.1) et les deux chaînes en double, V1.1.6 et V1.2.1, sur janvier 2027
+// Onglet « Double » : l'oper (V1.1.1) et les deux chaînes en double, V1.1.6 et V1.2.2, sur janvier 2027
 // (data/previsions/comparaison-2027-01.json, scripts/forecast_v15.py et forecast_v121.py)
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", byId = id => document.getElementById(id);
-    let OURS = [["v11", "V1.1.1", "#ff8c1a"], ["v15", "V1.1.6", "#ff5252"], ["v121", "V1.2.1", "#c6ff4a"]], ALL = [...OURS, ["arome", "AROME", "#4da3ff"], ["arpege", "ARPEGE", "#40e0b0"]];
+    let OURS = [["v11", "V1.1.1", "#ff8c1a"], ["v15", "V1.1.6", "#ff5252"], ["v121", "V1.2.2", "#c6ff4a"]], ALL = [...OURS, ["arome", "AROME", "#4da3ff"], ["arpege", "ARPEGE", "#40e0b0"]];
     const VARIABLES = { Temperature: ["Température", "°C", 2], Humidity: ["Humidité", "%", 1], Pressure: ["Pression", "hPa", 2], WindStrength: ["Vent moyen", "km/h", 2], GustStrength: ["Rafales", "km/h", 1], WindAngle: ["Direction du vent", "°", 0], Rain: ["Pluie horaire", "mm", 3] };
     // Crée un élément HTML : balise, texte et classe CSS facultatifs
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
@@ -45,7 +45,7 @@
     function verdict(data) {
         const box = el("div", undefined, "verdict"), entries = Object.entries(VARIABLES).map(([key, [name]]) => [name.toLowerCase(), data.variables[key]]), ranged = entries.filter(([, entry]) => entry.fourchette);
         // Duels : titre, suffixe des résultats dans le fichier, les deux versions
-        const duels = [["V1.1.6 contre l'oper", "", "V1.1.6", "V1.1.1"], ["V1.2.1 contre l'oper", "_v121", "V1.2.1", "V1.1.1"], ["V1.2.1 contre V1.1.6", "_v121_v15", "V1.2.1", "V1.1.6"]].filter(([, key]) => ranged.some(([, entry]) => entry[`fourchette${key}`]));
+        const duels = [["V1.1.6 contre l'oper", "", "V1.1.6", "V1.1.1"], ["V1.2.2 contre l'oper", "_v121", "V1.2.2", "V1.1.1"], ["V1.2.2 contre V1.1.6", "_v121_v15", "V1.2.2", "V1.1.6"]].filter(([, key]) => ranged.some(([, entry]) => entry[`fourchette${key}`]));
         const say = (title, text) => { const line = el("p"); line.append(el("strong", title), text); box.append(line); };
         if (!ranged.length) { say("Trop tôt pour conclure. ", "Il faut au moins 7 jours de prévisions. Les chiffres ci-dessous sont provisoires."); return box; }
         duels.forEach(([title, key, first, second]) => {
@@ -65,7 +65,7 @@
             const { brier } = pluie, second = el("div", undefined, "wrap"), inner = el("table");
             second.append(inner);
             fill(inner, ["Risque de pluie", ...OURS.map(([, name]) => name)], [["Annoncé en moyenne", ...OURS.map(([source]) => `${num(brier.annonce[source])} %`)], ["Score de Brier", ...cells(OURS.map(([source]) => brier[source]), 3)]]);
-            nodes.push(second, el("p", `Observé en moyenne : ${num(brier.observe)} %. Score de Brier : erreur moyenne de la probabilité, au carré ; 0 serait parfait. Pour la V1.1.1, le risque est la part de ses 25 scénarios où il pleut. La V1.2.1 ne change que le risque des deux premières heures.`, "note"));
+            nodes.push(second, el("p", `Observé en moyenne : ${num(brier.observe)} %. Score de Brier : erreur moyenne de la probabilité, au carré ; 0 serait parfait. Pour la V1.1.1, le risque est la part de ses 25 scénarios où il pleut. La V1.2.2 ne change que le risque des deux premières heures ; sa pluie est étalée sur les heures à risque, donc elle en annonce souvent un peu.`, "note"));
         }
         return nodes;
     }
@@ -76,7 +76,7 @@
         const data = await answer.json(), [day, hour] = data.fait.split(" ");
         if (!data.variables?.Temperature.scores.v121) [OURS, ALL] = [OURS, ALL].map(list => list.filter(([source]) => source !== "v121")); // 2e chaîne pas encore calculée
         byId("progress").style.width = `${Math.max(1, 100 * data.terminees / data.prevues)}%`;
-        byId("status").textContent = `${plural(data.terminees, "prévision")} terminée${data.terminees > 1 ? "s" : ""} sur ${data.prevues}${data.en_cours ? `, et ${data.en_cours} en cours *` : ""}. Mis à jour le ${day.split("-").reverse().join("/")} à ${hour}.${data.reconstituees ? ` ${plural(data.reconstituees, "prévision")} V1.1.6 calculée${data.reconstituees > 1 ? "s" : ""} après coup, avec les seuls relevés connus à l'émission.` : ""}${data.v121?.reconstituees ? ` Même chose pour ${data.v121.reconstituees} de la V1.2.1.` : ""}`;
+        byId("status").textContent = `${plural(data.terminees, "prévision")} terminée${data.terminees > 1 ? "s" : ""} sur ${data.prevues}${data.en_cours ? `, et ${data.en_cours} en cours *` : ""}. Mis à jour le ${day.split("-").reverse().join("/")} à ${hour}.${data.reconstituees ? ` ${plural(data.reconstituees, "prévision")} V1.1.6 calculée${data.reconstituees > 1 ? "s" : ""} après coup, avec les seuls relevés connus à l'émission.` : ""}${data.v121?.reconstituees ? ` Même chose pour ${data.v121.reconstituees} de la V1.2.2.` : ""}`;
         if (!data.variables) { byId("verdict").replaceChildren(el("p", "Aucune prévision n'a encore assez d'heures observées.", "note")); return; }
         const star = data.en_cours ? " *" : "", select = byId("variable"), { variables } = data;
         byId("verdict").replaceChildren(verdict(data));
@@ -84,7 +84,7 @@
             return [`${name} (${unit})`, ...cells(OURS.map(([source]) => variables[key].scores[source]?.[0]), digits)];
         }));
         // Gains : chaque chaîne face à l'oper, puis la 2e face à la 1re ; en vert quand la fourchette est au-dessus de zéro
-        const duels = [["V1.1.6 / oper", ""], ...(OURS.length > 2 ? [["V1.2.1 / oper", "_v121"], ["V1.2.1 / V1.1.6", "_v121_v15"]] : [])];
+        const duels = [["V1.1.6 / oper", ""], ...(OURS.length > 2 ? [["V1.2.2 / oper", "_v121"], ["V1.2.2 / V1.1.6", "_v121_v15"]] : [])];
         fill(byId("gains"), ["Gain", ...duels.map(([name]) => name)], Object.entries(VARIABLES).filter(([key]) => Number.isFinite(variables[key].gain)).map(([key, [name]]) => [name, ...duels.map(([, suffix]) => {
             const gain = variables[key][`gain${suffix}`], range = variables[key][`fourchette${suffix}`];
             return Number.isFinite(gain) ? { text: `${signed(gain, 0)} %${range ? ` (${signed(range[0], 0)} à ${signed(range[1], 0)})` : ""}`, best: Boolean(range) && range[0] > 0 } : "—";
