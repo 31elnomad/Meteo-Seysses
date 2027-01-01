@@ -260,7 +260,7 @@ function hourChart(column, values, data) {
     });
     card.append(svg);
     if (others.length) card.append(chartLegend(others.map(([name, color]) => [name, color])));
-    card.append(el("p", `Barres : prévi V1.1, en rouge si elle prévoit trop, en bleu si elle ne prévoit pas assez.${others.length ? " Lignes : AROME et ARPEGE." : ""}`, "note"));
+    card.append(el("p", `Barres : prévi V1.1.1, en rouge si elle prévoit trop, en bleu si elle ne prévoit pas assez.${others.length ? " Lignes : AROME et ARPEGE." : ""}`, "note"));
     return card;
 }
 
@@ -277,7 +277,7 @@ function runScores(column, runs) {
 }
 
 // Comparaison avec AROME et ARPEGE, sur les mêmes prévisions et les mêmes heures
-const SOURCES = [["modele", "Prévi V1.1", "V1.1", "#ff8c1a", ""], ["arome", "AROME", "AROME", "#4da3ff", "7 3"],
+const SOURCES = [["modele", "Prévi V1.1.1", "V1.1.1", "#ff8c1a", ""], ["arome", "AROME", "AROME", "#4da3ff", "7 3"],
     ["arpege", "ARPEGE", "ARPEGE", "#40e0b0", "2 3"]];
 const SOURCE_HEADERS = ["", ...SOURCES.map(([, , short]) => short)];
 // Une ligne de valeurs, la meilleure en vert
@@ -330,7 +330,7 @@ function showComparison(box, scores) {
     box = fold;
     box.append(el("p", `Prévu moins observé à la station, heure par heure, de 0 à 24 h. Biais : + si le modèle prévoit trop, − s'il prévoit trop peu. ${compareNote(data)}`, "note"),
         el("h3", "AROME"), ...againstObs(data, "arome"), el("h3", "ARPEGE"), ...againstObs(data, "arpege"),
-        details("Prévi V1.1, sur les mêmes prévisions", ...againstObs(data, "modele")),
+        details("Prévi V1.1.1, sur les mêmes prévisions", ...againstObs(data, "modele")),
         el("h3", "Les trois côte à côte"), el("p", "Erreur (RMSE) contre les observations, sur les mêmes prévisions et les mêmes heures. La plus faible est en vert.", "note"));
     const rows = Object.entries(NAMES).flatMap(([column, [label, unit]]) => {
         const all = (data.horaire[column] || []).find(g => g.groupe === "0–24 h");
@@ -376,7 +376,7 @@ function sampleNote(scores) {
     const { forecasts, debut, fin } = scores.comparaison;
     // « 2026-12-31 » -> « 31/12/2026 »
     const day = text => text.split("-").reverse().join("/");
-    return forecasts < scores.forecasts ? `Sur les graphiques, AROME et ARPEGE portent sur ${forecasts.toLocaleString("fr-FR")} prévisions (du ${day(debut)} au ${day(fin)}), la V1.1 et la persistance sur ${scores.forecasts.toLocaleString("fr-FR")}.` : "Sur les graphiques, toutes les sources portent sur les mêmes prévisions.";
+    return forecasts < scores.forecasts ? `Sur les graphiques, AROME et ARPEGE portent sur ${forecasts.toLocaleString("fr-FR")} prévisions (du ${day(debut)} au ${day(fin)}), la V1.1.1 et la persistance sur ${scores.forecasts.toLocaleString("fr-FR")}.` : "Sur les graphiques, toutes les sources portent sur les mêmes prévisions.";
 }
 
 const eventNote = "Détectés : part des heures concernées qui étaient prévues. Fausses alertes : part des heures prévues où rien ne s'est produit. CSI : score global (100 % = parfait).";
@@ -395,7 +395,7 @@ function showVariable(box, column, scores, stats) {
     if (compared) box.append(el("p", sampleNote(scores), "note"));
     if (stats && stats.variables[column]) {
         const leads = stats.variables[column].echeances.map(lead => compared ? { ...lead, arome: compared.arome[lead.echeance], arpege: compared.arpege[lead.echeance] } : lead);
-        box.append(leadChart(label, unit, leads, [["mae_persistance", "Persistance", "#b7c0ca", ""], ["mae", "Prévi V1.1", "#ff8c1a", ""],
+        box.append(leadChart(label, unit, leads, [["mae_persistance", "Persistance", "#b7c0ca", ""], ["mae", "Prévi V1.1.1", "#ff8c1a", ""],
             ...(compared ? SOURCES.slice(1).map(([key, name, , color, dash]) => [key, name, color, dash]) : [])]));
     }
     const hours = scores.diagnostic && scores.diagnostic.heures[column];
@@ -531,7 +531,7 @@ function showSummary(box, scores) {
     const daily = Object.entries(scores.journalier);
     const extremes = el("div", undefined, "summaries");
     daily.forEach(([key, entry]) => extremes.append(summaryCard(DAILY[key][0], DAILY[key][1], entry, DAILY[key][1] === "km/h" ? 1 : 2)));
-    const cards = details("Gain de la V1.1 sur la persistance");
+    const cards = details("Gain de la V1.1.1 sur la persistance");
     box.replaceChildren(synthesisChart(scores), cards);
     cards.append(
         el("p", "Gain du modèle sur la persistance, puis erreur (RMSE) du modèle contre celle de la persistance. Vert : le modèle fait mieux ; rouge : il fait moins bien.", "note"),
@@ -635,7 +635,7 @@ function periodChart(column, names, synthesis, selected, choose) {
         hit.addEventListener("click", () => choose(name));
         svg.append(hit);
     });
-    card.append(svg, chartLegend([["Prévi V1.1", "#ff8c1a"], ["Persistance", "#b7c0ca"], ...(hasOthers ? [["AROME", "#4da3ff"], ["ARPEGE", "#40e0b0"]] : [])]));
+    card.append(svg, chartLegend([["Prévi V1.1.1", "#ff8c1a"], ["Persistance", "#b7c0ca"], ...(hasOthers ? [["AROME", "#4da3ff"], ["ARPEGE", "#40e0b0"]] : [])]));
     return card;
 }
 

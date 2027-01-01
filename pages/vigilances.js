@@ -32,7 +32,7 @@
         "canicule": { short: "Canicule", value: day => [day.tmax, "°C", 1], charts: [HEAT] },
         "grand froid": { short: "Froid", value: day => [day.tmin, "°C", 1], charts: [COLD] }
     };
-    const SOURCES = [["seen", "Observations", "#ffffff", ""], ["own", "V1.1", "#ff8c1a", "6 4"], ["arome", "AROME", "#4da3ff", ""], ["arpege", "ARPEGE", "#40e0b0", "2 3"]];
+    const SOURCES = [["seen", "Observations", "#ffffff", ""], ["own", "V1.1.1", "#ff8c1a", "6 4"], ["arome", "AROME", "#4da3ff", ""], ["arpege", "ARPEGE", "#40e0b0", "2 3"]];
 
     // --- données ---
     const parse = text => {
@@ -94,7 +94,7 @@
     }
 
     // --- détail d'une case ---
-    // Graphique d'une grandeur sur la journée : relevés, V1.1, AROME, ARPEGE, et la vigilance en dessous
+    // Graphique d'une grandeur sur la journée : relevés, V1.1.1, AROME, ARPEGE, et la vigilance en dessous
     function chart(variable, found, date, data, name) {
         const width = 420, height = 236, margin = { top: 12, right: 12, bottom: 36, left: 40 }, from = PARIS.time(date), to = PARIS.time(nextDate(date));
         // Série tracée : [heure, valeur] ; un cumul part de 0 et se lit à la fin de chaque heure
@@ -143,8 +143,8 @@
             if (box.dataset.cell !== `${date}=${name}`) return; // une autre case a été ouverte entre-temps
             const found = { seen, own: rows && hourly(rows, date), arome, arpege }, notes = [];
             if (!seen) notes.push(date > PARIS.day(Date.now()) ? "Pas encore d'observations." : "Pas de relevés ce jour-là.");
-            if (found.own) notes.push(`V1.1 : prévision de ${Number(issue.slice(11))} h${issue.startsWith(date) ? "" : " la veille"}.`); else notes.push("V1.1 : pas de prévision archivée (elle commence en janvier 2026).");
-            if (arome?.chained || arpege?.chained) notes.push("AROME et ARPEGE : suite de prévisions à très courte échéance, plus faciles qu'une vraie prévision de 24 h."); else if (arome || arpege) notes.push("AROME et ARPEGE : ce qui était disponible au même moment que la V1.1."); else notes.push("AROME et ARPEGE : pas de données.");
+            if (found.own) notes.push(`V1.1.1 : prévision de ${Number(issue.slice(11))} h${issue.startsWith(date) ? "" : " la veille"}.`); else notes.push("V1.1.1 : pas de prévision archivée (elle commence en janvier 2026).");
+            if (arome?.chained || arpege?.chained) notes.push("AROME et ARPEGE : suite de prévisions à très courte échéance, plus faciles qu'une vraie prévision de 24 h."); else if (arome || arpege) notes.push("AROME et ARPEGE : ce qui était disponible au même moment que la V1.1.1."); else notes.push("AROME et ARPEGE : pas de données.");
             if (PHENOMENA[name].charts.includes(GUST)) notes.push("Les modèles donnent les rafales en terrain dégagé ; la station est abritée.");
             if (name === "neige-verglas") notes.push("La station ne mesure pas la neige : voici la température et la pluie.");
             body.replaceChildren(...PHENOMENA[name].charts.map(variable => chart(variable, found, date, data, name)), el("p", notes.join(" "), "note"));
