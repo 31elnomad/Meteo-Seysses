@@ -172,6 +172,7 @@ function ownPeriod(own, from, to) {
 }
 
 // Nuit, matin, après-midi, soirée : le temps dominant de chaque période
+let vigilance = null; // vigilance de Météo-France (pages/vigilance.js)
 function periods({ hours }, ensemble, own) {
     // Moment de la journée d'une heure donnée
     const part = t => { const h = PARIS.hour(t); return h < 6 || h >= 22 ? "Nuit" : h < 12 ? "Matin" : h < 18 ? "Après-midi" : "Soirée"; };
@@ -195,6 +196,8 @@ function periods({ hours }, ensemble, own) {
             el("span", rain >= 0.1 ? `Pluie ${num(rain, 1)} mm` : "Sec selon AROME", rain >= 0.1 ? "wet" : "dry"));
         if (chances.length) card.append(el("span", `Risque de pluie : ${Math.round(Math.max(...chances) * 100)} %`, "chance"));
         card.append(el("span", `Rafales ${num(Math.max(...list.map(h => h.gust)))} km/h`));
+        const warning = VIGILANCE.chip(vigilance, from, to);
+        if (warning) card.append(warning);
         if (own) card.append(ownPeriod(own, from, to));
         return card;
     }));
@@ -223,7 +226,7 @@ function meteogram(arome, ensemble, ownData) {
     const ownSlots = own && own.rain ? Array.from({ length: Math.floor(own.rain.length / 3) }, (_, k) => ({ t: own.rows[3 * k].t + 3 * HOUR, members: own.rain[3 * k].map((_, m) => own.rain[3 * k][m] + own.rain[3 * k + 1][m] + own.rain[3 * k + 2][m]) })) : [];
     const fans = [[own && own.direction ? own.direction.map((members, k) => ({ t: own.rows[k].t + HOUR / 2, members })).filter((_, k) => k % 3 === 1) : [], V11], [ensemble ? ensemble.direction : [], PE]].filter(([list]) => list.length);
     const more = ownSlots.length ? 16 : 0; // place pour une seconde ligne de risques
-    const panels = { t: [22, 120], rain: [186 + more, 80], gust: [302 + more, 90], dir: [428 + more, (own ? 44 : 22) + 28 * fans.length] }, height = panels.dir[0] + panels.dir[1] + 26;
+    const panels = { t: [22, 120], rain: [186 + more, 80], gust: [302 + more, 90], dir: [428 + more, (own ? 44 : 22) + 28 * fans.length] }, height = panels.dir[0] + panels.dir[1] + 36;
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Évolution sur 24 h : température, pluie, rafales et direction du vent" });
     const text = (x, y, value, attrs = {}) => svg.append(svgEl("text", { x, y, "font-size": 11, fill: "#b7c0ca", ...attrs }, value));
     hours.filter(hour => !hour.day).forEach(hour => Object.values(panels).forEach(([y, h]) => svg.append(svgEl("rect", { x: px(hour.t), y, width: slot + 0.4, height: h, fill: "#1f252c" }))));
@@ -299,6 +302,7 @@ function meteogram(arome, ensemble, ownData) {
         const h = PARIS.hour(t);
         if (h % 3 === 0) { Object.values(panels).forEach(([y, tall]) => svg.append(svgEl("line", { x1: px(t), x2: px(t), y1: y, y2: y + tall, stroke: h ? "#3b4652" : "#8a96a3", "stroke-width": h ? 0.5 : 1 }))); text(px(t), height - 8, `${h} h`, { "text-anchor": "middle" }); }
     });
+    VIGILANCE.strip(svg, vigilance, start, end, px, panels.dir[0] + panels.dir[1] + 5, 7, true);
     // toucher ou survoler : les valeurs de l'heure s'écrivent au-dessus du graphique
     const cursor = svgEl("line", { y1: panels.t[0], y2: panels.dir[0] + panels.dir[1], stroke: "#fff", "stroke-width": 1, visibility: "hidden" }), reader = document.getElementById("reader");
     svg.append(cursor);
@@ -372,7 +376,7 @@ function risks(ensemble, own) {
 
 // Point de départ : charge les trois sources en parallèle, puis remplit la page
 async function init() {
-    const status = document.getElementById("status"), [arome, ensemble, own] = await Promise.all([loadArome(), loadEnsemble(), loadOwn()]);
+    const status = document.getElementById("status"), [arome, ensemble, own] = await Promise.all([loadArome(), loadEnsemble(), loadOwn(), VIGILANCE.current().then(card => { vigilance = card; })]);
     document.getElementById("period").textContent = `De ${hourText(start)} aujourd'hui à ${hourText(end)} demain, à Seysses.`;
     if (arome) { periods(arome, ensemble, own); hourStrip(arome.hours, own); cards(arome, ensemble, own); meteogram(arome, ensemble, own); }
     risks(ensemble, own);
