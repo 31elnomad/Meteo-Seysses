@@ -39,6 +39,7 @@
     #records:not(.year) td.fresh.whole, #records:not(.year) td.fresh.best { background: #3b2a5c; }
     .best strong { color: #ffb45e; }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 10px; } .tabs a { padding: 8px 13px; } }
+    @media (max-width: 480px) { .tabs { gap: 5px; } .tabs a { padding: 8px 9px; font-size: 14px; } }
   </style>
 </head>
 <body>
@@ -50,7 +51,7 @@
     <a href="./methode.html">Méthode</a>
   </nav>
   <main>
-    <p class="tabs"><a href="./graphiques.html">Relevés</a><a href="./records.html" aria-current="page">Records</a><a href="./capteurs.html">Capteurs</a></p>
+    <p class="tabs"><a href="./graphiques.html">Relevés</a><a href="./records.html" aria-current="page">Records</a><a href="./capteurs.html">Capteurs</a><a href="./vigilances.html">Vigilances</a></p>
     <h1>Records de la station</h1>
     <p id="status" class="note" role="status">Chargement…</p>
     <details id="recent" class="recent" hidden></details>
@@ -60,7 +61,7 @@
     <p class="note">Records de cette station seulement, pas des records climatologiques. Une journée compte pour les moyennes, « max la plus basse » et « min la plus haute » si au moins 250 relevés sur 288 existent. Un cumul de pluie compte s'il manque au plus un jour dans le mois, ou douze dans l'année : en 2026, il en manque quelques-uns en août. Le vent est à lire avec prudence : voir les <a href="./capteurs.html" style="color:#8ecbff">capteurs</a>.</p>
   </main>
   <script src="./heure.js?v=1"></script>
-  <script src="./vigilance.js?v=2"></script>
+  <script src="./vigilance.js?v=3"></script>
   <script src="./records.js?v=3"></script>
   <script src="./alerte.js?v=7"></script>
 </body>

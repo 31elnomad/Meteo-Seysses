@@ -3,7 +3,7 @@
 const VIGILANCE = (() => {
     const HOUR = 3600000, DAY = 24 * HOUR, FIRST = Date.parse("2023-06-01T05:00Z"), LATE = 20 * HOUR; // une carte paraît au moins toutes les 14 h
     const NAMES = ["inconnue", "verte", "jaune", "orange", "rouge"], COLORS = ["#6b7683", "#4fae5a", "#f5d90a", "#ff9800", "#e5383b"];
-    const ROOT = new URL("../data/vigilance/", document.currentScript.src), OFFICIAL = "https://vigilance.meteofrance.fr/fr/haute-garonne";
+    const ROOT = new URL("../data/vigilance/", document.currentScript.src), TABLE_PAGE = new URL("vigilances.html", document.currentScript.src).href, OFFICIAL = "https://vigilance.meteofrance.fr/fr/haute-garonne";
     const MOUNTAIN = "avalanches"; // concerne les Pyrénées, pas Seysses : jamais affiché
     const ORDER = ["vent", "pluie-inondation", "orages", "crues", "neige-verglas", "canicule", "grand froid"];
     const rank = name => (ORDER.indexOf(name) + 1 || 99), capital = text => text[0].toUpperCase() + text.slice(1);
@@ -112,6 +112,9 @@ const VIGILANCE = (() => {
     // Lien vers le site officiel
     const official = (text = "vigilance Météo-France") => { const link = el("a", text); link.href = OFFICIAL; link.target = "_blank"; link.rel = "noopener"; return link; };
 
+    // Lien vers le tableau de toutes les vigilances
+    const tableLink = () => { const link = el("a", "Toutes les vigilances"); link.href = TABLE_PAGE; return link; };
+
     // Carte du moment
     async function showCurrent(box) {
         const card = await current(), now = Date.now();
@@ -124,7 +127,7 @@ const VIGILANCE = (() => {
         box.style.setProperty("--v", COLORS[Math.max(color, next.color)]);
         const heading = el("p"), note = el("p", undefined, "small"), p = PARIS.parts(card.issued);
         heading.append(el("strong", `Vigilance Haute-Garonne : ${NAMES[color]} en ce moment`));
-        note.append(`Carte de ${p.hour} h ${String(p.minute).padStart(2, "0")}, pour tout le département. `, official("Carte et conseils officiels"));
+        note.append(`Carte de ${p.hour} h ${String(p.minute).padStart(2, "0")}, pour tout le département. `, official("Carte et conseils officiels"), " · ", tableLink());
         box.replaceChildren(heading, ...(lines.length ? lines.map(({ color: shade, text }) => { const line = el("p"); line.append(key(shade), text); return line; }) : [el("p", `Rien de prévu jusqu'à ${when(card.to)}.`)]),
             bands(card, [...new Set(card.parts.map(p => p.name))].filter(name => name !== "inconnu").sort((a, b) => rank(a) - rank(b)), Math.floor(now / HOUR) * HOUR, card.to, 6), note);
     }
@@ -151,7 +154,8 @@ const VIGILANCE = (() => {
         const from = start(dates[0]), to = next(dates[dates.length - 1]);
         all().then(data => {
             if (!segments(data, from, to).length) { box.remove(); return; }
-            const names = active(data, from, to), note = el("p", "Couleur de la dernière carte publiée avant chaque heure, pour tout le département. Gris : pas de carte dans l'archive. Avalanches non affichées.", "small");
+            const names = active(data, from, to), note = el("p", "Couleur de la dernière carte publiée avant chaque heure, pour tout le département. Gris : pas de carte dans l'archive. Avalanches non affichées. ", "small");
+            note.append(tableLink());
             if (dates.length === 1) {
                 const top = worst(data, from, to).color;
                 box.style.setProperty("--v", COLORS[top]);
@@ -237,5 +241,5 @@ const VIGILANCE = (() => {
     const refresh = () => { latest = everything = undefined; const box = document.getElementById("vigilance"); if (box) showCurrent(box); showBanner(); };
     refresh();
     setInterval(refresh, 10 * 60000);
-    return { current, all, active, strip, rows, chips, daysCard };
+    return { current, all, active, only, segments, worst, strip, rows, chips, daysCard, NAMES, COLORS, ORDER, capital };
 })();

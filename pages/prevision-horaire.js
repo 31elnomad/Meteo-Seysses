@@ -1437,7 +1437,10 @@ async function init() {
     } else {
         archiveButton.hidden = true;
     }
-    await show(all[0]);
+    // ?emission=AAAA-MM-JJ_HH ouvre une prévision précise (lien de la page Vigilances), sinon la dernière
+    const asked = new URLSearchParams(location.search).get("emission"), wanted = asked && all.find(([year, month, day, run]) => `${year}-${month}-${day}_${run}` === asked);
+    await show(wanted || all[0]);
+    if (wanted) stateEl.scrollIntoView({ block: "center" });
     hourlyStatus.textContent = "";
 
     const days = [...new Set(sorted.map(path => path.split("/")[2].slice(0, 10)))];
