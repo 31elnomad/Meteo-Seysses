@@ -37,6 +37,10 @@
     thead th { border-top: 0; background: #2b333d; }
     @media (max-width: 480px) { table { font-size: 13px; } th, td { padding: 8px 4px; } }
     th:first-child { text-align: left; font-weight: 400; }
+    [hidden] { display: none !important; }
+    #common-rates { font-size: 12px; } #common-rates th, #common-rates td { padding: 7px 2px; }
+    th a { color: #8ecbff; }
+    main h3 { margin: 18px 0 4px; font-size: 16px; }
     .best { color: #7ee787; font-weight: 700; }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 10px; } }
   </style>
@@ -52,21 +56,36 @@
   <main>
     <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./essai-v1-2.html" aria-current="page">Essais V1.2 à V1.4</a></p>
     <h1>Essais V1.2 à V1.4</h1>
+    <label>Période <select id="period"></select></label>
     <p id="status" class="note" role="status">Chargement…</p>
     <div id="verdict"></div>
     <div id="gains"></div>
     <h2>Détail par variable</h2>
     <label>Variable <select id="variable"></select></label>
     <div id="charts" class="charts"></div>
+    <h2>Saison par saison, mois par mois</h2>
+    <p id="periods-note" class="note"></p>
+    <div class="wrap"><table id="seasons"></table></div>
+    <div class="wrap"><table id="months"></table></div>
     <h2>Tous les scores</h2>
     <p class="note">Erreur (RMSE) de 0 à 24 h. En vert : la plus faible.</p>
     <div class="wrap"><table id="scores"></table></div>
     <h2>Minimum et maximum sur 24 h</h2>
     <p class="note">Erreur (RMSE), puis biais entre parenthèses : + si la prévision est trop chaude, − si elle est trop froide.</p>
     <div class="wrap"><table id="extremes"></table></div>
+    <h2>Taux d'occurrence</h2>
+    <p class="note">À quelle fréquence un cas se produit, et à quelle fréquence chaque version le prévoit. Cela dit si une version prévoit assez de gel, de chaleur ou de pluie, mais pas si elle le prévoit au bon moment.</p>
+    <div id="rates" class="charts"></div>
+    <p class="note">En % des heures, ou en % des prévisions pour les valeurs sur 24 h. En vert : la version la plus proche de l'observé, si elle ne s'en écarte pas de plus de la moitié.</p>
+    <h3>Températures</h3>
+    <div class="wrap"><table id="rates-t"></table></div>
+    <h3>Pluie</h3>
+    <div class="wrap"><table id="rates-r"></table></div>
     <h2>Face à AROME et ARPEGE</h2>
     <p id="common-note" class="note"></p>
-    <div class="wrap"><table id="common"></table></div>
+    <div class="wrap common"><table id="common"></table></div>
+    <p class="note common">Taux d'occurrence sur ces mêmes prévisions, en %.</p>
+    <div class="wrap common"><table id="common-rates"></table></div>
     <h2>Comment c'est testé</h2>
     <p class="note" style="text-align:left">Toutes les versions utilisent la même régression ridge, avec le même réglage.<br><br>
       <strong>V1.1</strong> : les derniers relevés, leurs tendances, l'heure et la saison.<br>
@@ -74,10 +93,10 @@
       <strong>V1.2 soleil</strong> : + la course du soleil, c'est-à-dire sa hauteur à l'émission, sa hauteur à l'heure prévue, et la somme des hauteurs entre les deux (le soleil possible d'ici là, sans tenir compte des nuages).<br>
       <strong>V1.3</strong> : les mêmes variables que la V1.2 soleil, mais leur poids change au fil de l'année. Dans les autres versions, 1 °C de plus maintenant a le même effet en janvier et en juillet ; ici, non.<br>
       <strong>V1.4</strong> : la V1.3, avec une régression pour chaque réseau. La prévision de 6 h n'apprend que sur les journées vues à 5 h, 6 h ou 7 h, celle de 9 h sur 8 h, 9 h ou 10 h, etc.<br><br>
-      Toutes les émissions de 2026 sont rejouées une par une. À chaque fois, la régression n'apprend que sur ce qui était déjà observé. La V1.1 rejouée redonne les prévisions archivées, ce qui vérifie le calcul.<br><br>
+      Toutes les émissions de 2026 sont rejouées une par une. À chaque fois, la régression n'apprend que sur ce qui était déjà observé. Un mois ou une saison regroupe les prévisions émises à ces dates. La V1.1 rejouée redonne les prévisions archivées, ce qui vérifie le calcul.<br><br>
       <strong>Limites</strong> : pour la V1.2 soleil, plusieurs façons de faire ont été essayées sur cette même année 2026, donc son gain peut être un peu optimiste. Pour la V1.3 et la V1.4, onze puis quatorze réglages ont été comparés, et le choix a été fait sur janvier à juin. Seules de nouvelles prévisions confirmeront ces gains. Il n'y a que trois ans et demi de relevés : chaque saison n'a été vue que trois ou quatre fois. C'est un essai : la prévision du site reste la V1.1.</p>
   </main>
-  <script src="./essai-v1-2.js?v=3"></script>
+  <script src="./essai-v1-2.js?v=4"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>

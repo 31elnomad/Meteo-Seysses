@@ -32,6 +32,16 @@ class Essai(unittest.TestCase):
             for column in fc.SCORED:
                 self.assertAlmostEqual(found[column], expected.iloc[lead][column], delta=0.11 if column != fc.WIND_ANGLE else 1)
 
+    def test_taux_d_occurrence(self):
+        temperature = np.array([[-1.0] * 5 + [6.0] * 20, [30.0] * 25])
+        rain = np.array([[0.101] * 10 + [0.0] * 15, [0.0] * 24 + [9.0]])
+        found = essai.frequencies(temperature, rain)
+        self.assertEqual(found["heure_t"], [10, 10, 50, 50, 50, 0])
+        self.assertEqual(found["tmin"], [50, 50, 50])
+        self.assertEqual(found["heure_pluie"], [22, 2, 2, 2, 2])
+        self.assertEqual(found["cumul"], [50, 50, 0, 0])  # la 25e heure ne compte pas dans le cumul sur 24 h
+        self.assertEqual(found["tranches"], [10, 0, 40, 0, 0, 0, 0, 50, 0])
+
 
 if __name__ == "__main__":
     unittest.main()
