@@ -31,6 +31,13 @@ class Vigilance(unittest.TestCase):
         parts = [{"debut": a, "fin": b, "phenomene": "vent", "couleur": 2} for a, b in (("1", "2"), ("2", "3"), ("4", "5"))]
         self.assertEqual([(p["debut"], p["fin"]) for p in vigilance.merge(parts)], [("1", "3"), ("4", "5")])
 
+    def test_couleur_sans_heures(self):
+        text = json.dumps({"product": {"update_time": "2027-01-01T05:01:00Z", "periods": [
+            {"begin_validity_time": "2027-01-01T05:00:00Z", "end_validity_time": "2027-01-01T23:00:00Z", "timelaps": {"domain_ids": [
+                {"domain_id": "31", "phenomenon_items": [{"phenomenon_id": "4", "phenomenon_max_color_id": 2, "timelaps_items": []}]}]}}]}})
+        self.assertEqual(vigilance.read_map(text, "x")["tranches"],
+                         [{"debut": "2027-01-01T05:00:00Z", "fin": "2027-01-01T23:00:00Z", "phenomene": "crues", "couleur": 2}])
+
     def test_departement_absent(self):
         with self.assertRaises(ValueError):
             card("2027-01-01T05:00:00Z", [])

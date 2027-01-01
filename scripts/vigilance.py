@@ -47,7 +47,10 @@ def read_map(text, folder):
             if domain["domain_id"] != DEPARTMENT:
                 continue
             for item in domain["phenomenon_items"]:
-                for part in item["timelaps_items"]:
+                # les crues n'ont parfois qu'une couleur, sans heures : elle vaut pour toute la période
+                whole = [{"begin_time": period["begin_validity_time"], "end_time": period["end_validity_time"],
+                          "color_id": item.get("phenomenon_max_color_id", 1)}]
+                for part in item["timelaps_items"] or whole:
                     slices.append({"debut": part["begin_time"], "fin": part["end_time"],
                                    "phenomene": PHENOMENA.get(str(item["phenomenon_id"]), "autre"), "couleur": int(part["color_id"])})
     if not slices:
