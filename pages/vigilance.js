@@ -31,7 +31,7 @@ const VIGILANCE = (() => {
       .vigi .year { display: grid; grid-template-columns: 42px repeat(31, 1fr); gap: 2px; margin: 8px 0; align-items: center; font-size: 11.5px; color: #b7c0ca; }
       .vigi .cell { display: block; min-height: 14px; border-radius: 2px; background: var(--v, #323a44); color: #111; text-align: center; text-decoration: none; font-size: 12.5px; }
       .vigi .month .cell { padding: 4px 0; }
-      .vigi .cell.none { color: #8a96a3; }
+      .vigi .cell.none { background: #56606e; color: #c5ced8; }
       .vigi .key { display: inline-block; width: 11px; height: 11px; margin: 0 4px 0 0; border-radius: 2px; background: var(--v); vertical-align: -1px; }
       .vigi-chip { display: inline-block; margin: 3px 0; padding: 1px 8px; border-radius: 10px; background: var(--v); color: #111; font-size: 12.5px; font-weight: 600; }`);
     document.head.append(style);
@@ -154,7 +154,7 @@ const VIGILANCE = (() => {
         const from = start(dates[0]), to = next(dates[dates.length - 1]);
         all().then(data => {
             if (!segments(data, from, to).length) { box.remove(); return; }
-            const names = active(data, from, to), note = el("p", "Couleur de la dernière carte publiée avant chaque heure, pour tout le département. Gris : pas de carte dans l'archive. Crues et avalanches non affichées. ", "small");
+            const names = active(data, from, to), note = el("p", "Couleur de la dernière carte publiée avant chaque heure, pour tout le département. Gris : pas de carte, car le jour est à venir ou absent de l'archive. Crues et avalanches non affichées. ", "small");
             note.append(tableLink());
             if (dates.length === 1) {
                 const top = worst(data, from, to).color;
