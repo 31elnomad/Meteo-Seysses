@@ -1,0 +1,37 @@
+"""Essai V1.2 : soleil et banc d'essai. Lancer : python -m unittest tests.test_essai"""
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import essai_v12 as essai  # noqa: E402
+import forecast as fc  # noqa: E402
+
+
+class Essai(unittest.TestCase):
+    def test_lever_et_coucher(self):
+        # Toulouse : vers 6 h 13 et 21 h 39 le 21 juin, vers 8 h 24 et 17 h 21 le 21 décembre
+        rise, fall, length, height = essai.sun(pd.DatetimeIndex(["2026-06-21 12:00", "2026-12-21 12:00", "2026-12-21 02:00"]))
+        np.testing.assert_allclose(rise[:2], [6.2, 8.4], atol=0.1)
+        np.testing.assert_allclose(fall[:2], [21.65, 17.35], atol=0.1)
+        np.testing.assert_allclose(length, fall - rise)
+        self.assertEqual(height[2], 0)
+
+    def test_meme_prevision_que_la_v11(self):
+        index = pd.date_range("2025-11-01", "2026-01-20 23:00", freq="h")
+        noise = np.random.default_rng(1)
+        hourly = pd.DataFrame({key: 10 + np.cumsum(noise.normal(0, 0.3, len(index))) for key in "TPWGUV"}, index=index)
+        hourly["H"], hourly["R"] = 60 + noise.normal(0, 5, len(index)), noise.exponential(0.1, len(index))
+        issue = pd.Timestamp("2026-01-15 06:00")
+        expected = fc.forecast(hourly, fc.base_features(hourly), issue, points=3)
+        for lead in (0, 2):
+            found = essai.run_lead((hourly, fc.base_features(hourly), pd.DatetimeIndex([pd.Timestamp("2026-01-14 06:00"), issue]), lead))["v11"].iloc[1]
+            for column in fc.SCORED:
+                self.assertAlmostEqual(found[column], expected.iloc[lead][column], delta=0.11 if column != fc.WIND_ANGLE else 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
