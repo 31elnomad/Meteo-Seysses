@@ -25,6 +25,13 @@ class RainAmount(unittest.TestCase):
         self.assertGreater(raw[0], 0)
         self.assertEqual(final[1], raw[1])
 
+    def test_repartition(self):
+        chance = [60, 30, *[5] * 22, 30]
+        hours = v122.spread(1.3, chance)
+        self.assertAlmostEqual(hours[:24].sum(), 1.3)
+        self.assertTrue(hours[0] > hours[1] > hours[2] and abs(hours[24] - hours[1]) < 0.011)
+        self.assertEqual(v122.spread(0.0, chance).sum(), 0)
+
     def test_n_utilise_pas_le_futur(self):
         index = pd.date_range("2026-08-01", "2027-01-05 23:00", freq="h")
         noise = np.random.default_rng(4)
@@ -35,6 +42,7 @@ class RainAmount(unittest.TestCase):
         changed.loc[changed.index >= issues[0]] = 99.0
         for first, second in zip(v122.replay(hourly, issues), v122.replay(changed, issues)):
             np.testing.assert_allclose(first, second)
+        np.testing.assert_allclose(v122.live(hourly, issues[0], [10] * 25), v122.live(changed, issues[0], [10] * 25))
 
 
 if __name__ == "__main__":

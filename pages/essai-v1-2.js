@@ -1,13 +1,13 @@
 // Page Essais : compare sept versions de la prévision (data/previsions/essai-v1-2.json, scripts/essai_v12.py)
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", byId = id => document.getElementById(id);
-    const VERSIONS = [["v11", "V1.1.1", "#b7c0ca", ""], ["v12", "V1.1.2", "#ffd166", "6 4"], ["v12s", "V1.1.3", "#ff8c1a", ""], ["v13", "V1.1.4", "#5ee0a0", ""], ["v14", "V1.1.5", "#4da3ff", ""], ["v15", "V1.1.6", "#ff5252", ""], ["v121", "V1.2.1", "#c6ff4a", ""]];
+    const VERSIONS = [["v11", "V1.1.1", "#b7c0ca", ""], ["v12", "V1.1.2", "#ffd166", "6 4"], ["v12s", "V1.1.3", "#ff8c1a", ""], ["v13", "V1.1.4", "#5ee0a0", ""], ["v14", "V1.1.5", "#4da3ff", ""], ["v15", "V1.1.6", "#ff5252", ""], ["v121", "V1.2.2", "#c6ff4a", ""]];
     const TABLED = VERSIONS.filter(([version]) => version !== "v12"); // la V1.1.2 n'apporte rien : sans elle, les tableaux tiennent sur un téléphone
     const MODELS = [["arome", "AROME", "#c792ff", ""], ["arpege", "ARPEGE", "#ff9ecb", ""]];
-    // Versions tracées : la V1.1.2 se confond avec la V1.1.1, la V1.1.6 ne change que la pluie, et la V1.2.1 tout sauf la pluie
-    const linesFor = key => VERSIONS.filter(([version]) => version !== "v12" && (version !== "v15" || key === "Rain") && (version !== "v121" || key !== "Rain"));
-    // Résultats d'une version ; la V1.1.6 est la V1.1.5 pour tout sauf la pluie, et la V1.2.1 garde la pluie de la V1.1.6
-    const resultOf = (entry, version) => entry.versions[version] || (version === "v121" ? entry.versions.v15 : null) || entry.versions.v14;
+    // Versions tracées : la V1.1.2 se confond avec la V1.1.1, et la V1.1.6 ne change que la pluie
+    const linesFor = key => VERSIONS.filter(([version]) => version !== "v12" && (version !== "v15" || key === "Rain"));
+    // Résultats d'une version ; la V1.1.6 est la V1.1.5 pour tout sauf la pluie
+    const resultOf = (entry, version) => entry.versions[version] || entry.versions.v14;
     const VARIABLES = { Temperature: ["Température", "°C", 2], Humidity: ["Humidité", "%", 2], Pressure: ["Pression", "hPa", 2], WindStrength: ["Vent moyen", "km/h", 2], GustStrength: ["Rafales", "km/h", 2], WindAngle: ["Direction du vent", "°", 1], Rain: ["Pluie horaire", "mm", 3] };
     const SEASONS = { hiver: "Hiver", printemps: "Printemps", ete: "Été", automne: "Automne" }, MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
     const OBSERVED = "#e6e6e6", BAND_LABELS = ["< 0", "0", "5", "10", "15", "20", "25", "30", "≥ 35"];
@@ -152,7 +152,7 @@
         const late = version => Object.entries(VARIABLES).filter(([key]) => variables[key].versions[version].second[1] > 0).map(([key, [name]]) => `${name.toLowerCase()} ${signed(variables[key].versions[version].second[0], 1)} %`).join(", ");
         const rain = variables.Rain.versions, often = name => `${num(toutes[name].heure_pluie[0], 1)} %`;
         const swap = variables.Temperature.versions.v121 && Object.entries(VARIABLES).filter(([key]) => key !== "Rain").map(([key, [name]]) => `${name.toLowerCase()} ${signed(100 * (1 - resultOf(variables[key], "v121").rmse / variables[key].versions.v14.rmse), 1)} %`).join(", ");
-        if (swap) say("V1.2.1 (moyenne de trois méthodes) : ", `face à la V1.1.6, ${swap}. Pluie : celle de la V1.1.6, sauf le risque des deux premières heures. Fourchettes : plus bas, « La V1.2.1 face à la V1.1.6 ».`);
+        if (swap) say("V1.2.2 (moyenne de trois méthodes) : ", `face à la V1.1.6, ${swap}. Pluie horaire ${signed(100 * (1 - rain.v121.rmse / rain.v15.rmse), 1)} % : elle est répartie sur les heures à risque, donc elle annonce un peu de pluie plus souvent (${often("v121")} des heures, pour ${often("obs")} observées). Total sur 24 h et fourchettes : plus bas.`);
         say("V1.1.6 (la V1.1.5, avec la pluie en deux étapes) : ", `elle prévoit de la pluie ${often("v15")} des heures, pour ${often("obs")} observées (V1.1.1 : ${often("v11")}). Erreur moyenne sur la quantité : ${num(rain.v15.mae, 3)} mm par heure (V1.1.1 : ${num(rain.v11.mae, 3)}) ; RMSE, qui pèse surtout les fortes pluies : ${signed(rain.v15.gain, 1)} %.`);
         say("V1.1.5 (une régression par réseau) : ", sum("v14") + (kind === "total" ? ` De juillet à décembre seulement, période qui n'a pas servi à choisir l'effet du réseau : ${late("v14") || "pas de gain net"}.` : ""));
         say("V1.1.4 (les poids changent avec la saison) : ", sum("v13"));
@@ -209,7 +209,7 @@
             document.querySelectorAll(".common").forEach(node => { node.hidden = !count; });
             byId("common-note").textContent = count ? `Erreur (RMSE) sur les ${count} prévisions de la période où AROME et ARPEGE sont archivés (ils le sont depuis fin novembre 2026). Pour le vent, AROME et ARPEGE prévoient en terrain dégagé et la station est abritée : la comparaison n'est pas juste pour eux.` : "AROME et ARPEGE ne sont archivés que depuis fin novembre 2026 : pas de comparaison sur cette période.";
             if (!count) return;
-            fill(byId("common"), ["", ...sources.map(([, name]) => name)], Object.entries(VARIABLES).map(([key, [name, unit, digits]]) => [`${name} (${unit})`, ...cells(sources.map(([source]) => data.variables[key].communes[source] ?? (source === "v121" ? data.variables[key].communes.v15 : data.variables[key].communes.v14)), digits === 3 ? 2 : 1)]));
+            fill(byId("common"), ["", ...sources.map(([, name]) => name)], Object.entries(VARIABLES).map(([key, [name, unit, digits]]) => [`${name} (${unit})`, ...cells(sources.map(([source]) => data.variables[key].communes[source] ?? data.variables[key].communes.v14), digits === 3 ? 2 : 1)]));
         }
         function drawAll() {
             const period = fromHash(), kind = kindOf(period), data = all.periodes[period], { variables, extremes } = data;
@@ -233,14 +233,14 @@
         drawPeriods();
         drawOther(all.v121);
     }
-    // La V1.2.1 face à la V1.1.6, sur toute l'année puis de juillet à décembre
+    // La V1.2.2 face à la V1.1.6, sur toute l'année puis de juillet à décembre
     function drawOther(result) {
-        byId("v1-2-1").hidden = !result;
+        byId("v1-2-2").hidden = !result;
         if (!result) return;
         const range = ([gain, low, high]) => ({ text: `${signed(gain, 1)} % (${signed(low, 0)} à ${signed(high, 0)})`, best: low > 0 });
         fill(byId("other-gains"), ["Variable", "Année 2026", "Juillet à décembre"], Object.entries(VARIABLES).filter(([key]) => result.variables[key]).map(([key, [name]]) => [name, ...result.variables[key].map(range)]));
-        fill(byId("other-rain"), ["Risque de pluie", "V1.1.6", "V1.2.1", "Gain"], result.risque.map(({ echeance, brier, gain, fourchette }) => [["1re heure", "2e heure"][echeance], ...brier.map((value, i) => ({ text: num(value, 3), best: value < brier[1 - i] })), range([gain, ...fourchette])]));
-        if (location.hash === "#v1-2-1") setTimeout(() => byId("v1-2-1").scrollIntoView(), 600);
+        fill(byId("other-rain"), ["Risque de pluie", "V1.1.6", "V1.2.2", "Gain"], result.risque.map(({ echeance, brier, gain, fourchette }) => [["1re heure", "2e heure"][echeance], ...brier.map((value, i) => ({ text: num(value, 3), best: value < brier[1 - i] })), range([gain, ...fourchette])]));
+        if (location.hash === "#v1-2-2") setTimeout(() => byId("v1-2-2").scrollIntoView(), 600);
     }
     init().catch(error => { byId("status").textContent = error.message; });
 })();

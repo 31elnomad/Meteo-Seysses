@@ -1,17 +1,20 @@
-"""Essai V1.2.2 : quantité de pluie sur 24 h, calculée à partir des risques. Seuls les relevés de la station servent.
+"""V1.2.2 : quantité de pluie, calculée à partir des risques sur 24 h. Seuls les relevés de la station servent.
 
 Les versions précédentes additionnent 24 prévisions horaires, presque toujours trop faibles. Ici, le total vient des risques de la V1.1.6
 (0,1, 1 et 5 mm ou plus sur 24 h, scripts/forecast_v16.py) : ils donnent la probabilité de quatre cas (sec, 0,1 à 1 mm, 1 à 5 mm, 5 mm ou
 plus). Chaque probabilité est multipliée par la pluie moyenne de ce cas dans le passé, et les quatre produits sont additionnés.
 Si le risque de 0,1 mm est trop faible, la prévision est « sec » : la limite est celle qui donne, dans le passé, autant de journées sèches
-qu'il y en a eu. Le reste de la prévision est celui de la V1.2.1.
+qu'il y en a eu. Le total est ensuite réparti entre les heures, en proportion du risque de pluie de chacune.
+Le reste de la V1.2.2 est calculé par scripts/essai_v121.py (appelé V1.2.1 jusqu'au 01/01/2027). En direct : scripts/forecast_v121.py.
 
 Toute l'année 2026 est rejouée. Au début de chaque mois, les régressions, les pluies moyennes et la limite sont recalculées, avec le passé
 seulement. Aucun réglage n'a été choisi pour cet essai.
-Résultat : data/previsions/essai-v1-2-2.json, affiché par pages/pluie24h.js.
-Lancer : python scripts/essai_v122.py
+Résultat : data/previsions/essai-v1-2-2.json, affiché par pages/pluie24h.js ; la pluie heure par heure est écrite dans le rejeu de la V1.2.2,
+lu par essai_v12.py.
+Lancer : python scripts/essai_v121.py, python scripts/essai_v122.py, puis python scripts/essai_v12.py
 """
 import json
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -49,6 +52,42 @@ def amounts(chance, before, total):
     known = ~np.isnan(before).any(axis=1) & ~np.isnan(total)
     raw = shares(chance) @ typical(total[known])
     return np.where(chance[:, 0] < dry_limit(before[known, 0], total[known]), 0.0, raw), raw
+
+
+def spread(total, chance):
+    """Répartit un total de 24 h (mm) entre les échéances, en proportion du risque de pluie de chaque heure ; centièmes de mm.
+
+    La somme des 24 premières heures redonne le total. La 25e échéance, hors du total, suit la même proportion."""
+    chance = np.maximum(np.asarray(chance, dtype=float), 1e-6)
+    ideal = 100 * total * chance / chance[:risk.HOURS].sum()
+    parts = np.floor(ideal + 1e-9)
+    missing = int(round(100 * total - parts[:risk.HOURS].sum()))
+    parts[np.argsort(-(ideal - parts)[:risk.HOURS], kind="stable")[:missing]] += 1  # l'arrondi ne doit rien perdre
+    return parts / 100
+
+
+def live(hourly, issue, chance):
+    """Pluie heure par heure (mm) d'une émission, avec les seuls relevés d'avant ; None si les risques ne peuvent pas être calculés."""
+    past = hourly[hourly.index < issue]
+    found, before = risk.risks_and_past(past, fc.base_features(past), pd.DatetimeIndex([issue]))
+    if np.isnan(found).any():
+        return None
+    total = past["R"].rolling(risk.HOURS, min_periods=risk.HOURS).sum().shift(-risk.HOURS).to_numpy()
+    return spread(float(amounts(found, before, total)[0].round(1)[0]), chance)
+
+
+def write_hours(hourly, issues, total):
+    """Écrit la pluie heure par heure dans le rejeu de la V1.2.2, avec le risque horaire de la V1.1.6 et celui des deux premières heures."""
+    features = fc.base_features(hourly)
+    with ProcessPoolExecutor() as pool:
+        parts = list(pool.map(essai.run_lead, [(hourly, features, issues, lead, ("v14",)) for lead in range(fc.POINTS)]))
+    chance = np.column_stack([part["v15"]["chance"].to_numpy() for part in parts])
+    table = pd.read_csv(essai.OTHER)
+    near = table["risque"].to_numpy().reshape(-1, fc.POINTS)
+    if list(table["emission"].unique()) != list(issues.strftime("%Y-%m-%d %H:%M")):
+        raise ValueError("Le rejeu de la V1.2.2 ne couvre pas les mêmes émissions.")
+    table["Rain"] = np.concatenate([spread(amount, hours) for amount, hours in zip(total, np.where(np.isnan(near), chance, near))])
+    table.to_csv(essai.OTHER, index=False, compression={"method": "gzip", "mtime": 0})
 
 
 def replay(hourly, issues):
@@ -95,6 +134,7 @@ def main():
     archived, second = essai.archive(hourly), pd.read_csv(REPLAY, parse_dates=["emission"])
     issues = pd.DatetimeIndex(sorted(archived["emission"].unique()))
     final, raw = replay(hourly, issues)
+    write_hours(hourly, issues, final)
     truth = risk.totals_after(hourly, issues)
     found = {"v11": totals_of(archived, issues), "v116": totals_of(second, issues), "v122": final}
     known = np.all([~np.isnan(values) for values in (truth, *found.values())], axis=0)

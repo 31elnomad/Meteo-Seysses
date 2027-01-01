@@ -2,7 +2,7 @@
 (() => {
     const byId = id => document.getElementById(id), SVG = "http://www.w3.org/2000/svg";
     const VARIABLES = { Temperature: ["Température", "°C"], Humidity: ["Humidité", "%"], Pressure: ["Pression", "hPa"], WindStrength: ["Vent moyen", "km/h"], GustStrength: ["Rafales", "km/h"], U: ["Vent vers l'est (direction)", "km/h"], V: ["Vent vers le nord (direction)", "km/h"], Rain: ["Pluie", ""] };
-    const METHODS = { v11: ["V1.1.1", "#ff8c1a"], v116: ["V1.1.6", "#ff5252"], arbre: ["Arbre (V1.2.1)", "#c6ff4a"], reseau: ["Réseau (V1.2.1)", "#c6ff4a"] };
+    const METHODS = { v11: ["V1.1.1", "#ff8c1a"], v116: ["V1.1.6", "#ff5252"], arbre: ["Arbre (V1.2.2)", "#c6ff4a"], reseau: ["Réseau (V1.2.2)", "#c6ff4a"] };
     const COLORS = ["#ff8c1a", "#4da3ff", "#c792ff", "#40e0b0", "#8ecbff", "#ffd54f"]; // familles : température, humidité, pression, vent, pluie, date
     const num = (value, digits) => value.toFixed(digits).replace(".", ",").replace(/^-(0(?:,0+)?)$/, "$1").replace("-", "−"), signed = (value, digits) => `${value > 0 ? "+" : ""}${num(value, digits)}`;
     const node = (tag, attrs = {}, text) => { const made = document.createElementNS(SVG, tag); Object.entries(attrs).forEach(([key, value]) => made.setAttribute(key, value)); if (text !== undefined) made.textContent = text; return made; };
@@ -67,9 +67,9 @@
         byId("weights-detail").hidden = !regression();
         if (regression()) drawTable();
         byId("weights-other").hidden = regression();
-        byId("weights-other").textContent = method === "reseau" ? `Un réseau de neurones a ${data.methodes.nombre.toLocaleString("fr-FR")} poids, et la V1.2.1 en utilise 8 : ils ne se lisent pas un par un. Seule l'influence des relevés a un sens.` : "L'arbre boosté n'a pas de poids : il a des questions et des corrections, 300 arbres par paramètre. Seule l'influence des relevés a un sens.";
+        byId("weights-other").textContent = method === "reseau" ? `Un réseau de neurones a ${data.methodes.nombre.toLocaleString("fr-FR")} poids, et la V1.2.2 en utilise 8 : ils ne se lisent pas un par un. Seule l'influence des relevés a un sens.` : "L'arbre boosté n'a pas de poids : il a des questions et des corrections, 300 arbres par paramètre. Seule l'influence des relevés a un sens.";
         const [day, hour] = data.regressions.emission.split(" ");
-        byId("weights-status").textContent = regression() ? `Poids du départ du ${day.split("-").reverse().join("/")} à ${Number(hour.slice(0, 2))} h.${method === "v116" ? " Ils changent avec l'heure de départ et la date : ce sont ceux de ce jour-là." : ""}${variable === "Rain" && method === "v116" ? " Pluie : première étape, « pleut-il ? »." : ""}` : "Dans la V1.2.1, la V1.1.6, l'arbre et le réseau comptent chacun pour un tiers.";
+        byId("weights-status").textContent = regression() ? `Poids du départ du ${day.split("-").reverse().join("/")} à ${Number(hour.slice(0, 2))} h.${method === "v116" ? " Ils changent avec l'heure de départ et la date : ce sont ceux de ce jour-là." : ""}${variable === "Rain" && method === "v116" ? " Pluie : première étape, « pleut-il ? »." : ""}` : "Dans la V1.2.2, la V1.1.6, l'arbre et le réseau comptent chacun pour un tiers.";
     }
     async function init() {
         const answer = await fetch("../data/previsions/poids.json", { cache: "no-cache" });

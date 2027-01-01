@@ -1,7 +1,7 @@
 """Poids des versions, pour la page Méthode : data/previsions/poids.json.
 
   sans option   une fois par jour : poids des régressions au dernier départ de 0 h (V1.1.1 et V1.1.6). Quelques secondes.
-  --methodes    mesure aussi l'influence des relevés sur l'arbre et les réseaux de la V1.2.1. À refaire quand ils sont réappris (demande lightgbm).
+  --methodes    mesure aussi l'influence des relevés sur l'arbre et les réseaux de la V1.2.2. À refaire quand ils sont réappris (demande lightgbm).
 Un poids dit de combien change la prévision quand la variable monte d'un écart-type, les autres restant égales.
 L'influence d'une famille de relevés est mesurée pareil pour toutes les méthodes : on mélange au hasard ses valeurs d'un jour à l'autre, et on
 regarde de combien la prévision change (racine de la moyenne des carrés). Une famille se lit mieux qu'un poids seul, car ses variables se ressemblent.
@@ -105,7 +105,7 @@ def moves(predict, x, start, families, own):
 
 
 def methods(hourly):
-    """Influence des relevés sur l'arbre et sur les réseaux de la V1.2.1, à chaque échéance."""
+    """Influence des relevés sur l'arbre et sur les réseaux de la V1.2.2, à chaque échéance."""
     import lightgbm as lgb
 
     import essai_v121 as v121

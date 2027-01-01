@@ -1,4 +1,4 @@
-"""Essai V1.2.1 : une autre méthode, toujours avec les seuls relevés de la station. L'Oper (V1.1.1) et le Double (V1.1.6) ne changent pas.
+"""V1.2.2, tout sauf la quantité de pluie (appelée V1.2.1 jusqu'au 01/01/2027) : une autre méthode, toujours avec les seuls relevés de la station. L'Oper (V1.1.1) et le Double (V1.1.6) ne changent pas.
 
 Trois méthodes prévoient la même chose, et on fait la moyenne : leurs erreurs se compensent en partie.
   régression      la V1.1.6, telle quelle ;
@@ -329,7 +329,7 @@ def _job(job):
 
 
 def replay(hourly, ridge):
-    """Rejoue la V1.2.1 sur les émissions de `ridge` (la V1.1.6 rejouée) : tableau au même format, avec le risque des premières heures."""
+    """Rejoue la V1.2.2 sur les émissions de `ridge` (la V1.1.6 rejouée) : tableau au même format, avec le risque des premières heures."""
     ridge = ridge.sort_values(["emission", "echeance"]).reset_index(drop=True)
     issues = pd.DatetimeIndex(ridge["emission"].to_numpy()[::LEADS])
     hourly = regular(hourly)
@@ -367,7 +367,7 @@ def main():
     table[fc.WIND_ANGLE] = table[fc.WIND_ANGLE].astype(int)
     REPLAY.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(REPLAY, index=False, compression={"method": "gzip", "mtime": 0})
-    print(f"V1.2.1 rejouée : {len(table) // LEADS} émissions")
+    print(f"V1.2.2 rejouée : {len(table) // LEADS} émissions")
 
 
 if __name__ == "__main__":
