@@ -35,7 +35,12 @@ def path_of(issue):
 
 
 def risks(hourly, features, issues):
-    """Risque (0 à 1) de dépasser chaque seuil sur les 24 h après chaque émission : tableau émissions x seuils.
+    """Risque (0 à 1) de dépasser chaque seuil sur les 24 h après chaque émission : tableau émissions x seuils."""
+    return risks_and_past(hourly, features, issues)[0]
+
+
+def risks_and_past(hourly, features, issues):
+    """Risques de chaque émission, et risques que les mêmes régressions donnent à toutes les heures du passé (NaN si inconnus).
 
     Les régressions n'apprennent que sur les totaux entièrement observés avant la première émission de la liste."""
     first = features.index + essai.HOUR
@@ -49,11 +54,12 @@ def risks(hourly, features, issues):
     scale[scale < 1e-9] = 1
     x, now = np.clip((x - mean) / scale, -5, 5), np.clip((now - mean) / scale, -5, 5)
     past = known & ~np.isnan(total) & (rows < position[0] - HOURS + 1)
-    result = np.empty((len(issues), len(LIMITS)))
+    result, before_now = np.empty((len(issues), len(LIMITS))), np.full((len(x), len(LIMITS)), np.nan)
     for k, limit in enumerate(LIMITS):
         weights = essai.logistic(x[past], (total[past] >= limit - MARGIN).astype(float), PENALTY)
         result[:, k] = 1 / (1 + np.exp(-np.clip(weights[0] + now @ weights[1:], -500, 500)))
-    return np.minimum.accumulate(result, axis=1)  # dépasser 5 mm ne peut pas être plus probable que dépasser 1 mm
+        before_now[past, k] = 1 / (1 + np.exp(-np.clip(weights[0] + x[past] @ weights[1:], -500, 500)))
+    return np.minimum.accumulate(result, axis=1), np.minimum.accumulate(before_now, axis=1)  # dépasser 5 mm ne peut pas être plus probable que dépasser 1 mm
 
 
 def forecast(hourly, issue):

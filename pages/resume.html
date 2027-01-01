@@ -59,9 +59,9 @@
     .card { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 10px 8px; }
     .card .label { display: block; font-size: 13px; color: #b7c0ca; }
     .card .own { color: #ff8c1a; }
-    .card .third { color: #7ee787; }
+    .card .third { color: #ff5252; }
     .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 760px; margin: 8px auto; }
-    .card.tile strong { color: #7ee787; }
+    .card.tile strong { color: #ff5252; }
     .tile .track { display: block; width: auto; margin: 6px 4px; }
     .card strong { font-size: 23px; color: #8ecbff; }
     .chart { min-width: 0; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
@@ -110,11 +110,11 @@
     <div class="chart">
       <p id="reader" class="reader">Touche le graphique pour lire les valeurs.</p>
       <div id="meteogram" class="chart-body"></div>
-      <div class="legend"><span style="--c:#fff">Observé</span><span style="--c:#4da3ff">AROME</span><button id="own-toggle" type="button" aria-pressed="true"><span style="--c:#ff8c1a">V1.1.1</span></button><button id="second-toggle" type="button" aria-pressed="true"><span style="--c:#ff5252">V1.1.6</span></button><span style="--c:#c792ff">PE-AROME</span></div>
-      <p class="note" style="margin:6px 0 0">En rouge : la V1.1.6, à l'essai à côté de la V1.1.1. À gauche de « maintenant » : les 6 dernières heures, observées et prévues. Dégradés : les 25 scénarios de la V1.1.1 et de PE-AROME, du plus bas au plus haut, plus foncés vers le centre. Direction : flèches d'AROME et de la V1.1.1, puis un trait par scénario. En bas : la vigilance, une ligne par phénomène en jaune ou plus.</p>
+      <div class="legend"><span style="--c:#fff">Observé</span><span style="--c:#4da3ff">AROME</span><button id="own-toggle" type="button" aria-pressed="true"><span style="--c:#ff8c1a">V1.1.1</span></button><button id="second-toggle" type="button" aria-pressed="true"><span style="--c:#ff5252">V1.1.7</span></button><span style="--c:#c792ff">PE-AROME</span></div>
+      <p class="note" style="margin:6px 0 0">En rouge : la V1.1.7, à l'essai à côté de la V1.1.1. À gauche de « maintenant » : les 6 dernières heures, observées et prévues. Dégradés : les 25 scénarios de la V1.1.1, de la V1.1.7 et de PE-AROME, du plus bas au plus haut, plus foncés vers le centre. Direction : flèches d'AROME et de la V1.1.1, puis un trait par scénario. En bas : la vigilance, une ligne par phénomène en jaune ou plus.</p>
     </div>
     <h2>Risques sur les 24 h</h2>
-    <div class="legend" style="margin:0 0 10px"><span style="--c:#c792ff">PE-AROME</span><span style="--c:#ff8c1a">V1.1.1</span></div>
+    <div class="legend" style="margin:0 0 10px"><span style="--c:#c792ff">PE-AROME</span><span style="--c:#ff8c1a">V1.1.1</span><span style="--c:#ff5252">V1.1.7</span></div>
     <div id="risks" class="risks"></div>
     <p><button id="all-risks" type="button">Voir tous les seuils</button></p>
     <p id="risk-note" class="note"></p>
@@ -124,7 +124,7 @@
   </main>
   <script src="./heure.js?v=1"></script>
   <script src="./vigilance.js?v=4"></script>
-  <script src="./resume.js?v=17"></script>
+  <script src="./resume.js?v=18"></script>
   <script src="./alerte.js?v=8"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
