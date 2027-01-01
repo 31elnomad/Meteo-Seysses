@@ -211,12 +211,12 @@ function showDiagnostic(box, scores) {
             const digits = tableDigits(column);
             return [`${shortName(column)} (${NAMES[column][1]})`, num(r.modele, digits), num(r.veille, digits), num(r.normale, digits), { text: gainText(value), better: value > 0.02 }];
         }))),
-        el("h3", "Part de l'erreur corrigible"),
+        ...(Object.keys(data.biais_regulier).length ? [el("h3", "Part de l'erreur corrigible"),
         el("p", "Biais régulier : erreur moyenne du modèle à chaque heure de la journée, mois par mois. Elle se corrige par un réglage. Le reste vient de ce que le modèle ne voit pas. Une part de moins de 5 % n'est pas significative.", "note"),
         wrapFirst(table(["", "Erreur", "Sans biais", "Part"], Object.entries(data.biais_regulier).map(([column, b]) => {
             const digits = tableDigits(column) + (column === "WindAngle" ? 0 : 1);
             return [`${shortName(column)} (${NAMES[column][1]})`, num(b.rmse, digits), num(b.sans_biais, digits), { text: pct(b.part), better: b.part >= 0.1 }];
-        })))));
+        })))] : [])));
 }
 
 // Légende d'un graphique
@@ -290,11 +290,18 @@ function sourceRow(label, values, format, lowerIsBetter = true) {
 const rmseRow = (label, entry, digits) => sourceRow(label, SOURCES.map(([key]) => entry[key].rmse), value => num(value, digits));
 // Nom court d'une grandeur sur 24 h
 const shortDaily = key => DAILY[key][0].replace("Température minimale 24 h", "Tmin").replace("Température maximale 24 h", "Tmax").replace(" cumulée", "").replace(" maximale", " max");
+// Étoile : la période contient des prévisions en cours, jugées sur leurs heures déjà observées
+const star = data => data && data.en_cours ? " *" : "";
+// Phrase : nombre de prévisions, dont celles en cours
+const forecastCount = ({ forecasts, en_cours: running = 0 }) => {
+    const s = forecasts > 1 ? "s" : "";
+    return `${forecasts.toLocaleString("fr-FR")} prévision${s}${running === forecasts ? " en cours *" : running ? `, dont ${running} en cours *` : ` terminée${s}`}`;
+};
 // Phrase : nombre de prévisions comparées et dates
 const compareNote = data => {
     // « 2026-12-31 » -> « 31/12/2026 »
     const day = text => text.split("-").reverse().join("/");
-    return `${data.forecasts.toLocaleString("fr-FR")} prévision${data.forecasts > 1 ? "s" : ""} terminée${data.forecasts > 1 ? "s" : ""} en commun, émise${data.forecasts > 1 ? "s" : ""} du ${day(data.debut)} au ${day(data.fin)}.`;
+    return `En commun : ${forecastCount(data)} ; émission${data.forecasts > 1 ? "s" : ""} du ${day(data.debut)} au ${day(data.fin)}.`;
 };
 
 // Scores d'une source contre les observations : une ligne par variable, puis les valeurs sur 24 h
@@ -417,7 +424,7 @@ function showVariable(box, column, scores, stats) {
         ...Object.entries(events).flatMap(([threshold, items]) => [el("h3", `${name} ≥ ${threshold.replace(/\.0$/, "").replace(".", ",")} ${suffix}`), table(DETECTION_HEADERS, detectionRows(items))])));
 }
 
-// Tableau des dernières prévisions terminées
+// Tableau des dernières prévisions
 function recentTable(rows) {
     // Case : erreur du modèle / de la persistance
     const rmse = (entry, column, digits) => {
@@ -428,7 +435,7 @@ function recentTable(rows) {
     return table(
         ["Émission", "Température (°C)", "Humidité (%)", "Pression (hPa)", "Vent (km/h)", "Rafales (km/h)", "Direction (°)", "Pluie horaire (mm)", "Tmin (°C)", "Tmax (°C)", "Pluie 24 h (mm)", "Rafale max (km/h)"],
         rows.map(d => [
-            `${d.emission.slice(8, 10)}/${d.emission.slice(5, 7)} ${d.emission.slice(11, 13)} h`,
+            `${d.emission.slice(8, 10)}/${d.emission.slice(5, 7)} ${d.emission.slice(11, 13)} h${d.heures ? ` * (${d.heures} h)` : ""}`,
             rmse(d, "Temperature", 2), rmse(d, "Humidity", 1), rmse(d, "Pressure", 2), rmse(d, "WindStrength", 2),
             rmse(d, "GustStrength", 1), rmse(d, "WindAngle", 0), rmse(d, "Rain", 2),
             pair(d.tmin), pair(d.tmax), pair(d.pluie), pair(d.rafale_max)
@@ -569,7 +576,7 @@ function overviewTable(names, synthesis, selected, choose) {
     const rows = [...wrap.querySelectorAll("tr")].slice(1);
     [...names].reverse().forEach((name, i) => {
         const cells = rows[i].children;
-        const button = el("button", shortPeriod(name));
+        const button = el("button", shortPeriod(name) + star(synthesis[name]));
         button.type = "button";
         button.setAttribute("aria-label", `Voir ${periodLabel(name)}`);
         button.addEventListener("click", () => choose(name));
@@ -615,7 +622,7 @@ function periodChart(column, names, synthesis, selected, choose) {
     names.forEach((name, i) => {
         if ((names.length - 1 - i) % every) return;
         const text = periodKind(name) === "mois" ? ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][Number(name.slice(5)) - 1] : shortPeriod(name);
-        svg.append(svgEl("text", { x: px(i), y: height - 10, "text-anchor": "middle", "font-size": 13, fill: name === selected ? "#8ecbff" : "#b7c0ca" }, text));
+        svg.append(svgEl("text", { x: px(i), y: height - 10, "text-anchor": "middle", "font-size": 13, fill: name === selected ? "#8ecbff" : "#b7c0ca" }, text + star(synthesis[name]).trim()));
     });
     [[points, 1, "#b7c0ca", ""], [points, 0, "#ff8c1a", ""], [others, 0, "#4da3ff", "7 3"], [others, 1, "#40e0b0", "2 3"]].forEach(([points, k, color, dash]) => {
         const line = points.map((p, i) => Number.isFinite(p[k]) ? `${px(i)},${py(p[k])}` : null).filter(Boolean);
@@ -661,9 +668,7 @@ async function init() {
     const [date, hour] = scores.updated.split(" ");
     // Nombre avec séparateur de milliers
     const count = value => value.toLocaleString("fr-FR");
-    // « s » au pluriel
-    const plural = value => value > 1 ? "s" : "";
-    statusEl.textContent = `${count(scores.forecasts)} prévisions terminées sur ${count(scores.archived ?? scores.forecasts)} archivées. Mis à jour le ${date.split("-").reverse().join("/")} à ${hour}.`;
+    statusEl.textContent = `${count(scores.forecasts)} prévisions terminées${scores.en_cours ? ` et ${scores.en_cours} en cours *,` : ""} sur ${count(scores.archived ?? scores.forecasts)} archivées. Mis à jour le ${date.split("-").reverse().join("/")} à ${hour}.`;
 
     const lists = { mois: [], saison: [], annee: [], total: [] };
     Object.keys(synthesis).forEach(name => lists[periodKind(name)].push(name));
@@ -724,7 +729,7 @@ async function init() {
         title.textContent = TABS[kind].title;
         stepper.hidden = kind === "total";
         stepper.style.display = kind === "total" ? "none" : "";
-        select.replaceChildren(...[...list].reverse().map(item => new Option(capital(periodLabel(item)), item)));
+        select.replaceChildren(...[...list].reverse().map(item => new Option(capital(periodLabel(item)) + star(synthesis[item]), item)));
         select.value = name;
         previous.disabled = position <= 0;
         next.disabled = position >= list.length - 1;
@@ -733,8 +738,10 @@ async function init() {
         if (mine !== request) return;
         current = data;
         shown = { kind, name };
-        const suffix = ` — ${periodLabel(name).replace("Année ", "").replace("Total", "total")}`;
-        periodNote.textContent = `${count(data.forecasts)} prévision${plural(data.forecasts)} terminée${plural(data.forecasts)}, selon leur date d'émission.`
+        const suffix = ` — ${periodLabel(name).replace("Année ", "").replace("Total", "total")}${star(data)}`;
+        periodNote.textContent = `${forecastCount(data)}, selon leur date d'émission.`
+            + (data.en_cours ? " * Pas terminées : seules leurs heures déjà observées comptent, le score va encore bouger." : "")
+            + (data.en_cours && data.forecasts - data.en_cours < 8 ? " Peu de prévisions sont terminées : les premières heures, plus faciles à prévoir, pèsent plus que d'habitude." : "")
             + (kind === "saison" ? ` ${seasonMonths(name, lists.mois)}` : "");
         summaryTitle.textContent = `En bref${suffix}`;
         variableTitle.textContent = `Détail par variable${suffix}`;
@@ -771,16 +778,16 @@ function seasonMonths(name, months) {
     return present.length === 3 ? "" : `Saison incomplète : ${present.map(periodLabel).join(" et ")} seulement.`;
 }
 
-// Dernières prévisions terminées (30 jours gardés) : onglet Mois pour le mois choisi, onglet Total pour toutes
+// Dernières prévisions, en cours comprises (30 jours gardés) : onglet Mois pour le mois choisi, onglet Total pour toutes
 function showRecent(box, kind, name, detail) {
     box.replaceChildren();
     const rows = [...detail].reverse().filter(item => kind === "total" || (kind === "mois" && item.emission.startsWith(name)));
     if (!rows.length) return;
-    const fold = details("Dernières prévisions terminées");
+    const fold = details("Dernières prévisions");
     box.append(fold);
     box = fold;
     box.append(
-        el("p", "RMSE sur les 24 h (modèle / persistance), puis extrêmes et cumul (prévu / observé). En vert : le modèle fait mieux. Seuls les 30 derniers jours sont listés. Le tableau défile vers la droite.", "note"));
+        el("p", `RMSE sur les 24 h (modèle / persistance), puis extrêmes et cumul (prévu / observé). En vert : le modèle fait mieux. ${rows[0].heures ? "* En cours : RMSE sur les heures déjà observées, dont le nombre est entre parenthèses ; les extrêmes et le cumul attendent la fin. " : ""}Seuls les 30 derniers jours sont listés. Le tableau défile vers la droite.`, "note"));
     const list = el("div");
     list.append(recentTable(rows.slice(0, RECENT)));
     box.append(list);
