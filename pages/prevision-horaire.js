@@ -8,6 +8,8 @@ const NWP = [
     { key: "arpege", label: "ARPEGE", color: "#40e0b0", dash: "2 3" }
 ];
 const FORECAST_COLOR = "#ff8c1a"; // notre prévision, identique sur tous les graphiques
+// V1.5, en parallèle de la V1.1 depuis le 01/01/2027 (scripts/forecast_v15.py) ; superposée comme un modèle
+const V15 = { key: "v15", label: "V1.5", color: "#ff5252", dash: "" };
 // Prévision immédiate de Météo-France (scripts/arome_pi.py) : 6 h, toutes les 15 min, un réseau par heure
 const PI = { color: "#ff6fae", step: 900000 };
 const VARIABLES = [
@@ -842,6 +844,27 @@ function rainEnsembleChart(rows, band, { name: source, color: tint, top, note })
     return card;
 }
 
+// Probabilité de pluie dans l'heure (0,1 mm ou plus) : V1.5 (régression logistique) et V1.1 (part de ses scénarios), face aux heures où il a plu
+function chanceChart(rows) {
+    const model = rows.models.find(({ key }) => key === V15.key);
+    if (!model || hiddenModels.has(V15.key)) return [];
+    const width = 420, height = 190, left = 46, right = 12, top = 14, bottom = 28, px = i => left + (i + 0.5) / rows.length * (width - left - right), py = v => top + (1 - v / 100) * (height - top - bottom);
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Probabilité de pluie heure par heure" }), slot = (width - left - right) / rows.length;
+    rows.forEach((row, i) => {
+        if (row.obs && row.obs.Rain >= 0.05) { const wet = svgEl("rect", { x: px(i) - slot / 2, y: top, width: slot, height: height - top - bottom, fill: "#fff", opacity: 0.22 }); wet.append(svgEl("title", {}, `${row.heure} : observé ${row.obs.Rain.toFixed(1)} mm`)); svg.append(wet); }
+        if (i % 3 === 0) svg.append(svgEl("text", { x: px(i - 0.5), y: height - 8, "text-anchor": "middle", "font-size": 10, fill: "#b7c0ca" }, `${row.heure.slice(11, 13)} h`));
+    });
+    [0, 25, 50, 75, 100].forEach(v => svg.append(svgEl("line", { x1: left, x2: width - right, y1: py(v), y2: py(v), stroke: "#3b4652", "stroke-width": 0.5 }), svgEl("text", { x: left - 6, y: py(v) + 4, "text-anchor": "end", "font-size": 10, fill: "#b7c0ca" }, `${v} %`)));
+    [["RainChanceV11", FORECAST_COLOR, "V1.1"], ["RainChance", V15.color, V15.label]].forEach(([key, color, name]) => {
+        const points = model.rows.map((row, i) => [px(i), row[key], row.heure]).filter(([, value]) => Number.isFinite(value));
+        svg.append(svgEl("polyline", { points: points.map(([x, value]) => `${x},${py(value)}`).join(" "), fill: "none", stroke: color, "stroke-width": 2 }));
+        points.forEach(([x, value, hour]) => { const dot = svgEl("circle", { cx: x, cy: py(value), r: 2.5, fill: color }); dot.append(svgEl("title", {}, `${hour}, ${name} : ${value} %`)); svg.append(dot); });
+    });
+    const card = el("article", undefined, "chart");
+    card.append(el("h3", "Risque de pluie heure par heure (0,1 mm ou plus)"), svg, el("p", "Rouge : V1.5. Orange : V1.1 (part de ses 25 scénarios). Bandes claires : heures où il a plu.", "note"));
+    return [card];
+}
+
 // Pluie cumulée depuis l'émission
 function rainTotalChart(rows) {
     const card = chart(RAIN_TOTAL, rows);
@@ -867,11 +890,11 @@ async function loadMargins(path, rows) {
     } catch { return null; }
 }
 
-// Prévisions AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
+// Prévisions V1.5, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
 async function loadModels(path, rows) {
-    const found = await Promise.all(NWP.map(async model => {
+    const found = await Promise.all([{ ...V15, root: `${FORECAST_ROOT}/v1-5` }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))].map(async model => {
         try {
-            const response = await fetch(`${MODELS_ROOT}/${model.key}/${path}`, { cache: "no-cache" });
+            const response = await fetch(`${model.root}/${path}`, { cache: "no-cache" });
             if (!response.ok) return null;
             const data = parseCsv(await response.text());
             return data.length === rows.length ? { ...model, rows: data } : null;
@@ -911,8 +934,8 @@ function showSeries(rows, redraw) {
         ...(chosen().cloud ? [] : [item("Prévi V1.1", FORECAST_COLOR), item("Observations", "#fff")]),
         ...((rows.margins && rows.margins[chosen().key]) || scenarioKnown(rows) ? [toggle("marge", scenarioKnown(rows) ? "Scénarios V1.1" : "Marge d'erreur (8 cas sur 10)", FORECAST_COLOR)] : []),
         ...(rows.ensemble && rows.ensemble.bands[chosen().key] ? [toggle(ENSEMBLE.key, `PE-AROME ${rows.ensemble.run}`, ENSEMBLE.color)] : []),
-        ...rows.models.map(model => toggle(model.key, `${model.label} ${runText(model.rows[0].passage)}`, model.color)));
-    if (!rows.models.length) seriesEl.append(el("span", "AROME et ARPEGE ne sont pas disponibles pour cette prévision.", "note"));
+        ...rows.models.filter(model => !chosen().cloud || model.key !== V15.key).map(model => toggle(model.key, model.rows[0].passage ? `${model.label} ${runText(model.rows[0].passage)}` : model.label, model.color)));
+    if (!rows.models.some(model => model.key !== V15.key)) seriesEl.append(el("span", "AROME et ARPEGE ne sont pas disponibles pour cette prévision.", "note"));
 }
 
 // Tout ce qui dépend de la variable choisie dans le menu : graphiques et tableau
@@ -1060,7 +1083,7 @@ function drawVariable() {
         const strip = rows.runs && runStrip(variable, rows.runs);
         chartsEl.replaceChildren(...[nowcast, variable.bars && rows.nowcast && nowcastTotals(rows.nowcast), strip].filter(Boolean), ...(variable.cloud ? cloudCharts(variable, rows) : !hasVariable(rows, variable) ? [el("p", "Cette prévision ne contient pas cette variable.", "note")]
             : variable.angle ? [directionChart(rows)]
-                : [chart(variable, rows), ...(variable.bars ? [...rainScenarioCharts(rows), rainTotalChart(rows)] : []), ...sources.map((source, _, all) => scenarioChart(shown, rows, source, all)),
+                : [chart(variable, rows), ...(variable.bars ? [...chanceChart(rows), ...rainScenarioCharts(rows), rainTotalChart(rows)] : []), ...sources.map((source, _, all) => scenarioChart(shown, rows, source, all)),
                     ...(sources.length ? [boxChart(shown, rows, sources)] : [])]));
     };
     showSeries(rows, draw);
@@ -1068,8 +1091,9 @@ function drawVariable() {
     // Valeur mise en forme pour le tableau
     const format = value => !Number.isFinite(value) ? "—" : variable.angle ? `${Math.round(value)}° ${compass(value)}` : value.toFixed(variable.digits);
     if (variable.cloud) {
-        tableEl.replaceChildren(dataTable(["Heure", ...rows.models.map(model => model.label)],
-            rows.map((row, i) => [`${row.heure.slice(8, 10)}/${row.heure.slice(5, 7)} ${Number(row.heure.slice(11, 13))} h`, ...rows.models.map(model => Number.isFinite(model.rows[i].CloudCover) ? String(okta(model.rows[i].CloudCover)) : "—")])));
+        const sky = rows.models.filter(model => model.key !== V15.key); // la V1.5 ne prévoit pas les nuages
+        tableEl.replaceChildren(dataTable(["Heure", ...sky.map(model => model.label)],
+            rows.map((row, i) => [`${row.heure.slice(8, 10)}/${row.heure.slice(5, 7)} ${Number(row.heure.slice(11, 13))} h`, ...sky.map(model => Number.isFinite(model.rows[i].CloudCover) ? String(okta(model.rows[i].CloudCover)) : "—")])));
         return;
     }
     tableEl.replaceChildren(dataTable(["Heure", "V1.1", ...rows.models.map(model => model.label), "Observé"],

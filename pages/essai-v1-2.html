@@ -16,7 +16,7 @@
     main { max-width: 1500px; margin: 16px auto 40px; padding: 0 16px; text-align: center; }
     h1 { margin: 8px 0; font-size: 24px; }
     .note { max-width: 760px; margin: 8px auto; font-size: 13px; line-height: 1.5; color: #b7c0ca; }
-    .subpages { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .subpages { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 16px; }
     .subpages a { padding: 8px 16px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
     .subpages a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
     main { max-width: 1100px; }
@@ -57,7 +57,7 @@
     <a href="./methode.html">Méthode</a>
   </nav>
   <main>
-    <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./essai-v1-2.html" aria-current="page">Essais V1.2 à V1.5</a></p>
+    <p class="subpages"><a href="./scores-v1-1.html">V1.1</a><a href="./comparaison.html">V1.1 / V1.5</a><a href="./essai-v1-2.html" aria-current="page">Essais</a></p>
     <h1>Essais V1.2 à V1.5</h1>
     <label>Période <select id="period"></select></label>
     <p id="status" class="note" role="status">Chargement…</p>

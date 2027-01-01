@@ -54,7 +54,7 @@
     .matrix canvas { display: block; cursor: pointer; }
     #matrix-charts.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; }
     #matrix-charts > div { min-width: 0; }
-    .subpages { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .subpages { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 16px; }
     .subpages a { padding: 8px 16px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
     .subpages a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
     .tabs { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 520px; margin: 0 auto 16px; border: 1px solid #3b4652; border-radius: 8px; overflow: hidden; }
@@ -81,7 +81,7 @@
     <a href="./methode.html">Méthode</a>
   </nav>
   <main>
-    <p class="subpages"><a href="./scores-v1-1.html" aria-current="page">V1.1</a><a href="./essai-v1-2.html">Essais V1.2 à V1.5</a></p>
+    <p class="subpages"><a href="./scores-v1-1.html" aria-current="page">V1.1</a><a href="./comparaison.html">V1.1 / V1.5</a><a href="./essai-v1-2.html">Essais</a></p>
     <h1>Scores prévi V1.1</h1>
     <div id="tabs" class="tabs" role="navigation" aria-label="Période des scores">
       <a href="#mois">Mois</a><a href="#saison">Saison</a><a href="#annee">Année</a><a href="#total">Total</a>

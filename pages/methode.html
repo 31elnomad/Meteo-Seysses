@@ -74,7 +74,7 @@
     <p><strong>L'automatisation.</strong> Tout tourne sur GitHub Actions, qui lance les scripts, puis enregistre les fichiers dans le dépôt. Les lancements ont souvent quelques minutes de retard ; un second passage rattrape ceux qui manquent.</p>
 
     <h2 id="versions">Mes versions : de la V1 à la V1.5</h2>
-    <p>Toutes mes versions n'utilisent que les relevés de la station. Chacune part de la précédente et change une seule chose. <strong>La prévision du site est la V1.1</strong> ; les V1.2 à V1.5 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais V1.2 à V1.5</a>).</p>
+    <p>Toutes mes versions n'utilisent que les relevés de la station. Chacune part de la précédente et change une seule chose. <strong>La prévision du site est la V1.1</strong> ; les V1.2 à V1.5 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais</a>). Depuis le 1er janvier 2027 à 0 h, <strong>la V1.5 tourne en parallèle</strong> de la V1.1, et les deux sont comparées sur tout le mois de janvier (page <a href="./comparaison.html">V1.1 / V1.5</a>).</p>
     <table class="fiche">
       <tr><th>Version</th><th>Ce qui change</th><th>Gain sur la V1.1</th></tr>
       <tr><th>Lendemain<br><small>27/12/2026</small></th><td>Tn, Tx et pluie du lendemain, à partir de résumés journaliers. Gardée en bas de la page Détail</td><td>Pas comparable</td></tr>
@@ -107,6 +107,8 @@
     </ol>
     <p>Les variables sont celles de la V1.3 (soleil et saison). Essayée par réseau comme la V1.4, la pluie était moins bonne : il y a trop peu d'heures de pluie pour chaque réseau. Tout le reste est identique à la V1.4.</p>
     <p><strong>Bilan.</strong> La probabilité est fiable : quand elle annonce 30 %, il pleut environ 3 fois sur 10. Le nombre d'heures de pluie devient juste (9 %, comme observé, contre 27 % pour la V1.1). Mais les heures de pluie ne tombent guère mieux, les fortes pluies restent absentes et le total sur 24 h est souvent trop faible. La station seule ne voit pas arriver une perturbation.</p>
+    <h3>La V1.5 en parallèle de la V1.1</h3>
+    <p>Toutes les 3 h, quelques minutes après la V1.1, <code>scripts/forecast_v15.py</code> calcule la V1.5 avec les mêmes relevés. Toutes ses régressions sont refaites à chaque émission. Une émission manquée est rattrapée à la suivante, avec les seuls relevés connus à son heure ; c'est aussi le cas des premières du 1er janvier, calculées vers midi. Fichiers : <code>data/previsions/v1-5/</code>. Sur la page Prévision, elle est en rouge.</p>
     <h3>Comment une version est jugée</h3>
     <p>Les 2 777 émissions de 2026 sont rejouées, chacune avec les seules données connues à son heure. Quand il y a plusieurs réglages possibles, le choix se fait sur janvier à juin, et juillet à décembre sert à vérifier. Une amélioration n'est retenue que si la fourchette à 95 % de son gain ne touche pas zéro. La page d'essais est calculée à la demande (<code>scripts/essai_v12.py</code>), pas à chaque prévision.</p>
     <p>Un réglage de la pénalité différent pour chaque échéance a aussi été testé : le gain était de 0,2 % sur la température, trop peu pour en faire une version.</p>
@@ -116,7 +118,7 @@
     <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
     <h3>01/01/2027</h3>
     <ul>
-      <li>Essais V1.2 à V1.5</li>
+      <li>Essais V1.2 à V1.5, puis V1.5 en parallèle de la V1.1 pendant un mois</li>
       <li>Scores des essais par mois et par saison, taux d'occurrence</li>
       <li>Prévisions en cours dans les scores (étoile *)</li>
       <li>Rafales de PE-AROME</li>
