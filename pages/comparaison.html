@@ -81,8 +81,9 @@
       <p class="note">Erreur de Brier : 0 serait parfait ; en vert, la plus faible. Sur 2026 rejouée : page <a href="./essai-v1-2.html#risque-24h" style="color:#8ecbff">Essais</a>.</p>
     </section>
     <section id="membres" hidden>
-      <h2>V1.1.6 : ses 25 scénarios</h2>
-      <p class="note">Les 25 scénarios de la V1.1.1 et ceux de la V1.1.6, jugés sur les mêmes prévisions terminées de janvier.</p>
+      <h2>Les 25 scénarios</h2>
+      <p class="note">Les scénarios de deux versions, jugés sur les mêmes prévisions terminées de janvier.</p>
+      <div id="members-choice" class="choice"></div>
       <p id="members-verdict" class="note"></p>
       <h3>Erreur des 25 scénarios</h3>
       <div class="wrap"><table id="members-errors"></table></div>
@@ -101,12 +102,12 @@
     <div class="wrap"><table id="models"></table></div>
     <h2>Comment lire cette page</h2>
     <p class="note" style="text-align:left">Une prévision compte dès que 3 de ses heures sont observées, pour ces heures seulement : l'étoile * le signale. Les premières heures étant plus faciles à prévoir, les scores bougent beaucoup au début.<br><br>
-      La <strong>fourchette</strong> (à partir de 7 jours) dit entre quelles valeurs se trouve sans doute le vrai gain. Si elle contient zéro, on ne peut pas départager les deux versions. La quantité de pluie de la V1.2.1 est celle de la V1.1.6. Risques de pluie sur 24 h et scénarios : V1.1.6 seulement, la V1.2.1 n'en a pas.<br><br>
+      La <strong>fourchette</strong> (à partir de 7 jours) dit entre quelles valeurs se trouve sans doute le vrai gain. Si elle contient zéro, on ne peut pas départager les deux versions. La quantité de pluie de la V1.2.1 est celle de la V1.1.6. Les deux ont aussi les mêmes risques de pluie sur 24 h et les mêmes scénarios de pluie.<br><br>
       Un mois d'hiver ne dit rien de l'été : sur 2026 rejouée, le gain sur la température allait de 6 % en mars à 27 % en juillet. Le détail des versions est dans la page <a href="./methode.html#versions" style="color:#8ecbff">Méthode</a>.</p>
   </main>
   <script src="./comparaison.js?v=6"></script>
   <script src="./risques.js?v=6"></script>
-  <script src="./membres.js?v=2"></script>
+  <script src="./membres.js?v=3"></script>
   <script src="./agrandir.js?v=1"></script>
 </body>
 </html>
