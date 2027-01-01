@@ -1,8 +1,9 @@
 // Résumé des prochaines 24 h. Temps, pluie, vent : dernier réseau AROME archivé (scripts/archive_modeles.py).
+// Observations : relevés de la station toutes les 5 min (data/AAAA/MM/AAAA-MM-JJ.csv), affichés avec les 6 dernières heures.
 // Risques : part des 25 scénarios de PE-AROME, et de ceux de la V1.1 pour la température.
-const DATA = "../data", HOUR = 3600000, SPAN = 24;
-const AROME = "#4da3ff", V11 = "#ff8c1a", PE = "#c792ff", SVG_NS = "http://www.w3.org/2000/svg";
-const now = Date.now(), start = Math.floor(now / HOUR) * HOUR, end = start + SPAN * HOUR;
+const DATA = "../data", HOUR = 3600000, SPAN = 24, PAST = 6; // heures à venir, et heures passées affichées avec les observations
+const AROME = "#4da3ff", V11 = "#ff8c1a", SEEN = "#ffffff", PE = "#c792ff", SVG_NS = "http://www.w3.org/2000/svg";
+const now = Date.now(), start = Math.floor(now / HOUR) * HOUR, end = start + SPAN * HOUR, before = start - PAST * HOUR;
 
 // Crée un élément HTML : balise, texte et classe CSS facultatifs
 const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
@@ -30,20 +31,27 @@ const quantile = (list, q) => { const s = [...list].sort((a, b) => a - b), at = 
 const FAN = [[0, 1, 0.16], [0.1, 0.9, 0.14], [0.2, 0.8, 0.16], [0.3, 0.7, 0.18], [0.4, 0.6, 0.22]];
 
 // --- données ---
+// Valeurs d'AROME pour une heure ; table : instant -> ligne du réseau
+function aromeHour(at, t) {
+    const a = at.get(t), b = at.get(t + HOUR); // pluie et rafales : heure qui suit
+    return a && b && { t, temperature: a.temperature_2m, direction: a.wind_direction_10m, wind: a.wind_speed_10m, cloud: a.cloud_cover, low: Math.max(a.cloud_cover_low || 0, a.cloud_cover_mid || 0),
+        rain: b.precipitation, snow: b.snowfall, code: b.weather_code, gust: b.wind_gusts_10m, day: b.shortwave_radiation > 2 || a.shortwave_radiation > 2 };
+}
 async function loadArome() {
     // on essaie les réseaux du plus récent au plus ancien, jusqu'à 24 h en arrière
+    const read = async run => {
+        const iso = new Date(run).toISOString(), response = await get(`modeles/passages/arome/${iso.slice(0, 4)}/${iso.slice(5, 7)}/${iso.slice(0, 10)}_${iso.slice(11, 13)}Z.csv.gz`);
+        const table = parseCsv(await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).text());
+        return new Map(table.map(row => [Date.parse(`${row.time.replace(" ", "T")}:00Z`), row]));
+    };
     for (let run = Math.floor((now - 3 * HOUR) / (3 * HOUR)) * 3 * HOUR; run > now - 24 * HOUR; run -= 3 * HOUR) {
-        const iso = new Date(run).toISOString();
         try {
-            const response = await get(`modeles/passages/arome/${iso.slice(0, 4)}/${iso.slice(5, 7)}/${iso.slice(0, 10)}_${iso.slice(11, 13)}Z.csv.gz`);
-            const table = parseCsv(await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).text());
-            const at = new Map(table.map(row => [Date.parse(`${row.time.replace(" ", "T")}:00Z`), row]));
-            const hours = Array.from({ length: SPAN }, (_, i) => {
-                const t = start + i * HOUR, a = at.get(t), b = at.get(t + HOUR); // pluie et rafales : heure qui suit
-                return a && b && { t, temperature: a.temperature_2m, direction: a.wind_direction_10m, wind: a.wind_speed_10m, cloud: a.cloud_cover, low: Math.max(a.cloud_cover_low || 0, a.cloud_cover_mid || 0),
-                    rain: b.precipitation, snow: b.snowfall, code: b.weather_code, gust: b.wind_gusts_10m, day: b.shortwave_radiation > 2 || a.shortwave_radiation > 2 };
-            }).filter(Boolean);
-            if (hours.length >= SPAN - 1) return { run, hours };
+            const at = await read(run);
+            const hours = Array.from({ length: SPAN }, (_, i) => aromeHour(at, start + i * HOUR)).filter(Boolean);
+            if (hours.length < SPAN - 1) continue;
+            // heures passées : ce réseau, et un réseau plus ancien pour celles d'avant son départ
+            const older = await read(run - 6 * HOUR).catch(() => new Map());
+            return { run, hours, past: Array.from({ length: PAST }, (_, i) => aromeHour(at, before + i * HOUR) || aromeHour(older, before + i * HOUR)).filter(Boolean) };
         } catch { /* réseau absent : on essaie le précédent */ }
     }
     return null;
@@ -67,13 +75,48 @@ async function loadEnsemble() {
 // Dernière prévision V1.1, avec ses 25 scénarios
 async function loadOwn() {
     try {
-        const path = (await (await get("previsions/index.json")).json()).pop();
-        const rows = parseCsv(await (await get(`previsions/${path}`)).text()).map((row, i) => ({ ...row, i, t: local(row.heure) })).filter(row => row.t >= start && row.t < end);
+        const index = await (await get("previsions/index.json")).json(), path = index[index.length - 1];
+        const read = async name => parseCsv(await (await get(`previsions/${name}`)).text()).map((row, i) => ({ ...row, i, t: local(row.heure) }));
+        const whole = await read(path), rows = whole.filter(row => row.t >= start && row.t < end);
+        // heures passées : cette prévision, et la prévision d'il y a deux départs pour celles d'avant
+        const older = index.length > 2 ? await read(index[index.length - 3]).catch(() => []) : [], byTime = new Map([...older, ...whole].map(row => [row.t, row]));
+        const past = Array.from({ length: PAST }, (_, i) => byTime.get(before + i * HOUR)).filter(Boolean);
         const margins = await get(`previsions/marges/${path.replace(".csv", ".json")}`).then(r => r.json()).catch(() => ({}));
         // Scénarios d'une variable pour les heures à venir ; null s'il n'y en a pas
         const pick = name => margins.scenarios && margins.scenarios[name] ? rows.map(row => margins.scenarios[name][row.i]).filter(Boolean) : null;
-        return rows.length ? { issue: local(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`), rows, members: pick("Temperature"), rain: pick("Rain"), gust: pick("GustStrength"), direction: pick("WindAngle") } : null;
+        return rows.length ? { issue: local(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`), rows, past, members: pick("Temperature"), rain: pick("Rain"), gust: pick("GustStrength"), direction: pick("WindAngle") } : null;
     } catch { return null; }
+}
+
+// Relevés de la station depuis 0 h, et au moins sur les heures passées affichées : { five : relevés toutes les 5 min, hours : instant -> valeurs de l'heure, last, today }
+const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+async function loadSeen() {
+    const today = PARIS.day(now), days = [...new Set([PARIS.day(before), today])];
+    const files = await Promise.all(days.map(day => get(`${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`).then(r => r.text()).catch(() => "")));
+    const five = files.flatMap(text => text ? parseCsv(text) : []).map(row => ({ ...row, t: local(String(row.heure)), direction: COMPASS.indexOf(row.WindAngle) * 22.5 })).filter(row => known(row.Temperature));
+    if (!five.length) return null;
+    const groups = new Map(), hours = new Map();
+    five.forEach(row => { const t = Math.floor(row.t / HOUR) * HOUR; groups.set(t, [...(groups.get(t) || []), row]); });
+    groups.forEach((rows, t) => {
+        if (rows.length < 6 || t >= start) return; // heure incomplète, comme dans les scores
+        // direction moyenne pondérée par la force du vent ; aucune si le vent est trop faible
+        const wind = rows.filter(r => r.direction >= 0 && known(r.WindStrength)), sum = f => wind.reduce((total, r) => total + r.WindStrength * f(r.direction * Math.PI / 180), 0) / wind.length, u = sum(Math.sin), v = sum(Math.cos);
+        const gusts = rows.map(r => r.GustStrength).filter(known);
+        hours.set(t, { t, temperature: rows.reduce((total, r) => total + r.Temperature, 0) / rows.length, rain: rows.reduce((total, r) => total + (Number(r.Rain) || 0), 0),
+            gust: gusts.length ? Math.max(...gusts) : null, direction: wind.length && Math.hypot(u, v) >= 2 ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null });
+    });
+    const midnight = PARIS.time(today);
+    return { five: five.filter(row => row.t >= before), hours, last: five[five.length - 1], today: five.filter(row => row.t >= midnight) };
+}
+// Dernier relevé, et minimum, maximum et pluie depuis 0 h
+function showSeen(seen) {
+    const box = document.getElementById("seen");
+    box.hidden = !seen;
+    if (!seen) return;
+    const { last, today } = seen, temps = today.map(row => row.Temperature), rain = today.reduce((total, row) => total + (Number(row.Rain) || 0), 0), gusts = today.map(row => row.GustStrength).filter(known);
+    box.replaceChildren(el("strong", `Observé à ${hourText(last.t)} ${PARIS.minute(last.t)} : ${num(last.Temperature, 1)} °C`),
+        el("span", [known(last.Humidity) && `humidité ${num(last.Humidity)} %`, known(last.WindStrength) && `vent ${num(last.WindStrength)} km/h`, known(last.GustStrength) && `rafale ${num(last.GustStrength)} km/h`].filter(Boolean).join(", ")));
+    if (temps.length) box.append(el("span", `Depuis 0 h : de ${num(Math.min(...temps), 1)} à ${num(Math.max(...temps), 1)} °C, pluie ${num(rain, 1)} mm${gusts.length ? `, rafale maximale ${num(Math.max(...gusts))} km/h` : ""}`));
 }
 
 // --- temps sensible ---
@@ -122,12 +165,12 @@ const arrow = (direction, size, color) => { const svg = svgEl("svg", { viewBox: 
 const arrowPath = (x, y, h, direction, color) => svgEl("path", { d: `M0 ${-h} L0 ${h} M${-h * 0.55} ${h * 0.35} L0 ${h} L${h * 0.55} ${h * 0.35}`, transform: `translate(${x} ${y}) rotate(${direction})`, stroke: color, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" });
 
 // --- affichage ---
-function hourStrip(hours, own) {
-    const mine = new Map((own ? own.rows : []).map((row, k) => [row.t, { ...row, members: own.rain && own.rain[k] }])); // V1.1 : elle peut s'arrêter avant la dernière case
+function hourStrip({ hours: next, past }, own, seen) {
+    const hours = [...past, ...next], mine = new Map([...(own ? own.past : []).map(row => [row.t, row]), ...(own ? own.rows : []).map((row, k) => [row.t, { ...row, members: own.rain && own.rain[k] }])]); // V1.1 : elle peut s'arrêter avant la dernière case
     const strip = document.getElementById("hours");
     let day = null;
     strip.replaceChildren(...hours.map(hour => {
-        const state = weather(hour), tile = el("div", undefined, `hour${hour.day ? "" : " night"}`), date = new Date(hour.t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "Europe/Paris" });
+        const state = weather(hour), tile = el("div", undefined, `hour${hour.day ? "" : " night"}${hour.t < start ? " past" : ""}`), date = new Date(hour.t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "Europe/Paris" });
         tile.append(el("span", date === day ? "\u00a0" : date, "day"), el("span", hourText(hour.t), "time"), pictogram(state, hour.day), el("span", state.text, "state"), el("strong", `${num(hour.temperature)}°`));
         day = date;
         tile.append(el("span", hour.rain >= 0.1 ? `${num(hour.rain, 1)} mm` : "–", hour.rain >= 0.1 ? "wet" : "dry"));
@@ -135,8 +178,22 @@ function hourStrip(hours, own) {
         wind.append(arrow(hour.direction, 15, "#cbd5df"), el("span", num(hour.gust)));
         tile.append(wind);
         if (own) tile.append(ownValues(mine.get(hour.t)));
+        if (hour.t < start) tile.append(seenValues(seen && seen.hours.get(hour.t)));
         return tile;
     }));
+    // on arrive sur l'heure actuelle, avec les deux dernières heures observées à gauche
+    const current = strip.children[Math.max(0, hours.findIndex(hour => hour.t >= start) - 2)];
+    if (current) strip.scrollLeft = current.offsetLeft - strip.offsetLeft;
+}
+
+// Valeurs observées d'une heure passée, en blanc
+function seenValues(hour) {
+    const box = el("span", undefined, "mine seen"), wind = el("span", undefined, "wind");
+    box.append(el("span", "Observé"), el("strong", hour ? `${num(hour.temperature)}°` : "–"), el("span", hour && hour.rain >= 0.05 ? `${num(hour.rain, 1)} mm` : "–"));
+    if (hour && known(hour.direction)) wind.append(arrow(hour.direction, 15, SEEN));
+    wind.append(el("span", hour && known(hour.gust) ? num(hour.gust) : "–"));
+    box.append(wind);
+    return box;
 }
 
 // Valeurs de la V1.1 pour une heure, en orange sous celles d'AROME
@@ -216,19 +273,19 @@ function cards(arome, ensemble, own) {
 
 let showOwn = true;
 // Graphique d'évolution : température, pluie, rafales et direction, sur le même axe des heures
-function meteogram(arome, ensemble, ownData) {
-    const { hours } = arome, own = showOwn ? ownData : null;
-    const width = 420, left = 34, right = 8, px = t => left + (t - start) / (end - start) * (width - left - right), slot = (width - left - right) / SPAN;
+function meteogram(arome, ensemble, ownData, seen) {
+    const { hours } = arome, all = [...arome.past, ...hours], own = showOwn ? ownData : null, truth = seen ? [...seen.hours.values()].filter(h => h.t >= before) : [];
+    const width = 420, left = 34, right = 8, px = t => left + (t - before) / (end - before) * (width - left - right), slot = (width - left - right) / (SPAN + PAST);
     // V1.1 : scénarios de chaque heure, [position, valeurs] ; vide si la prévision n'en a pas
     const ownFan = name => own && own[name] ? own[name].map((members, k) => [px(own.rows[k].t + HOUR / 2), members]) : [];
     // et pluie par tranches de 3 h entières, comme pour PE-AROME
     const ownSlots = own && own.rain ? Array.from({ length: Math.floor(own.rain.length / 3) }, (_, k) => ({ t: own.rows[3 * k].t + 3 * HOUR, members: own.rain[3 * k].map((_, m) => own.rain[3 * k][m] + own.rain[3 * k + 1][m] + own.rain[3 * k + 2][m]) })) : [];
     const fans = [[own && own.direction ? own.direction.map((members, k) => ({ t: own.rows[k].t + HOUR / 2, members })).filter((_, k) => k % 3 === 1) : [], V11], [ensemble ? ensemble.direction : [], PE]].filter(([list]) => list.length);
     const more = ownSlots.length ? 16 : 0; // place pour une seconde ligne de risques
-    const panels = { t: [22, 120], rain: [186 + more, 80], gust: [302 + more, 90], dir: [428 + more, (own ? 44 : 22) + 28 * fans.length] }, lines = Math.max(1, VIGILANCE.active(vigilance, start, end).length), height = panels.dir[0] + panels.dir[1] + 26 + 14 * lines;
-    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Évolution sur 24 h : température, pluie, rafales et direction du vent" });
+    const panels = { t: [22, 120], rain: [186 + more, 80], gust: [302 + more, 90], dir: [428 + more, (own ? 44 : 22) + (truth.length ? 22 : 0) + 28 * fans.length] }, lines = Math.max(1, VIGILANCE.active(vigilance, before, end).length), height = panels.dir[0] + panels.dir[1] + 26 + 14 * lines;
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Évolution : 6 dernières heures observées et 24 h prévues, température, pluie, rafales et direction du vent" });
     const text = (x, y, value, attrs = {}) => svg.append(svgEl("text", { x, y, "font-size": 11, fill: "#b7c0ca", ...attrs }, value));
-    hours.filter(hour => !hour.day).forEach(hour => Object.values(panels).forEach(([y, h]) => svg.append(svgEl("rect", { x: px(hour.t), y, width: slot + 0.4, height: h, fill: "#1f252c" }))));
+    all.filter(hour => !hour.day).forEach(hour => Object.values(panels).forEach(([y, h]) => svg.append(svgEl("rect", { x: px(hour.t), y, width: slot + 0.4, height: h, fill: "#1f252c" }))));
     // Échelle d'une partie du graphique : dessine les graduations et renvoie la fonction de position verticale
     const scale = (values, [y, h], steps, floor) => { // échelle et graduations
         const min = floor ?? Math.min(...values), max = Math.max(...values), step = steps.find(s => Math.ceil(max / s) - Math.floor(min / s) <= 4) || steps[steps.length - 1];
@@ -239,7 +296,7 @@ function meteogram(arome, ensemble, ownData) {
     const line = (points, color, attrs = {}) => svg.append(svgEl("polyline", { points: points.map(([x, y]) => `${x},${y}`).join(" "), fill: "none", stroke: color, "stroke-width": 2.2, "stroke-linejoin": "round", ...attrs }));
     // Titre au-dessus d'une partie du graphique
     const title = (y, value) => text(left, y - 8, value, { "font-size": 13, "font-weight": 600, fill: "#e6e6e6" });
-    const ownRows = own ? own.rows : [], middle = t => px(t + HOUR / 2);
+    const ownRows = own ? [...own.past, ...own.rows] : [], middle = t => px(t + HOUR / 2);
 
     // Dégradé des scénarios : du plus bas au plus haut, plus foncé vers le centre
     const shade = (list, py, color) => { if (list.length > 1) FAN.forEach(([low, high, opacity]) => {
@@ -249,11 +306,12 @@ function meteogram(arome, ensemble, ownData) {
 
     title(panels.t[0], "Température (°C)");
     const warmth = ensemble ? ensemble.temperature.map(p => [px(p.t), p.members]) : [];
-    const pt = scale([...hours.map(h => h.temperature), ...ownRows.map(r => r.Temperature), ...[...warmth, ...ownFan("members")].flatMap(([, members]) => members)], panels.t, [1, 2, 5, 10]);
+    const pt = scale([...all.map(h => h.temperature), ...(seen ? seen.five.map(r => r.Temperature) : []), ...ownRows.map(r => r.Temperature), ...[...warmth, ...ownFan("members")].flatMap(([, members]) => members)], panels.t, [1, 2, 5, 10]);
     shade(warmth, pt, PE);
     shade(ownFan("members"), pt, V11);
     line(ownRows.map(r => [middle(r.t), pt(r.Temperature)]), V11, { "stroke-dasharray": "5 3", "stroke-width": 1.8 });
-    line(hours.map(h => [px(h.t), pt(h.temperature)]), AROME);
+    line(all.map(h => [px(h.t), pt(h.temperature)]), AROME);
+    if (seen) line(seen.five.map(r => [px(r.t), pt(r.Temperature)]), SEEN);
     [hours.reduce((a, b) => b.temperature < a.temperature ? b : a), hours.reduce((a, b) => b.temperature > a.temperature ? b : a)].forEach((h, i) => {
         svg.append(svgEl("circle", { cx: px(h.t), cy: pt(h.temperature), r: 3.5, fill: AROME }));
         text(Math.min(width - right - 12, Math.max(left + 12, px(h.t))), pt(h.temperature) + (i ? -8 : 17), `${num(h.temperature)}°`, { "text-anchor": "middle", fill: "#fff", "font-size": 13, "font-weight": 700 });
@@ -262,7 +320,7 @@ function meteogram(arome, ensemble, ownData) {
     title(panels.rain[0] - 14 - more, "Pluie (mm/h) et risque de pluie par tranche de 3 h");
     // scénarios : intensité moyenne de chaque tranche de 3 h, en bandes emboîtées, et médiane
     const sources = [[ensemble ? ensemble.rain : [], PE, "PE-AROME"], [ownSlots, V11, "V1.1"]];
-    const pr = scale([1, ...sources.flatMap(([list]) => list.flatMap(p => p.members.map(v => v / 3))), ...hours.map(h => h.rain), ...ownRows.map(r => r.Rain)], panels.rain, [0.5, 1, 2, 5, 10, 20], 0);
+    const pr = scale([1, ...sources.flatMap(([list]) => list.flatMap(p => p.members.map(v => v / 3))), ...[...all, ...truth].map(h => h.rain), ...ownRows.map(r => r.Rain)], panels.rain, [0.5, 1, 2, 5, 10, 20], 0);
     sources.forEach(([list, color, name]) => list.filter(({ members }) => Math.max(...members) > 0).forEach(({ t, members }) => {
         const x0 = Math.max(left, px(t - 3 * HOUR)), at = q => quantile(members, q) / 3, group = svgEl("g", {});
         group.append(svgEl("title", {}, `${name}, de ${hourText(t - 3 * HOUR)} à ${hourText(t)} : de ${num(at(0) * 3, 1)} à ${num(at(1) * 3, 1)} mm en 3 h, médiane ${num(at(0.5) * 3, 1)} mm`));
@@ -270,7 +328,7 @@ function meteogram(arome, ensemble, ownData) {
         group.append(svgEl("line", { x1: x0, x2: px(t), y1: pr(at(0.5)), y2: pr(at(0.5)), stroke: color, "stroke-width": 1.5 }));
         svg.append(group);
     }));
-    hours.filter(h => h.rain > 0).forEach(h => { const bar = svgEl("rect", { x: px(h.t) + slot * 0.12, width: slot * 0.76, y: pr(h.rain), height: pr(0) - pr(h.rain), fill: AROME }); bar.append(svgEl("title", {}, `${hourText(h.t)} : ${num(h.rain, 1)} mm`)); svg.append(bar); });
+    all.filter(h => h.rain > 0).forEach(h => { const bar = svgEl("rect", { x: px(h.t) + slot * 0.12, width: slot * 0.76, y: pr(h.rain), height: pr(0) - pr(h.rain), fill: AROME }); bar.append(svgEl("title", {}, `${hourText(h.t)} : ${num(h.rain, 1)} mm`)); svg.append(bar); });
     sources.forEach(([list, color], k) => list.forEach(({ t, members }) => {
         const chance = Math.round(members.filter(v => v >= 0.2 - 1e-9).length / members.length * 100), x0 = Math.max(left, px(t - 3 * HOUR)), x1 = px(t), y = panels.rain[0] - 16 - (k ? 0 : more);
         svg.append(svgEl("rect", { x: x0 + 1, y, width: x1 - x0 - 2, height: 14, rx: 2, fill: color, opacity: 0.12 + 0.6 * chance / 100 }));
@@ -279,43 +337,52 @@ function meteogram(arome, ensemble, ownData) {
 
     line(ownRows.map(r => [middle(r.t), pr(r.Rain)]), V11, { "stroke-dasharray": "5 3", "stroke-width": 1.8 });
 
+    // pluie observée : barres blanches plus étroites, devant celles d'AROME
+    truth.filter(h => h.rain > 0.05).forEach(h => { const bar = svgEl("rect", { x: px(h.t) + slot * 0.3, width: slot * 0.4, y: pr(h.rain), height: pr(0) - pr(h.rain), fill: SEEN }); bar.append(svgEl("title", {}, `${hourText(h.t)}, observé : ${num(h.rain, 1)} mm`)); svg.append(bar); });
+
     title(panels.gust[0], "Rafales (km/h)");
     const gusts = ensemble ? ensemble.gust.map(p => [Math.max(left, px(p.t - HOUR / 2)), p.members]) : [];
-    const pg = scale([20, ...[...gusts, ...ownFan("gust")].flatMap(([, members]) => members), ...hours.map(h => h.gust), ...ownRows.map(r => r.GustStrength)], panels.gust, [10, 20, 50], 0);
+    const pg = scale([20, ...[...gusts, ...ownFan("gust")].flatMap(([, members]) => members), ...[...all, ...truth].map(h => h.gust).filter(known), ...ownRows.map(r => r.GustStrength)], panels.gust, [10, 20, 50], 0);
     shade(gusts, pg, PE);
     shade(ownFan("gust"), pg, V11);
     line(ownRows.map(r => [middle(r.t), pg(r.GustStrength)]), V11, { "stroke-dasharray": "5 3", "stroke-width": 1.8 });
-    line(hours.map(h => [middle(h.t), pg(h.gust)]), AROME);
+    line(all.map(h => [middle(h.t), pg(h.gust)]), AROME);
+    line(truth.filter(h => known(h.gust)).map(h => [middle(h.t), pg(h.gust)]), SEEN);
     const strong = hours.reduce((a, b) => b.gust > a.gust ? b : a);
     svg.append(svgEl("circle", { cx: middle(strong.t), cy: pg(strong.gust), r: 3.5, fill: AROME }));
     text(Math.min(width - right - 12, Math.max(left + 12, middle(strong.t))), Math.min(panels.gust[0] + panels.gust[1] - 4, pg(strong.gust) + 17), num(strong.gust), { "text-anchor": "middle", fill: "#fff", "font-size": 13, "font-weight": 700 });
 
     title(panels.dir[0], "Direction (où va le vent)");
-    hours.filter((_, i) => i % 2 === 0).forEach(h => svg.append(arrowPath(px(h.t) + slot, panels.dir[0] + 11, 7, h.direction, AROME)));
+    all.filter((_, i) => i % 2 === 0).forEach(h => svg.append(arrowPath(px(h.t) + slot, panels.dir[0] + 11, 7, h.direction, AROME)));
     ownRows.filter((_, i) => i % 2 === 0).forEach(r => svg.append(arrowPath(middle(r.t) + slot / 2, panels.dir[0] + 33, 7, r.WindAngle, V11)));
+    truth.filter(h => known(h.direction) && Math.round((h.t - before) / HOUR) % 2 === 0).forEach(h => svg.append(arrowPath(px(h.t) + slot, panels.dir[0] + (own ? 55 : 33), 7, h.direction, SEEN)));
     // un trait par scénario, du centre vers où va le vent
     fans.forEach(([list, color], k) => list.forEach(({ t, members }) => members.forEach(angle => svg.append(svgEl("line", { x1: 0, y1: 0, x2: 0, y2: 12,
         transform: `translate(${Math.min(width - right - 6, Math.max(left + 6, px(t)))} ${panels.dir[0] + panels.dir[1] - 14 - 28 * (fans.length - 1 - k)}) rotate(${angle})`, stroke: color, "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0.35 })))));
 
-    hours.forEach(({ t }) => {
+    // heure actuelle : à gauche, le passé observé
+    svg.append(svgEl("line", { x1: px(now), x2: px(now), y1: panels.t[0], y2: panels.dir[0] + panels.dir[1], stroke: "#8ecbff", "stroke-width": 1.2, "stroke-dasharray": "3 3" }));
+    text(px(now) + 4, panels.t[0] + 11, "maintenant", { fill: "#8ecbff" });
+    Array.from({ length: PAST + SPAN }, (_, i) => ({ t: before + i * HOUR })).forEach(({ t }) => {
         const h = PARIS.hour(t);
         if (h % 3 === 0) { Object.values(panels).forEach(([y, tall]) => svg.append(svgEl("line", { x1: px(t), x2: px(t), y1: y, y2: y + tall, stroke: h ? "#3b4652" : "#8a96a3", "stroke-width": h ? 0.5 : 1 }))); text(px(t), height - 8, `${h} h`, { "text-anchor": "middle" }); }
     });
-    VIGILANCE.rows(svg, vigilance, start, end, px, panels.dir[0] + panels.dir[1] + 4);
+    VIGILANCE.rows(svg, vigilance, before, end, px, panels.dir[0] + panels.dir[1] + 4);
     // toucher ou survoler : les valeurs de l'heure s'écrivent au-dessus du graphique
     const cursor = svgEl("line", { y1: panels.t[0], y2: panels.dir[0] + panels.dir[1], stroke: "#fff", "stroke-width": 1, visibility: "hidden" }), reader = document.getElementById("reader");
     svg.append(cursor);
     // Affiche les valeurs de l'heure touchée ou survolée
     const read = event => {
-        const box = svg.getBoundingClientRect(), t = start + ((event.clientX - box.left) / box.width * width - left) / (width - left - right) * (end - start);
-        const hour = hours[Math.min(hours.length - 1, Math.max(0, Math.floor((t - start) / HOUR)))], mine = ownRows.find(row => row.t === hour.t);
+        const box = svg.getBoundingClientRect(), t = before + ((event.clientX - box.left) / box.width * width - left) / (width - left - right) * (end - before);
+        const hour = all.reduce((a, b) => Math.abs(b.t + HOUR / 2 - t) < Math.abs(a.t + HOUR / 2 - t) ? b : a), real = truth.find(h => h.t === hour.t), mine = ownRows.find(row => row.t === hour.t);
         cursor.setAttribute("x1", middle(hour.t)); cursor.setAttribute("x2", middle(hour.t)); cursor.setAttribute("visibility", "visible");
         reader.replaceChildren(el("strong", `${hourText(hour.t)} : ${weather(hour).text}, ${num(hour.temperature)}°, ${num(hour.rain, 1)} mm, rafales ${num(hour.gust)} km/h`));
+        if (real) reader.append(el("span", `Observé : ${num(real.temperature, 1)}°, ${num(real.rain, 1)} mm${known(real.gust) ? `, raf. ${num(real.gust)} km/h` : ""}`, "real"));
         // scénarios : du plus bas au plus haut ; pour PE-AROME, à l'échéance la plus proche
-        const k = ownRows.indexOf(mine);
+        const k = own ? own.rows.indexOf(mine) : -1;
         const near = (list, at) => (list || []).reduce((best, p) => Math.abs(at(p) - hour.t) <= 1.5 * HOUR && (!best || Math.abs(at(p) - hour.t) < Math.abs(at(best) - hour.t)) ? p : best, null);
         const span = (p, digits = 0) => { const low = num(Math.min(...p.members), digits), high = num(Math.max(...p.members), digits); return low === high ? low : `${low} à ${high}`; };
-        const range = (table, digits) => table ? ` (${span({ members: table[k] }, digits)})` : ""; // entre parenthèses : les scénarios de la V1.1
+        const range = (table, digits) => table && table[k] ? ` (${span({ members: table[k] }, digits)})` : ""; // entre parenthèses : les scénarios de la V1.1
         if (mine) reader.append(el("span", `V1.1 : ${num(mine.Temperature)}°${range(own.members)}, ${num(mine.Rain, 1)} mm, raf. ${num(mine.GustStrength)}${range(own.gust)} km/h`, "own"));
         const warm = ensemble && near(ensemble.temperature, p => p.t), wet = ensemble && ensemble.rain.find(p => hour.t >= p.t - 3 * HOUR && hour.t < p.t), blow = ensemble && near(ensemble.gust, p => p.t - HOUR);
         const parts = [warm && `${span(warm)}°`, wet && `${span(wet, 1)} mm/3 h`, blow && `raf. ${span(blow)} km/h`].filter(Boolean);
@@ -325,7 +392,7 @@ function meteogram(arome, ensemble, ownData) {
     document.getElementById("meteogram").replaceChildren(svg);
     const button = document.getElementById("own-toggle");
     button.setAttribute("aria-pressed", String(showOwn));
-    button.onclick = () => { showOwn = !showOwn; meteogram(arome, ensemble, ownData); };
+    button.onclick = () => { showOwn = !showOwn; meteogram(arome, ensemble, ownData, seen); };
 }
 
 let allRisks = false;
@@ -375,9 +442,10 @@ function risks(ensemble, own) {
 
 // Point de départ : charge les trois sources en parallèle, puis remplit la page
 async function init() {
-    const status = document.getElementById("status"), [arome, ensemble, own] = await Promise.all([loadArome(), loadEnsemble(), loadOwn(), VIGILANCE.current().then(card => { vigilance = card; })]);
+    const status = document.getElementById("status"), [arome, ensemble, own, seen] = await Promise.all([loadArome(), loadEnsemble(), loadOwn(), loadSeen().catch(() => null), VIGILANCE.current().then(card => { vigilance = card; })]);
     document.getElementById("period").textContent = `De ${hourText(start)} aujourd'hui à ${hourText(end)} demain, à Seysses.`;
-    if (arome) { periods(arome, ensemble, own); hourStrip(arome.hours, own); cards(arome, ensemble, own); meteogram(arome, ensemble, own); }
+    showSeen(seen);
+    if (arome) { periods(arome, ensemble, own); hourStrip(arome, own, seen); cards(arome, ensemble, own); meteogram(arome, ensemble, own, seen); }
     risks(ensemble, own);
     // Heure UTC d'un réseau : « 09Z »
     const zulu = t => `${new Date(t).toISOString().slice(11, 13)}Z`;
