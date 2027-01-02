@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 OUT = DATA / "previsions"
 HORIZON = 24  # heures couvertes ; une émission à H h donne les heures H, H+1, …, H+24 (25 points)
+EVERY_6H = pd.Timestamp("2027-01-02 09:00")  # depuis cette heure, un départ toutes les 6 h ; avant, toutes les 3 h
 POINTS = HORIZON + 1
 
 
@@ -168,6 +169,11 @@ def forecast(hourly, features, issue, points=POINTS):
         row[WIND_ANGLE] = int(round(np.degrees(np.arctan2(components[0], components[1])))) % 360
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def departures(start, end):
+    """Heures de départ prévues entre deux dates : toutes les 3 h, puis à 0, 6, 12 et 18 h depuis le 02/01/2027 à 9 h."""
+    return pd.DatetimeIndex([t for t in pd.date_range(start, end, freq="h") if t.hour % (3 if t < EVERY_6H else 6) == 0])
 
 
 def forecast_path(issue):
@@ -826,7 +832,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--issue", help='Heure d\'émission "AAAA-MM-JJ HH" (heure de Paris), défaut : heure courante')
     parser.add_argument("--backfill-days", type=int, default=0,
-                        help="génère aussi rétroactivement les émissions de 0 h, 3 h, … 21 h des N derniers jours")
+                        help="génère aussi rétroactivement les émissions des N derniers jours")
     args = parser.parse_args()
     if args.issue:
         issue = pd.Timestamp(datetime.strptime(args.issue, "%Y-%m-%d %H"))
@@ -838,7 +844,7 @@ def main():
     issues = [issue]
     if args.backfill_days:
         start = (issue - pd.Timedelta(days=args.backfill_days)).normalize()
-        issues = [t for t in pd.date_range(start, issue, freq="3h") if t <= issue]
+        issues = list(departures(start, issue))
     for when in issues:
         if forecast_path(when).exists() and when != issue:
             continue

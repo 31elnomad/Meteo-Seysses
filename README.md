@@ -27,7 +27,7 @@ Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soi
 
 | Nom | Origine | Portée affichée | Mise à jour |
 |---|---|---|---|
-| **V1.1.1** | Mon modèle : régression ridge sur l'historique de la station, avec 25 scénarios | 24 h, heure par heure | toutes les 3 h |
+| **V1.1.1** | Mon modèle : régression ridge sur l'historique de la station, avec 25 scénarios | 24 h, heure par heure | 0, 6, 12 et 18 h |
 | V1.1.6 | Nouvelle version à l'essai : soleil, saison, une régression par réseau, pluie en deux étapes, risque de dépasser 0,1, 1 et 5 mm sur 24 h et 25 scénarios | 24 h, heure par heure | avec chaque V1.1.1 |
 | AROME, ARPEGE | Météo-France, via Open-Meteo | 24 h, heure par heure | avec chaque V1.1.1 |
 | PE-AROME | Météo-France (API) : 25 scénarios | toutes les 3 h | 4 réseaux par jour |
@@ -47,7 +47,7 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 | Automatisme | Quand | Lance | Écrit |
 |---|---|---|---|
 | `cron.yml` | toutes les 5 à 10 min | `main.py`, `scripts/bilans.py`, `scripts/vigilance.py` | relevés, piles, bilans journaliers, vigilance |
-| `prevision.yml` | 0 h, 3 h, … 21 h (Paris) | `scripts/forecast.py`, `modeles.py`, `forecast_v15.py`, `forecast_v16.py`, `archive_modeles.py`, `controle.py` | V1.1.1, scores, AROME, ARPEGE, contrôle des capteurs |
+| `prevision.yml` | 0, 6, 12 et 18 h (Paris) | `scripts/forecast.py`, `modeles.py`, `forecast_v15.py`, `forecast_v16.py`, `archive_modeles.py`, `controle.py` | V1.1.1, scores, AROME, ARPEGE, contrôle des capteurs |
 | `ensembles.yml` | à chaque réseau PE-AROME | `scripts/ensembles.py` | PE-AROME |
 | `arome-pi.yml` | toutes les heures | `scripts/arome_pi.py` | AROME-PI |
 | `pi-station.yml` | toutes les heures | `scripts/pi_station.py` | PI V1.1.1 |

@@ -171,7 +171,7 @@ def live(hourly, issues):
     contents = [json.loads(path_of(issue).read_text()) for issue in issues]
     total = totals_after(hourly, pd.DatetimeIndex(issues))
     done = [(issue, content, value) for issue, content, value in zip(issues, contents, total) if not np.isnan(value) and content["v11"]]
-    result = {"debut": START.strftime("%Y-%m-%d"), "fin": END.strftime("%Y-%m-%d"), "prevues": len(pd.date_range(START, END, freq="3h")), "emissions": len(issues), "terminees": len(done),
+    result = {"debut": START.strftime("%Y-%m-%d"), "fin": END.strftime("%Y-%m-%d"), "prevues": len(fc.departures(START, END)), "emissions": len(issues), "terminees": len(done),
               "reconstituees": sum(content["reconstituee"] for content in contents), "seuils": []}
     if done:
         days = [(issue - START).days for issue, _, _ in done]
