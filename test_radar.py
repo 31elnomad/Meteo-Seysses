@@ -43,7 +43,8 @@ def motion(j):
             M=mask[max(0,-p):50-max(0,p),max(0,-q):50-max(0,q)]*mask[max(0,p):50-max(0,-p),max(0,q):50-max(0,-q)]
             A=A*M;B=B*M;d=np.sqrt((A*A).sum()*(B*B).sum());w[p+shift,q+shift]=(A*B).sum()/d-.004*np.hypot(p,q) if d>0 else -9
     p,q=np.unravel_index(w.argmax(),w.shape);return p-shift,q-shift,w.max()
-with ProcessPoolExecutor() as pool:M=np.array([(0,0,np.nan)]+list(pool.map(motion,range(1,len(L)),chunksize=500)))
+import multiprocessing as mp
+with ProcessPoolExecutor(mp_context=mp.get_context("fork")) as pool:M=np.array([(0,0,np.nan)]+list(pool.map(motion,range(1,len(L)),chunksize=500)))
 # lissage : moyenne des 3 dernières heures, pondérée par la corrélation
 w=np.nan_to_num(M[:,2]).clip(0);num=lambda q:sum(np.roll(M[:,q]*w,k)*.6**k for k in range(3));den=sum(np.roll(w,k)*.6**k for k in range(3))
 U,V=np.where(den>0,num(1)/np.maximum(den,1e-6),0),np.where(den>0,num(0)/np.maximum(den,1e-6),0)
