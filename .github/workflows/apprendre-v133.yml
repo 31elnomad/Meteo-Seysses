@@ -1,0 +1,46 @@
+name: Apprendre la V1.3.3
+
+on:
+  schedule:
+    - cron: "40 3 2 1,4,7,10 *"   # tous les 3 mois : réapprendre plus souvent ne change presque rien
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apprendre-v133
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - run: |
+          pip install -q -r requirements.txt lightgbm
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Télécharger les archives METAR et stations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download archive-metar --dir archive --pattern "metar-*.csv.gz"
+          python scripts/voisins.py archive
+      - run: python scripts/forecast_v133.py --apprendre archive
+      - run: python scripts/pi_v133.py --apprendre archive
+      - name: Enregistrer dans le dépôt
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/previsions/v1-3-3/modeles data/previsions/pi/v1-3-3/modeles
+          git diff --cached --quiet && echo "rien de nouveau" && exit 0
+          git commit -m "V1.3.3 : modèles du $(TZ=Europe/Paris date '+%Y-%m-%d')"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1

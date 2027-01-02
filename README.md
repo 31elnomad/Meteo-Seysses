@@ -32,12 +32,14 @@ Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soi
 | V1.1.6 | Nouvelle version à l'essai : soleil, saison, une régression par réseau, pluie en deux étapes, risque de dépasser 0,1, 1 et 5 mm sur 24 h et 25 scénarios | 24 h, heure par heure | avec chaque V1.1.1 |
 | V1.3.1 | En double : la V1.1.1, avec les METAR d'une trentaine d'aérodromes, les nuages, le risque de pluie, le temps de chaque heure et 25 scénarios ([page](https://31elnomad.github.io/Meteo-Seysses/pages/essai-v1-3.html)) | 24 h, heure par heure | avec chaque V1.1.1 |
 | V1.3.2 | À l'essai : la V1.2.2, corrigée par ce que les METAR apportent, avec 25 scénarios ([page](https://31elnomad.github.io/Meteo-Seysses/pages/essai-v1-3.html?version=v132)) | 24 h, heure par heure | avec chaque V1.1.1 |
+| V1.3.3 | À l'essai : les trois méthodes de la V1.2.2, réapprises avec les METAR et 17 stations Météo-France proches, avec 25 scénarios ([page](https://31elnomad.github.io/Meteo-Seysses/pages/essai-v1-3.html?version=v133)) | 24 h, heure par heure | avec chaque V1.1.1, vers H+15 |
 | AROME, ARPEGE | Météo-France, via Open-Meteo | 24 h, heure par heure | avec chaque V1.1.1 |
 | PE-AROME | Météo-France (API) : 25 scénarios | toutes les 3 h | 4 réseaux par jour |
 | PI V1.1.1 | Ma prévision immédiate : même méthode que la V1.1.1, sur des relevés groupés par 15 min | 6 h, tous les quarts d'heure | toutes les heures |
 | PI V1.1.6, PI V1.2.2 | Les deux chaînes en double, en prévision immédiate | 6 h, tous les quarts d'heure | toutes les heures |
 | PI V1.3.1 | En double : la PI V1.1.1, avec les METAR de l'heure, les nuages et le temps | 6 h, tous les quarts d'heure | toutes les heures, vers H+10 |
 | PI V1.3.2 | À l'essai : la PI V1.2.2, corrigée par les METAR | 6 h, tous les quarts d'heure | toutes les heures, après les autres PI |
+| PI V1.3.3 | À l'essai : même méthode que la V1.3.3, avec les relevés de l'heure | 6 h, tous les quarts d'heure | toutes les heures, après les autres PI |
 | AROME-PI | Météo-France, via Open-Meteo | 6 h, tous les quarts d'heure | toutes les heures |
 
 La V1.1.1 n'utilise que les relevés de la station : elle ne voit pas arriver les perturbations.
@@ -60,6 +62,8 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 | `metar.yml` | toutes les heures, à partir de H+8 | `scripts/metar.py` | METAR |
 | `pi-v131.yml` | toutes les heures, après `metar.yml` | `scripts/pi_v131.py` | PI V1.3.1 |
 | `pi-v132.yml` | toutes les heures, après les autres PI | `scripts/pi_v132.py` | PI V1.3.2 |
+| `v133.yml` | toutes les heures, après les stations et les autres PI | `scripts/forecast_v133.py`, `membres_v133.py`, `pi_v133.py` | V1.3.3, ses scénarios et sa PI |
+| `apprendre-v133.yml` | le 2 janvier, avril, juillet et octobre | les mêmes, avec `--apprendre` | modèles de la V1.3.3 |
 | `apprendre-v131.yml` | le 1er du mois | `scripts/forecast_v131.py --apprendre` | poids de la V1.3.1 |
 | `stations.yml` | toutes les heures, à partir de H+6 | `scripts/stations.py` | stations Météo-France, toutes les 6 min |
 | `archive-stations.yml` | le 3 du mois | `scripts/archive_stations.py` | range les mois terminés depuis plus de 30 jours dans la release `archive-stations`, après avoir relu la copie |
@@ -91,6 +95,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `previsions/v1-2-1/membres/AAAA/MM/` | Les 25 scénarios de la V1.2.2 (`scripts/membres_v121.py`), gardés 30 jours : ses propres erreurs passées, et les pluies de la V1.1.6. Scores par émission dans `previsions/v1-2-1/scores-membres.csv`, comparaison avec la V1.1.1 et la V1.1.6 dans `previsions/membres-v121.json` |
 | `previsions/v1-3-1/` | V1.3.1 (`scripts/forecast_v131.py`) : `AAAA/MM/` une prévision par départ, avec `RainChance` (%), `CloudOctas` (octas, à Blagnac), `ConvectionChance` (%, CB ou TCU à Blagnac) et `temps` ; `derniere.json` est la dernière, lue par `pages/essai-v1-3.js` ; `modele.npz` contient les poids. `membres/` : 25 scénarios (`scripts/membres_v131.py`), gardés 30 jours, nuages compris ; duels dans `previsions/membres-v131.json` ; `derniers-membres.json` est le dernier, `scores-membres.json` les compare aux autres versions, et `rejeu-2026.csv.gz` donne leurs erreurs passées. Rejeu de 2026 : `previsions/essai-v1-3-1.json` |
 | `previsions/v1-3-2/`, `previsions/pi/v1-3-2/` | V1.3.2 (`scripts/forecast_v132.py`, `membres_v132.py`, `pi_v132.py`) : mêmes fichiers que la V1.3.1. `dosages.json` : part de l'apport des METAR ajoutée à la V1.2.2, réglée sur 2026. Scores de juillet à décembre 2026 : `previsions/essai-v1-3-2.json` |
+| `previsions/v1-3-3/`, `previsions/pi/v1-3-3/` | V1.3.3 (`scripts/forecast_v133.py`, `membres_v133.py`, `pi_v133.py`, et `voisins.py` pour les stations et les METAR) : mêmes fichiers que la V1.3.2, avec `HumidityBrut` et `GustStrengthBrut`, les prévisions avant correction des erreurs récentes. `modeles/` : régression, arbres et réseaux. Scores : `previsions/essai-v1-3-3.json` |
 | `cours.json` | Chiffres et courbes de la page Cours, calculés à la demande par `scripts/cours.py` (demande `lightgbm`) |
 | `previsions/poids.json` | Poids des régressions (V1.1.1 et V1.1.6), refaits une fois par jour, et influence des relevés sur l'arbre et les réseaux de la V1.2.2 (`scripts/poids.py`, avec `--methodes` quand ils sont réappris). Affichés par `pages/poids.js` |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1.1 (scénarios gardés 30 jours) |
@@ -142,7 +147,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi tests.test_pi_doubles tests.test_stations tests.test_metar tests.test_v131 tests.test_pi_v131 tests.test_membres_v131 tests.test_v132
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi tests.test_pi_doubles tests.test_stations tests.test_metar tests.test_v131 tests.test_pi_v131 tests.test_membres_v131 tests.test_v132 tests.test_v133
 node --test tests/graphiques.test.js tests/essai-v1-3.test.js tests/cours.test.js
 ```
 

@@ -1,0 +1,66 @@
+name: V1.3.3
+
+on:
+  workflow_run:
+    # prévision, 25 scénarios et PI de la V1.3.3 : dès que les relevés des stations et les autres versions sont là
+    workflows: ["Stations", "PI station", "PI V1.3.1", "Prévision horaire"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "27,47 * * * *"   # secours
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v133
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Reste-t-il quelque chose à calculer ?
+        id: check
+        run: |
+          DAY=$(date -u '+%Y/%m/%Y-%m-%d'); HOUR=$(date -u '+%Y-%m-%d %H'); MINUTE=$(date -u +%-M); RUN=false
+          has() { grep -qs "^$2" "$1/$DAY.csv"; }
+          PI=data/previsions/pi; V=data/previsions/v1-3-1; NEW=data/previsions/v1-3-3
+          # PI : les deux autres de l'heure, et les stations (ou H+40)
+          if ! has $PI/v1-3-3 "${HOUR}Z," && has $PI/v1-3-1 "${HOUR}Z," && { { has $PI/v1-2-2 "${HOUR}Z," && has data/stations "$HOUR:00Z,"; } || [ "$MINUTE" -ge 40 ]; }; then RUN=true; fi
+          # 24 h et scénarios : le dernier départ de la V1.3.1
+          LAST=$(ls $V/[0-9]*/[0-9]*/*.csv | tail -1); LAST=${LAST#"$V/"}
+          if [ ! -f "$NEW/$LAST" ] && { has data/stations "$HOUR:00Z," || [ "$MINUTE" -ge 40 ]; }; then RUN=true; fi
+          if [ -f "$NEW/$LAST" ] && [ -f "$V/membres/${LAST%.csv}.json" ] && [ ! -f "$NEW/membres/${LAST%.csv}.json" ]; then RUN=true; fi
+          [ "${{ github.event_name }}" = "workflow_dispatch" ] && RUN=true
+          echo "run=$RUN" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v6
+        if: steps.check.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - if: steps.check.outputs.run == 'true'
+        run: pip install -q -r requirements.txt lightgbm
+      - name: Prévision immédiate
+        if: steps.check.outputs.run == 'true'
+        run: python scripts/pi_v133.py
+      - name: Prévision sur 24 h et 25 scénarios
+        if: ${{ !cancelled() && steps.check.outputs.run == 'true' }}
+        run: |
+          python scripts/forecast_v133.py
+          python scripts/membres_v133.py
+      - name: Enregistrer dans le dépôt
+        if: ${{ !cancelled() && steps.check.outputs.run == 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/previsions/v1-3-3 data/previsions/pi/v1-3-3
+          git diff --cached --quiet && echo "rien de nouveau" && exit 0
+          git commit -m "V1.3.3 du $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M') (heure de Paris)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1

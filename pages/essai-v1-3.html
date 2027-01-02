@@ -64,9 +64,10 @@
   <main>
     <p class="subpages"><a href="./scores-v1-1.html">Oper</a><a href="./comparaison.html">Double</a><a href="./essai-v1-2.html" aria-current="page">Essais</a><a href="./jours.html">Jour par jour</a></p>
     <h1 id="title">V1.3.1 : avec les METAR</h1>
-    <div class="choice"><button type="button" data-version-choice="v131">V1.3.1</button><button type="button" data-version-choice="v132">V1.3.2 (essai)</button></div>
+    <div class="choice"><button type="button" data-version-choice="v131">V1.3.1</button><button type="button" data-version-choice="v132">V1.3.2 (essai)</button><button type="button" data-version-choice="v133">V1.3.3 (essai)</button></div>
     <p class="note" data-only="v131">La V1.1.1, avec en plus les METAR d'une trentaine d'aérodromes à moins de 300 km. Elle prévoit aussi les nuages et le temps. Elle tourne en double : la prévision du site ne change pas. Test en vrai, face aux autres versions : page <a href="./comparaison.html" style="color:#8ecbff">Double</a>. Autres versions : page <a href="./essai-v1-2.html" style="color:#8ecbff">Essais</a>.</p>
     <p class="note" data-only="v132" hidden>La V1.2.2, corrigée par les METAR. Ce que les METAR changent dans la V1.1.1 (la V1.3.1 moins la V1.1.1) est en partie ajouté à la V1.2.2, pour la température, l'humidité et la pression. Le vent reste celui de la V1.2.2 ; la pluie, les nuages et le temps sont ceux de la V1.3.1. Elle est à l'essai : elle n'entre pas dans la comparaison de janvier.</p>
+    <p class="note" data-only="v133" hidden>Les trois méthodes de la V1.2.2 (régression, arbre, réseaux de neurones), réapprises avec les METAR et 17 <a href="https://donneespubliques.meteofrance.fr" style="color:#8ecbff">stations Météo-France</a> à moins de 50 km. Cela concerne la température, l'humidité, la pression et les rafales. Le vent est celui de la V1.2.2 ; la pluie, les nuages et le temps sont ceux de la V1.3.1. Elle est à l'essai : elle n'entre pas dans la comparaison de janvier.</p>
     <h2>Les 6 prochaines heures</h2>
     <p id="pi-status" class="note" role="status">Chargement…</p>
     <ol id="pi-hours" class="hours"></ol>
@@ -86,6 +87,7 @@
       <div class="wrap"><table id="weather"></table></div></div>
       <h2>Erreur face aux autres versions</h2>
       <p class="note" data-only="v132" hidden>RMSE sur les mêmes départs, de juillet à décembre 2026 : plus petit est meilleur. En vert : la meilleure. Les dosages de la V1.3.2 ont été réglés sur janvier à juin, donc sur d'autres prévisions.</p>
+      <p class="note" data-only="v133" hidden>RMSE sur les mêmes départs, de juillet à décembre 2026 : plus petit est meilleur. En vert : la meilleure. Chaque trimestre est prévu par des modèles appris avant lui. Le passé des stations est contrôlé par Météo-France, le direct ne l'est pas encore : les gains peuvent être un peu trop beaux.</p>
       <p class="note" data-only="v131">RMSE sur les mêmes départs de 2026 : plus petit est meilleur. En vert : la meilleure. La pénalité des METAR a été choisie en voyant les résultats de 2025 et 2026 : les gains de la V1.3.1 peuvent être un peu trop beaux.</p>
       <label>Échéances <select id="group"><option value="0-24">0 à 24 h</option><option value="0-6">0 à 6 h</option><option value="7-12">7 à 12 h</option><option value="13-24">13 à 24 h</option></select></label>
       <div class="wrap"><table id="errors"></table></div>
@@ -99,11 +101,11 @@
     </section>
     <section id="member-scores" hidden>
       <h2>Scénarios : erreur face aux autres versions</h2>
-      <p class="note"><span data-only="v131">Année 2026 rejouée.</span><span data-only="v132" hidden>Juillet à décembre 2026, rejoués.</span> Erreur d'un ensemble (CRPS) et des risques (Brier) : plus petit est meilleur. En vert : la meilleure.</p>
+      <p class="note"><span data-only="v131">Année 2026 rejouée.</span><span data-only="v132 v133" hidden>Juillet à décembre 2026, rejoués.</span> Erreur d'un ensemble (CRPS) et des risques (Brier) : plus petit est meilleur. En vert : la meilleure.</p>
       <div class="wrap"><table id="member-errors"></table></div>
       <p class="note" id="member-spread"></p>
     </section>
   </main>
-  <script src="./essai-v1-3.js?v=5"></script>
+  <script src="./essai-v1-3.js?v=6"></script>
 </body>
 </html>
