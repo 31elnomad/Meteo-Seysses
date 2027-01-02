@@ -7,5 +7,5 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - run: python sonde.py
+      - run: pip install -q rasterio && python sonde.py
         env: { MF_OBS: "${{ secrets.MF_OBS }}", METEOFRANCE_API_KEY: "${{ secrets.METEOFRANCE_API_KEY }}" }
