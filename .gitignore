@@ -1,1 +1,4 @@
 __pycache__/
+
+# trimestres rejoués, réunis ensuite dans rejeu-2026.csv.gz
+data/previsions/v1-3-3/rejeu-[1-4].npz

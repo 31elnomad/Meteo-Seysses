@@ -1,5 +1,6 @@
 """V1.3.3, ses scénarios et sa PI. Lancer : python -m unittest tests.test_v133"""
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -75,6 +76,15 @@ class V133(unittest.TestCase):
         doubles = json.loads((v133.fc.ROOT / "data" / "oper.json").read_text())["double"]
         for name in ("onglets.js", "version.js", "comparaison.js", "jours.js"):
             self.assertTrue(all(f'"{version}"' in (pages / name).read_text() for version in doubles), name)
+
+    def test_learning_page_links(self):
+        root = Path(__file__).resolve().parents[1]
+        text = (root / "pages" / "methode.html").read_text()
+        part = text[text.index('id="apprentissage"'):text.index('id="resume"')]
+        for name in re.findall(r"blob/main/scripts/([\w.]+)", part):
+            self.assertTrue((root / "scripts" / name).exists(), name)
+        for page, anchor in re.findall(r'href="\./(reglages|cours)\.html#([\w-]+)"', part):
+            self.assertIn(f'id="{anchor}"', (root / "pages" / f"{page}.html").read_text())
 
     def test_models_learned_before_the_january_test(self):
         made = json.loads((v133.MODELS / "infos.json").read_text())["jusqu_a"]
