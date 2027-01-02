@@ -8,18 +8,14 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { quoi: [prevision, pi] }
+      matrix: { quoi: [1, 2, 3, 4] }
     steps:
       - uses: actions/checkout@v5
       - run: pip install -q -r requirements.txt lightgbm && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
       - run: gh release download archive-metar --dir archive --pattern "metar-*.csv.gz" && python scripts/voisins.py archive
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: |
-          case ${{ matrix.quoi }} in
-            prevision) python -u scripts/forecast_v133.py --apprendre archive --avant 2027-01-01;;
-            pi) python -u scripts/pi_v133.py --apprendre archive --avant 2027-01-01;;
-            rejeu) python -u scripts/pi_v133.py --rejeu archive 4;;
-          esac
+          python -u scripts/forecast_v133.py --rejeu archive ${{ matrix.quoi }}
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -12,6 +12,8 @@ Usage : python scripts/forecast_v133.py                      (départs des derni
         python scripts/forecast_v133.py --apprendre ARCHIVE  (ARCHIVE : metar-AAAA.csv.gz et stations-historique.csv.gz ; demande aussi torch)
                                                     --avant DATE : seulement les relevés d'avant cette date (heure de Paris)
         python scripts/forecast_v133.py --depuis DATE        (départs qui manquent depuis cette date)
+        python scripts/forecast_v133.py --rejeu ARCHIVE N    (trimestre N de 2026, 1 à 4 ; une dizaine de minutes chacun)
+        python scripts/forecast_v133.py --reunir             (réunit les quatre trimestres dans rejeu-2026.csv.gz)
         python scripts/forecast_v133.py --noter              (scores de 2026 rejouée)
 """
 import gzip
@@ -181,6 +183,56 @@ def load(folder):
             "infos": json.loads((folder / "infos.json").read_text())}
 
 
+# --- rejeu de 2026 ---
+def replay(hourly, archive, quarter, pool):
+    """Rejoue un trimestre : tout est appris sur ce qui le précède. Écrit la moyenne des trois méthodes, sans correction (rejeu-N.npz)."""
+    import lightgbm as lgb
+    hourly = v121.regular(hourly[hourly.index < "2027-01-01"])
+    first = pd.Timestamp(2026, 3 * quarter - 2, 1)
+    issues = pd.date_range(first, first + pd.DateOffset(months=3), freq="6h", inclusive="left")
+    position = hourly.index.get_indexer(issues - HOUR)
+    known = hourly.iloc[position].notna().any(axis=1).to_numpy()
+    issues, position = issues[known], position[known]
+    models = learn(hourly[hourly.index < first], archive, pool)
+    notes, ridge = models["infos"], models["ridge"]
+    tables, messages = voisins.history(archive), v131.messages(v131.read_files(archive=archive))
+    other, _ = ready(neighbours(hourly, tables, messages, pd.DataFrame(notes["stations"]), notes["aerodromes"]), pd.Series(notes["habituel"]))
+    scaled = ((other.to_numpy(dtype=float) - ridge["other_center"]) / ridge["other_width"])[position]
+    straight = np.empty((len(issues), LEADS, len(KEYS)))
+    for lead in range(LEADS):
+        x = (ridge_inputs(hourly, lead)[position] - ridge["center"][lead]) / ridge["width"][lead]
+        rows = np.column_stack([np.ones(len(issues)), essai.by_season(x, issues + lead * HOUR), scaled])
+        straight[:, lead] = np.einsum("ij,ijk->ik", rows, ridge["weights"][lead][[DEPARTURES.index(hour) for hour in issues.hour]])
+    now = v121.state(hourly)
+    full, filled, order = pd.concat([now, other], axis=1), hourly.ffill(limit=6), list(v121.COLUMNS)
+    x = np.column_stack([v121.sequence(hourly, now, position), other.to_numpy()[position]])
+    network = np.mean([v121.apply_network(weights, x) for weights in models["reseaux"]], axis=0)
+    out = {}
+    for k, key in enumerate(KEYS):
+        trees = v121.tree_predict(lgb.Booster(model_str=models["arbres"][key]), hourly, full, position, key)
+        out[key] = (straight[:, :, k] + trees + network[:, order.index(key)] + filled[key].to_numpy()[position][:, None]) / 3
+    np.savez_compressed(FOLDER / f"rejeu-{quarter}.npz", emission=issues.strftime("%Y-%m-%d %H:%M").to_numpy(dtype="U16"), **{key: value.astype("float32") for key, value in out.items()})
+
+
+def gather(hourly):
+    """Réunit les quatre trimestres rejoués : correction des erreurs récentes, vent de la V1.2.2, pluie et nuages de la V1.3.1 (rejeu-2026.csv.gz)."""
+    parts = []
+    for quarter in range(1, 5):
+        with np.load(FOLDER / f"rejeu-{quarter}.npz") as file:
+            parts.append(dict(file))
+    issues = pd.DatetimeIndex(np.concatenate([part["emission"] for part in parts]))
+    raw = {key: np.concatenate([part[key] for part in parts]).astype(float) for key in KEYS}
+    values = dict(raw)
+    for key, setting in CORRECTIONS.items():
+        seen = np.column_stack([hourly[key].reindex(issues + lead * HOUR).to_numpy() for lead in range(LEADS)])
+        values[key] = v121.corrected(raw[key], seen, issues, *setting)
+    second, metar = (dict(tuple(pd.read_csv(path).groupby("emission"))) for path in (v121.REPLAY, v131.REPLAY))
+    names = issues.strftime("%Y-%m-%d %H:%M")
+    frames = [assemble({key: value[i] for key, value in values.items()}, {key: value[i] for key, value in raw.items()}, second[name], metar[name])
+              for i, name in enumerate(names) if name in second and name in metar]
+    pd.concat(frames).to_csv(REPLAY, index=False, compression={"method": "gzip", "mtime": 0})
+
+
 # --- scores de 2026 ---
 def note(hourly):
     """Écrit les erreurs de juillet à décembre 2026 rejouée, face aux cinq autres versions, et les gains (%) face à la V1.2.2 et à la V1.3.2."""
@@ -316,6 +368,11 @@ def main():
         hourly = fc.load_hourly()
         with ProcessPoolExecutor() as pool:
             save(learn(hourly[hourly.index < (option("--avant") or now.floor("h"))], sys.argv[2], pool), MODELS)
+    elif "--rejeu" in sys.argv:
+        with ProcessPoolExecutor() as pool:
+            replay(fc.load_hourly(), sys.argv[2], int(sys.argv[3]), pool)
+    elif "--reunir" in sys.argv:
+        gather(fc.load_hourly())
     elif "--noter" in sys.argv:
         print(json.dumps(note(fc.load_hourly())))
     else:
