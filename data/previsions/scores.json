@@ -454,7 +454,7 @@
      "rmse": 33.786,
      "mae": 20.427,
      "correlation": 0.803,
-     "bonne_direction": 0.88
+     "bonne_direction": 0.881
     },
     "persistance": {
      "n": 9259,
@@ -864,7 +864,7 @@
    }
   ]
  },
- "updated": "2027-01-02 09:19",
+ "updated": "2027-01-02 12:01",
  "terminees": [
   "2026-01-01 00",
   "2026-01-01 06",
@@ -8984,167 +8984,167 @@
    "emission": "2027-01-01 12:00",
    "variables": {
     "Temperature": {
-     "biais": -4.308,
-     "rmse": 5.735,
-     "rmse_persistance": 4.041
+     "biais": -4.038,
+     "rmse": 5.424,
+     "rmse_persistance": 3.858
     },
     "Humidity": {
-     "biais": 2.991,
-     "rmse": 9.134,
-     "rmse_persistance": 5.137
+     "biais": 1.989,
+     "rmse": 8.76,
+     "rmse_persistance": 5.457
     },
     "Pressure": {
-     "biais": 7.398,
-     "rmse": 8.22,
-     "rmse_persistance": 9.124
+     "biais": 7.443,
+     "rmse": 8.168,
+     "rmse_persistance": 9.107
     },
     "WindStrength": {
-     "biais": -2.25,
-     "rmse": 2.8,
-     "rmse_persistance": 2.427
+     "biais": -2.084,
+     "rmse": 2.657,
+     "rmse_persistance": 2.302
     },
     "GustStrength": {
-     "biais": -10.7,
-     "rmse": 12.995,
-     "rmse_persistance": 13.075
+     "biais": -9.633,
+     "rmse": 12.213,
+     "rmse_persistance": 12.307
     },
     "Rain": {
-     "biais": -0.362,
-     "rmse": 0.802,
-     "rmse_persistance": 0.913
+     "biais": -0.4,
+     "rmse": 0.829,
+     "rmse_persistance": 0.897
     },
     "WindAngle": {
-     "biais": -4.904,
-     "rmse": 26.649,
-     "rmse_persistance": 36.012
+     "biais": -11.053,
+     "rmse": 31.425,
+     "rmse_persistance": 41.02
     }
    },
-   "heures": 21
+   "heures": 24
   },
   {
    "emission": "2027-01-01 18:00",
    "variables": {
     "Temperature": {
-     "biais": -5.291,
-     "rmse": 6.005,
-     "rmse_persistance": 2.191
+     "biais": -4.906,
+     "rmse": 5.644,
+     "rmse_persistance": 2.009
     },
     "Humidity": {
-     "biais": 9.512,
-     "rmse": 10.289,
-     "rmse_persistance": 7.796
+     "biais": 8.878,
+     "rmse": 9.769,
+     "rmse_persistance": 7.155
     },
     "Pressure": {
-     "biais": 2.353,
-     "rmse": 3.724,
-     "rmse_persistance": 4.666
+     "biais": 2.348,
+     "rmse": 3.553,
+     "rmse_persistance": 4.403
     },
     "WindStrength": {
-     "biais": -1.133,
-     "rmse": 1.84,
-     "rmse_persistance": 1.637
+     "biais": -0.881,
+     "rmse": 1.738,
+     "rmse_persistance": 1.634
     },
     "GustStrength": {
-     "biais": -8.313,
-     "rmse": 10.081,
-     "rmse_persistance": 6.542
+     "biais": -6.494,
+     "rmse": 9.327,
+     "rmse_persistance": 6.88
     },
     "Rain": {
-     "biais": -0.033,
-     "rmse": 0.336,
-     "rmse_persistance": 0.407
+     "biais": -0.122,
+     "rmse": 0.489,
+     "rmse_persistance": 0.572
     },
     "WindAngle": {
-     "biais": -7.849,
-     "rmse": 16.596,
-     "rmse_persistance": 16.982
+     "biais": -13.167,
+     "rmse": 22.217,
+     "rmse_persistance": 22.863
     }
    },
-   "heures": 15
+   "heures": 18
   },
   {
    "emission": "2027-01-02 00:00",
    "variables": {
     "Temperature": {
-     "biais": -4.155,
-     "rmse": 4.546,
-     "rmse_persistance": 0.815
+     "biais": -3.328,
+     "rmse": 3.993,
+     "rmse_persistance": 1.527
     },
     "Humidity": {
-     "biais": 8.731,
-     "rmse": 10.225,
-     "rmse_persistance": 4.664
+     "biais": 7.034,
+     "rmse": 9.06,
+     "rmse_persistance": 6.283
     },
     "Pressure": {
-     "biais": 5.046,
-     "rmse": 5.771,
-     "rmse_persistance": 4.818
+     "biais": 4.607,
+     "rmse": 5.285,
+     "rmse_persistance": 4.246
     },
     "WindStrength": {
-     "biais": 0.076,
-     "rmse": 1.814,
-     "rmse_persistance": 2.088
+     "biais": 0.243,
+     "rmse": 1.683,
+     "rmse_persistance": 2.159
     },
     "GustStrength": {
-     "biais": -6.533,
-     "rmse": 9.713,
-     "rmse_persistance": 7.0
+     "biais": -4.083,
+     "rmse": 8.663,
+     "rmse_persistance": 7.365
     },
     "Rain": {
-     "biais": -0.2,
-     "rmse": 0.422,
-     "rmse_persistance": 0.524
+     "biais": -0.292,
+     "rmse": 0.592,
+     "rmse_persistance": 0.7
     },
     "WindAngle": {
-     "biais": -2.729,
-     "rmse": 18.563,
-     "rmse_persistance": 18.466
+     "biais": -12.153,
+     "rmse": 25.835,
+     "rmse_persistance": 25.429
     }
    },
-   "heures": 9
+   "heures": 12
   },
   {
    "emission": "2027-01-02 06:00",
    "variables": {
     "Temperature": {
-     "biais": -1.769,
-     "rmse": 1.858,
-     "rmse_persistance": 0.985
+     "biais": -1.026,
+     "rmse": 1.363,
+     "rmse_persistance": 1.584
     },
     "Humidity": {
-     "biais": 6.822,
-     "rmse": 7.084,
-     "rmse_persistance": 4.835
+     "biais": 5.567,
+     "rmse": 5.896,
+     "rmse_persistance": 4.357
     },
     "Pressure": {
-     "biais": -1.097,
-     "rmse": 1.936,
-     "rmse_persistance": 1.547
+     "biais": -3.403,
+     "rmse": 4.295,
+     "rmse_persistance": 3.896
     },
     "WindStrength": {
-     "biais": -2.506,
-     "rmse": 2.665,
-     "rmse_persistance": 2.867
+     "biais": -1.097,
+     "rmse": 2.003,
+     "rmse_persistance": 2.127
     },
     "GustStrength": {
-     "biais": -8.633,
-     "rmse": 10.041,
-     "rmse_persistance": 5.916
+     "biais": -1.333,
+     "rmse": 8.445,
+     "rmse_persistance": 9.618
     },
     "Rain": {
-     "biais": 0.0,
-     "rmse": 0.356,
-     "rmse_persistance": 0.462
+     "biais": -0.233,
+     "rmse": 0.668,
+     "rmse_persistance": 0.822
     },
     "WindAngle": {
-     "biais": -25.836,
-     "rmse": 28.792,
-     "rmse_persistance": 26.7
+     "biais": -37.797,
+     "rmse": 40.661,
+     "rmse_persistance": 37.195
     }
    },
-   "heures": 3
+   "heures": 6
   }
  ],
- "archived": 1454,
+ "archived": 1455,
  "en_cours": 4
 }
