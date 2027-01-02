@@ -140,7 +140,7 @@
       <li><strong>Seulement le passé.</strong> Une prévision partie à 6 h utilise les relevés jusqu'à 5 h 59. Elle n'apprend que sur des situations dont la suite était déjà observée à 6 h.</li>
     </ol>
     <p><strong>S'il manque des données.</strong> Une heure passée à laquelle il manque une variable ne sert pas à apprendre. Au moment de prévoir, une variable manquante est remplacée par sa dernière valeur connue. S'il n'y a aucun relevé dans l'heure avant le départ, il n'y a pas de prévision.</p>
-    <p><strong>Ce qu'aucune version n'utilise :</strong> AROME, ARPEGE, le radar et les stations Météo-France voisines. Ces dernières sont récupérées depuis le 2 janvier 2027, mais ne servent pas encore.</p>
+    <p><strong>Ce qu'aucune version n'utilise :</strong> AROME, ARPEGE et le radar. Les stations Météo-France voisines servent seulement à la V1.3.3.</p>
 
     <h3>En un coup d'œil</h3>
     <div style="overflow-x:auto"><table class="fiche">
@@ -156,6 +156,7 @@
       <tr><th>V1.1.6, risque</th><td>28</td><td>les totaux de 24 h du passé (environ 30 000)</td><td>logistique</td></tr>
       <tr><th>V1.3.1</th><td>22, et celles des METAR</td><td>toutes les heures</td><td>ridge, avec une pénalité plus forte pour les METAR</td></tr>
       <tr><th>V1.3.2</th><td>celles de la V1.2.2 et de la V1.3.1</td><td>dosage réglé sur 2026</td><td>V1.2.2 + part de l'apport des METAR</td></tr>
+      <tr><th>V1.3.3</th><td>celles de la V1.2.2, des METAR et de 17 stations</td><td>toutes les heures</td><td>moyenne : régression, arbre boosté, réseau de neurones ; vent de la V1.2.2, pluie et nuages de la V1.3.1</td></tr>
     </table></div>
     <p>Chaque version est détaillée ci-dessous : touche son nom pour l'ouvrir.</p>
     <details id="v1-1-1" class="version"><summary>V1.1.1 : la prévision du site</summary>
