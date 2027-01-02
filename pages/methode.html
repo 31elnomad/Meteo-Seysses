@@ -35,10 +35,28 @@
     .legend span::before { content: ""; display: inline-block; width: 16px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
     small { color: #9fb0c0; font-weight: 400; }
     .fiche code { overflow-wrap: anywhere; }
-    .toc { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-    .toc a { padding: 6px 12px; background: #252b33; border: 1px solid #3b4652; border-radius: 6px; text-decoration: none; font-size: 14px; }
     details { margin: 16px 0; }
     details > summary { cursor: pointer; padding: 10px 14px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; color: #8ecbff; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .tabs a { padding: 8px 14px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; font-size: 15px; }
+    .tabs a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    .etapes li { margin: 8px 0; }
+    .partie { margin: 10px 0; }
+    .partie > summary strong { display: block; color: #e6e6e6; font-size: 17px; }
+    .partie > summary span, .vers-cours span { display: block; font-size: 14px; color: #9fb0c0; }
+    .partie > summary { position: relative; list-style: none; padding-right: 40px; }
+    .partie > summary::-webkit-details-marker { display: none; }
+    .partie > summary::after { content: ""; position: absolute; right: 18px; top: 20px; width: 8px; height: 8px; border: solid #8ecbff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .partie[open] > summary::after { transform: rotate(225deg); top: 22px; }
+    .partie[open] > summary span { display: none; }
+    .partie[open] > summary { position: sticky; top: 0; z-index: 2; border-color: #8ecbff; }
+    .partie h2, .partie h3[id], .partie details { scroll-margin-top: 64px; }
+    .partie > h2:first-of-type { margin-top: 20px; }
+    .vers-cours a { display: block; padding: 12px 14px; background: #22303a; border: 1px solid #8ecbff; border-radius: 8px; text-decoration: none; }
+    #chercher { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 16px; }
+    #trouves a { display: block; padding: 10px 12px; border-bottom: 1px solid #3b4652; text-decoration: none; }
+    #trouves small { display: block; }
+    main { margin-top: 20px; }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } }
   </style>
 </head>
@@ -51,34 +69,33 @@
     <a href="./methode.html" aria-current="page">Méthode</a>
   </nav>
   <main>
-    <h1>Méthode de prévision</h1>
-    <p>Le site montre cinq prévisions différentes : la mienne, la <strong>V1.1.1</strong>, calculée seulement avec la station, et quatre de Météo-France. Les modèles de Météo-France servent à comparer : <strong>ils n'entrent pas dans le calcul de la V1.1.1</strong>.</p>
-    <p class="toc"><a href="#versions">Mes versions</a><a href="#poids">Les poids</a><a href="#methodes">Les méthodes expliquées</a><a href="#maj">Mises à jour</a><a href="#v11">1. V1.1.1</a><a href="#arome">2. AROME</a><a href="#arpege">3. ARPEGE</a><a href="#ensemble">4. PE-AROME</a><a href="#immediate">5. AROME-PI</a><a href="#pi-station">Mes PI</a><a href="#scores">6. Scores</a><a href="#exemples">7. Exemples</a><a href="#archives">8. Archives</a></p>
-
-    <h2 id="resume">Vue d'ensemble</h2>
-    <table>
-      <tr><th></th><th style="color:#ff8c1a">V1.1.1</th><th style="color:#4da3ff">AROME</th><th style="color:#40e0b0">ARPEGE</th><th style="color:#c792ff">PE-AROME</th><th style="color:#ffc53d">PI V1.1.1</th><th style="color:#ff6fae">AROME-PI</th></tr>
-      <tr><th>Type</th><td>statistique, station seule</td><td>modèle physique, France</td><td>modèle physique, Europe</td><td>25 scénarios d'AROME</td><td>statistique, station seule</td><td>prévision immédiate</td></tr>
-      <tr><th>Maille</th><td>un point : la station</td><td>2,5 km</td><td>11 km environ (0,1°)</td><td>2,5 km</td><td>un point : la station</td><td>1,3 km (vent : 2,5 km)</td></tr>
-      <tr><th>Départs</th><td>0, 6, 12 et 18 h</td><td>toutes les 3 h</td><td>toutes les 6 h</td><td>4 par jour</td><td>toutes les heures</td><td>toutes les heures</td></tr>
-      <tr><th>Durée affichée</th><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h : 18 h passées et 6 h à venir</td><td>24 h : 18 h passées et 6 h à venir</td></tr>
-      <tr><th>Longueur d'un réseau utilisée</th><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h</td><td>6 h</td><td>6 h</td></tr>
-      <tr><th>Pas de temps</th><td>1 h</td><td>1 h</td><td>1 h</td><td>3 h</td><td>15 min</td><td>15 min</td></tr>
-      <tr><th>Source</th><td>station Netatmo</td><td>Open-Meteo</td><td>Open-Meteo</td><td>API Météo-France</td><td>station Netatmo</td><td>Open-Meteo</td></tr>
+    <p class="tabs"><a href="./methode.html" aria-current="page">Méthode</a><a href="./cours.html">Cours</a></p>
+    <h1>Méthode</h1>
+    <p>Toutes les 6 heures, ce site calcule sa propre prévision pour Seysses, sur 24 h. Elle ne vient pas de Météo-France : elle est apprise dans les relevés de la station, depuis juin 2023. Les modèles de Météo-France sont affichés à côté, pour comparer, et n'entrent pas dans mes calculs.</p>
+    <h2 id="essentiel">L'essentiel</h2>
+    <ol class="etapes">
+      <li><strong>Mesurer.</strong> La station envoie ses relevés toutes les 5 minutes environ. Une trentaine d'aérodromes à moins de 300 km envoient les leurs, les METAR.</li>
+      <li><strong>Apprendre.</strong> Pour chaque heure du passé, on sait ce que la station mesurait, et ce qui a suivi. L'ordinateur en tire des règles.</li>
+      <li><strong>Prévoir.</strong> On applique ces règles aux derniers relevés, pour chacune des 24 prochaines heures.</li>
+      <li><strong>Dire le doute.</strong> Les erreurs récentes donnent 25 scénarios autour de la prévision.</li>
+      <li><strong>Vérifier.</strong> Chaque prévision est comparée à ce qui a été mesuré ensuite.</li>
+    </ol>
+    <h3>Les versions qui tournent</h3>
+    <table class="fiche">
+      <tr><th style="color:#ff8c1a"><a href="#v1-1-1">V1.1.1</a></th><td><strong>La prévision du site.</strong> Une somme pondérée des relevés de la station</td></tr>
+      <tr><th style="color:#ff5252"><a href="#v1-1-6">V1.1.6</a></th><td>En double. Tient compte du soleil, de la saison et de l'heure de départ ; pluie en deux étapes</td></tr>
+      <tr><th style="color:#c6ff4a"><a href="#v1-2-2">V1.2.2</a></th><td>En double. Moyenne de trois méthodes, dont un réseau de neurones</td></tr>
+      <tr><th style="color:#00e5ff"><a href="#v1-3-1">V1.3.1</a></th><td>En double. La V1.1.1, qui voit aussi les aérodromes ; prévoit les nuages et le temps</td></tr>
+      <tr><th><a href="#v1-3-2">V1.3.2</a></th><td>À l'essai. La V1.2.2, corrigée par les aérodromes</td></tr>
     </table>
-    <p><strong>Sur téléphone</strong>, le tableau se fait glisser vers la gauche.</p>
-    <p><strong>Les heures.</strong> L'heure de départ d'un modèle (son « réseau ») est en UTC, notée Z : 09Z correspond à 10 h à Paris en hiver et à 11 h en été. Un réseau n'est disponible que quelques heures après son départ. Pour comparer honnêtement, chaque prévision de la page n'utilise que des réseaux supposés disponibles à son heure d'émission. En hiver, cela donne :</p>
-    <table>
-      <tr><th>Émission V1.1.1</th><th>AROME</th><th>ARPEGE</th><th>PE-AROME</th></tr>
-      <tr><td>0 h</td><td>18Z (veille)</td><td>18Z (veille)</td><td>15Z (veille)</td></tr>
-      <tr><td>6 h</td><td>00Z</td><td>00Z</td><td>21Z (veille)</td></tr>
-      <tr><td>12 h</td><td>06Z</td><td>06Z</td><td>03Z</td></tr>
-      <tr><td>18 h</td><td>12Z</td><td>12Z</td><td>09Z</td></tr>
-    </table>
-    <p>AROME-PI et mes PI ne sont pas dans ce tableau : le site affiche tous leurs réseaux des dernières 24 h, y compris ceux partis après l'émission de la V1.1.1.</p>
-    <p><strong>L'automatisation.</strong> Tout tourne sur GitHub Actions, qui lance les scripts, puis enregistre les fichiers dans le dépôt. Les lancements ont souvent quelques minutes de retard ; un second passage rattrape ceux qui manquent.</p>
+    <p>Les versions en double sont comparées à la V1.1.1 pendant tout janvier 2027 : <a href="./comparaison.html">résultats</a>. Elles existent aussi en <a href="#pi-station">prévision immédiate</a>, sur 6 h.</p>
+    <p class="vers-cours"><a href="./cours.html"><strong>Comprendre de zéro</strong><span>Douze cours courts, avec des essais à manipuler et du code</span></a></p>
+    <h2 id="detail">Tout le détail</h2>
+    <p><label for="chercher">Chercher dans la page</label><input id="chercher" type="search" placeholder="rafales, CRPS, AROME…" autocomplete="off"></p>
+    <div id="trouves" role="status"></div>
 
-    <h2 id="versions">Mes versions : de la V1 à la V1.3.2</h2>
+    <details class="partie"><summary><strong>Mes prévisions</strong><span>Ce que calcule chaque version, et ses 25 scénarios</span></summary>
+    <h2 id="versions">Mes versions, une par une</h2>
     <p>Jusqu'à la V1.2.2, mes versions n'utilisent que les relevés de la station ; la V1.3.1 y ajoute les METAR. Chacune part de la précédente et change une seule chose. Le deuxième chiffre change quand la méthode change : V1.1 pour la régression, V1.2 pour la moyenne de trois méthodes, V1.3 pour l'ajout des METAR. <strong>La prévision du site est la V1.1.1</strong> ; les V1.1.2 à V1.2.2 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais</a>). Depuis le 1er janvier 2027 à 0 h, <strong>la V1.1.6, la V1.2.2 et la V1.3.1 tournent en parallèle</strong> de la V1.1.1, et les quatre sont comparées sur tout le mois de janvier (page <a href="./comparaison.html">Double</a>).</p>
     <table class="fiche">
       <tr><th>Version</th><th>Ce qui change</th><th>Gain sur la V1.1.1</th></tr>
@@ -97,7 +114,7 @@
     <p>Les versions ont changé de nom le 1er janvier 2027. Anciens noms, dans l'ordre : V1.1, V1.2, V1.2 soleil, V1.3, V1.4, V1.5 et V1.6. Ils sont devenus V1.1.1, V1.1.2, V1.1.3, V1.1.4, V1.1.5, V1.1.6 et V1.1.7. Le même jour, la V1.1.7 a été réunie avec la V1.1.6, et son nom n'est plus utilisé. Les fichiers gardent les anciens noms : <code>v1-5</code> contient les prévisions heure par heure de la V1.1.6, et <code>v1-6</code> ses risques sur 24 h et ses scénarios. La V1.2.1 est aussi devenue, le même jour, la V1.2.2 : ses fichiers restent dans <code>v1-2-1</code>.</p>
     <p>Un gain de + 10 % veut dire que l'erreur (RMSE) baisse de 10 %.</p>
     <h3 id="donnees-versions">Ce que toutes les versions ont en commun</h3>
-    <p>Toutes partent des mêmes relevés de la station, préparés de la même façon. Seule la V1.3.1 ajoute d'autres données, les METAR.</p>
+    <p>Toutes partent des mêmes relevés de la station, préparés de la même façon. Seules la V1.3.1 et la V1.3.2 ajoutent d'autres données, les METAR.</p>
     <ol>
       <li><strong>Les relevés.</strong> La station en donne un toutes les 5 minutes environ, depuis le 19 juin 2023 : température, humidité, pression, vent moyen, rafale, direction et pluie.</li>
       <li><strong>Le passage à l'heure.</strong> Les relevés d'une même heure sont résumés : moyenne de la température, de l'humidité, de la pression et du vent, rafale la plus forte, somme de la pluie. Une heure avec moins de 6 relevés est écartée. La direction est transformée en deux vitesses, vers l'est et vers le nord, car on ne peut pas faire la moyenne de 350° et 10°. Cela donne environ 31 000 heures début 2027.</li>
@@ -113,7 +130,7 @@
       <li><strong>Seulement le passé.</strong> Une prévision partie à 6 h utilise les relevés jusqu'à 5 h 59. Elle n'apprend que sur des situations dont la suite était déjà observée à 6 h.</li>
     </ol>
     <p><strong>S'il manque des données.</strong> Une heure passée à laquelle il manque une variable ne sert pas à apprendre. Au moment de prévoir, une variable manquante est remplacée par sa dernière valeur connue. S'il n'y a aucun relevé dans l'heure avant le départ, il n'y a pas de prévision.</p>
-    <p><strong>Ce qu'aucune version n'utilise :</strong> AROME, ARPEGE, les stations voisines, le radar et les nuages.</p>
+    <p><strong>Ce qu'aucune version n'utilise :</strong> AROME, ARPEGE, le radar et les stations Météo-France voisines. Ces dernières sont récupérées depuis le 2 janvier 2027, mais ne servent pas encore.</p>
 
     <h3>En un coup d'œil</h3>
     <div style="overflow-x:auto"><table class="fiche">
@@ -127,6 +144,8 @@
       <tr><th>V1.2.2</th><td>80 à 200</td><td>toutes les heures</td><td>moyenne : V1.1.6, arbre boosté, réseau de neurones</td></tr>
       <tr><th>V1.2.2, pluie sur 24 h</th><td>28</td><td>les totaux de 24 h du passé (environ 30 000)</td><td>logistique, puis moyenne par cas</td></tr>
       <tr><th>V1.1.6, risque</th><td>28</td><td>les totaux de 24 h du passé (environ 30 000)</td><td>logistique</td></tr>
+      <tr><th>V1.3.1</th><td>22, et celles des METAR</td><td>toutes les heures</td><td>ridge, avec une pénalité plus forte pour les METAR ; logistique pour la pluie et le temps</td></tr>
+      <tr><th>V1.3.2</th><td>celles de la V1.2.2 et de la V1.3.1</td><td>dosage réglé sur 2026</td><td>V1.2.2 + part de l'apport des METAR</td></tr>
     </table></div>
     <p>Chaque version est détaillée ci-dessous : touche son nom pour l'ouvrir.</p>
     <details id="v1-1-1" class="version"><summary>V1.1.1 : la prévision du site</summary>
@@ -362,274 +381,7 @@
     <p><strong>Une limite.</strong> La V1.3.2 a besoin de la V1.2.2 : elle s'arrête avec elle.</p>
     <p>Détail : <a href="./essai-v1-3.html?version=v132">page de la V1.3.2</a>. Scripts : <code>scripts/forecast_v132.py</code>, <code>membres_v132.py</code> et <code>pi_v132.py</code>.</p>
     </details>
-    <details id="v1-jugement" class="version"><summary>Comment une version est jugée</summary>
-    <ul>
-      <li><strong>On rejoue 2026.</strong> Les 2 777 prévisions de l'année sont refaites une par une, chacune avec les seules données connues à son heure.</li>
-      <li><strong>Mêmes heures pour tous.</strong> Les versions sont comparées sur les mêmes prévisions et les mêmes observations.</li>
-      <li><strong>Choisir, puis vérifier.</strong> À partir de la V1.1.4, les réglages sont choisis sur janvier à juin, puis vérifiés sur juillet à décembre. Pour la V1.1.3, plusieurs façons de faire ont été essayées sur toute l'année : son gain peut être un peu optimiste.</li>
-      <li><strong>La fourchette à 95 %.</strong> On retire au sort des semaines entières, 1 000 fois. Si la fourchette du gain contient zéro, l'amélioration n'est pas prouvée.</li>
-      <li><strong>Le test en vrai.</strong> Seules de nouvelles prévisions confirment un gain : c'est le but de janvier 2027.</li>
-    </ul>
-    <p>Un réglage de la pénalité différent pour chaque échéance a aussi été testé : 0,2 % de gain sur la température, trop peu pour en faire une version.</p>
-    </details>
-
-    <h2 id="poids">Les poids</h2>
-    <p>Ce que chaque méthode a appris de la station. Pour la V1.1.1 et la V1.1.6, les poids sont réappris à chaque départ, et ces graphiques sont refaits une fois par jour. L'arbre boosté et le réseau de neurones de la V1.2.2 sont figés depuis le 1er janvier 2027.</p>
-    <div class="weights-bar">
-      <label>Paramètre prévu <select id="weights-variable"></select></label>
-      <div id="weights-method" class="choice" role="group" aria-label="Méthode"></div>
-    </div>
-    <h3 id="weights-families-title">Quels relevés comptent le plus ?</h3>
-    <figure id="weights-families"></figure>
-    <p id="weights-families-note"></p>
-    <div id="weights-detail">
-      <h3>Tous les poids</h3>
-      <p id="weights-read" class="weights-read">Touche une case pour lire son poids.</p>
-      <figure id="weights-table"></figure>
-      <p>Une ligne par variable, une colonne par échéance. <span style="color:#ff8c1a">Orange</span> : plus la variable est haute, plus la prévision monte. <span style="color:#4da3ff">Bleu</span> : plus elle est haute, plus la prévision baisse.</p>
-      <p><strong>Ne pas lire un poids seul.</strong> Les températures récentes se ressemblent, donc la régression peut donner un grand poids positif à l'une et un grand poids négatif à une autre : seule leur somme compte. C'est pour ça que le premier graphique les regroupe.</p>
-    </div>
-    <p id="weights-other" hidden></p>
-    <p id="weights-status"></p>
-
-    <h2 id="methodes">Les méthodes expliquées</h2>
-    <p>Les mots soulignés en pointillés, ici et dans les autres pages, mènent à ces explications.</p>
-    <h3>Pour prévoir</h3>
-    <details id="m-regression" class="version"><summary>Régression linéaire</summary>
-    <p><strong>En bref.</strong> Une somme : chaque relevé est multiplié par un poids, et on additionne.</p>
-    <p>Exemple inventé : température dans 6 h = 2 + 0,8 × température actuelle + 0,3 × évolution de la pression. Avec 10 °C et une pression en baisse de 2 hPa : 2 + 8 − 0,6 = 9,4 °C.</p>
-    <p>Les poids sont appris : on garde ceux qui se trompent le moins sur toutes les heures du passé.</p>
-    <p><strong>Force :</strong> simple, rapide, et on peut lire les poids. <strong>Faiblesse :</strong> l'effet est toujours proportionnel. Elle ne sait pas dire « seulement au-dessus de 85 % d'humidité ».</p>
-    <p>Utilisée par la V1.1.1 à la V1.1.6, avec la pénalité ridge.</p>
-    </details>
-    <details id="m-ridge" class="version"><summary>Régression ridge</summary>
-    <p><strong>En bref.</strong> Une régression linéaire à qui on interdit les poids trop grands.</p>
-    <p>Plusieurs relevés disent presque la même chose, comme la température de la dernière heure et celle d'avant. Une régression ordinaire peut alors donner +50 à l'une et −49 à l'autre : ça marche sur le passé, et mal le lendemain. La ridge ajoute une pénalité quand les poids grandissent. Ils restent plus petits et plus stables.</p>
-    <p>Le calcul complet est dans <a href="#ridge">La régression ridge en détail</a>.</p>
-    </details>
-    <details id="m-logistique" class="version"><summary>Régression logistique</summary>
-    <p><strong>En bref.</strong> Elle répond à une question par oui ou non, avec une probabilité : « pleut-il dans 3 h ? » → 27 %.</p>
-    <p>Elle fait la même somme pondérée que la régression linéaire, puis une courbe ramène le résultat entre 0 et 100 %.</p>
-<figure><svg viewBox="0 0 396 184" role="img" aria-label="Courbe logistique : une somme devient une probabilité"><g stroke="#3b4652"><line x1="30" x2="380" y1="150" y2="150"/><line x1="30" x2="380" y1="90" y2="90"/><line x1="30" x2="380" y1="30" y2="30"/></g><polyline points="30.0,149.7 37.3,149.6 44.6,149.5 51.9,149.4 59.2,149.2 66.5,149.0 73.8,148.7 81.0,148.3 88.3,147.8 95.6,147.2 102.9,146.5 110.2,145.5 117.5,144.3 124.8,142.8 132.1,140.9 139.4,138.6 146.7,135.7 154.0,132.2 161.2,128.1 168.5,123.3 175.8,117.7 183.1,111.5 190.4,104.7 197.7,97.5 205.0,90.0 212.3,82.5 219.6,75.3 226.9,68.5 234.2,62.3 241.5,56.7 248.8,51.9 256.0,47.8 263.3,44.3 270.6,41.4 277.9,39.1 285.2,37.2 292.5,35.7 299.8,34.5 307.1,33.5 314.4,32.8 321.7,32.2 329.0,31.7 336.2,31.3 343.5,31.0 350.8,30.8 358.1,30.6 365.4,30.5 372.7,30.4 380.0,30.3" fill="none" stroke="#8ecbff" stroke-width="2.5"/><g stroke="#ffd54f" stroke-dasharray="4 3"><line x1="175.83333333333334" x2="175.83333333333334" y1="150" y2="117.7"/><line x1="30" x2="175.83333333333334" y1="117.7" y2="117.7"/></g><circle cx="175.83333333333334" cy="117.7" r="4" fill="#ffd54f"/><g font-size="11" fill="#b7c0ca"><text x="2" y="154">0 %</text><text x="2" y="94">50 %</text><text x="0" y="26">100 %</text><text x="167.83333333333334" y="109.7" fill="#ffd54f" text-anchor="end">somme −1 : 27 %</text><g text-anchor="middle"><text x="88.33333333333333" y="166">−4</text><text x="205.0" y="166">0</text><text x="321.6666666666667" y="166">+4</text><text x="205" y="180">somme pondérée des relevés</text></g></g></svg><figcaption>La somme peut prendre n'importe quelle valeur ; la courbe la ramène entre 0 et 100 %.</figcaption></figure>
-    <p>Utilisée par la V1.1.6 pour la probabilité de pluie et les risques sur 24 h.</p>
-    </details>
-    <details id="m-arbre" class="version"><summary>Arbre boosté</summary>
-    <p><strong>En bref.</strong> Une suite de questions par oui ou non, et 300 arbres qui se corrigent l'un l'autre.</p>
-    <p>Un arbre de décision pose une question, puis une autre selon la réponse. Au bout, il y a une correction à apporter.</p>
-<figure><svg viewBox="0 0 396 200" role="img" aria-label="Arbre de décision à deux questions"><g stroke="#8a96a3"><path d="M198 42 L100 78 M198 42 L296 78 M100 116 L52 152 M100 116 L148 152 M296 116 L248 152 M296 116 L344 152" fill="none"/></g><g font-size="11.5" fill="#e6e6e6" text-anchor="middle"><rect x="86" y="6" width="224" height="32" rx="6" fill="#2f3842" stroke="#56606e"/><text x="198.0" y="27">La pression baisse de plus de 2 hPa ?</text><rect x="20" y="78" width="160" height="32" rx="6" fill="#2f3842" stroke="#56606e"/><text x="100.0" y="99">L'humidité dépasse 85 % ?</text><rect x="221" y="78" width="150" height="32" rx="6" fill="#2f3842" stroke="#56606e"/><text x="296.0" y="99">Est-il plus de 14 h ?</text><rect x="12" y="152" width="80" height="32" rx="6" fill="#1d4d7a" stroke="#56606e"/><text x="52.0" y="173">−1,2 °C</text><rect x="108" y="152" width="80" height="32" rx="6" fill="#1d4d7a" stroke="#56606e"/><text x="148.0" y="173">−0,4 °C</text><rect x="208" y="152" width="80" height="32" rx="6" fill="#1d4d7a" stroke="#56606e"/><text x="248.0" y="173">−0,8 °C</text><rect x="304" y="152" width="80" height="32" rx="6" fill="#7a3b1d" stroke="#56606e"/><text x="344.0" y="173">+2,1 °C</text><g fill="#9fb0c0"><text x="130" y="60">oui</text><text x="266" y="60">non</text><text x="62" y="134">oui</text><text x="138" y="134">non</text><text x="258" y="134">oui</text><text x="334" y="134">non</text></g></g></svg><figcaption>Un petit arbre inventé. Les vrais ont jusqu'à 31 réponses au bout, et 300 arbres se suivent.</figcaption></figure>
-    <p>Un seul arbre est grossier. On en fait donc un deuxième qui apprend les erreurs du premier, puis un troisième, et ainsi de suite : c'est le « boosting ». La prévision est la somme de toutes les corrections, chacune appliquée à 5 % seulement pour avancer prudemment.</p>
-    <p><strong>Force :</strong> il voit les seuils et les combinaisons (« humide, et pression en baisse »). <strong>Faiblesse :</strong> il ne prévoit pas de changement plus fort que ceux qu'il a appris, donc il rate les records.</p>
-    <p>Utilisé par la V1.2.2, avec l'outil LightGBM.</p>
-    </details>
-    <details id="m-reseau" class="version"><summary>Réseau de neurones</summary>
-    <p><strong>En bref.</strong> Beaucoup de petites sommes pondérées, mises les unes derrière les autres.</p>
-    <p>Un neurone fait une somme pondérée, puis laisse passer le résultat s'il est assez grand. Une première couche de neurones lit les relevés, une deuxième lit la première, et la sortie donne la prévision.</p>
-<figure><svg viewBox="0 0 396 190" role="img" aria-label="Réseau de neurones : relevés, deux couches, prévisions"><g stroke="#56606e" stroke-width=".7"><line x1="40" y1="40" x2="150" y2="30"/><line x1="40" y1="40" x2="150" y2="57"/><line x1="40" y1="40" x2="150" y2="84"/><line x1="40" y1="40" x2="150" y2="111"/><line x1="40" y1="40" x2="150" y2="138"/><line x1="40" y1="70" x2="150" y2="30"/><line x1="40" y1="70" x2="150" y2="57"/><line x1="40" y1="70" x2="150" y2="84"/><line x1="40" y1="70" x2="150" y2="111"/><line x1="40" y1="70" x2="150" y2="138"/><line x1="40" y1="100" x2="150" y2="30"/><line x1="40" y1="100" x2="150" y2="57"/><line x1="40" y1="100" x2="150" y2="84"/><line x1="40" y1="100" x2="150" y2="111"/><line x1="40" y1="100" x2="150" y2="138"/><line x1="40" y1="130" x2="150" y2="30"/><line x1="40" y1="130" x2="150" y2="57"/><line x1="40" y1="130" x2="150" y2="84"/><line x1="40" y1="130" x2="150" y2="111"/><line x1="40" y1="130" x2="150" y2="138"/><line x1="150" y1="30" x2="250" y2="30"/><line x1="150" y1="30" x2="250" y2="57"/><line x1="150" y1="30" x2="250" y2="84"/><line x1="150" y1="30" x2="250" y2="111"/><line x1="150" y1="30" x2="250" y2="138"/><line x1="150" y1="57" x2="250" y2="30"/><line x1="150" y1="57" x2="250" y2="57"/><line x1="150" y1="57" x2="250" y2="84"/><line x1="150" y1="57" x2="250" y2="111"/><line x1="150" y1="57" x2="250" y2="138"/><line x1="150" y1="84" x2="250" y2="30"/><line x1="150" y1="84" x2="250" y2="57"/><line x1="150" y1="84" x2="250" y2="84"/><line x1="150" y1="84" x2="250" y2="111"/><line x1="150" y1="84" x2="250" y2="138"/><line x1="150" y1="111" x2="250" y2="30"/><line x1="150" y1="111" x2="250" y2="57"/><line x1="150" y1="111" x2="250" y2="84"/><line x1="150" y1="111" x2="250" y2="111"/><line x1="150" y1="111" x2="250" y2="138"/><line x1="150" y1="138" x2="250" y2="30"/><line x1="150" y1="138" x2="250" y2="57"/><line x1="150" y1="138" x2="250" y2="84"/><line x1="150" y1="138" x2="250" y2="111"/><line x1="150" y1="138" x2="250" y2="138"/><line x1="250" y1="30" x2="350" y2="55"/><line x1="250" y1="30" x2="350" y2="85"/><line x1="250" y1="30" x2="350" y2="115"/><line x1="250" y1="57" x2="350" y2="55"/><line x1="250" y1="57" x2="350" y2="85"/><line x1="250" y1="57" x2="350" y2="115"/><line x1="250" y1="84" x2="350" y2="55"/><line x1="250" y1="84" x2="350" y2="85"/><line x1="250" y1="84" x2="350" y2="115"/><line x1="250" y1="111" x2="350" y2="55"/><line x1="250" y1="111" x2="350" y2="85"/><line x1="250" y1="111" x2="350" y2="115"/><line x1="250" y1="138" x2="350" y2="55"/><line x1="250" y1="138" x2="350" y2="85"/><line x1="250" y1="138" x2="350" y2="115"/></g><g fill="#8ecbff"><circle cx="40" cy="40" r="7"/><circle cx="40" cy="70" r="7"/><circle cx="40" cy="100" r="7"/><circle cx="40" cy="130" r="7"/><circle cx="150" cy="30" r="7"/><circle cx="150" cy="57" r="7"/><circle cx="150" cy="84" r="7"/><circle cx="150" cy="111" r="7"/><circle cx="150" cy="138" r="7"/><circle cx="250" cy="30" r="7"/><circle cx="250" cy="57" r="7"/><circle cx="250" cy="84" r="7"/><circle cx="250" cy="111" r="7"/><circle cx="250" cy="138" r="7"/><circle cx="350" cy="55" r="7"/><circle cx="350" cy="85" r="7"/><circle cx="350" cy="115" r="7"/></g><g font-size="11" fill="#cbd5df" text-anchor="middle"><text x="45" y="166">relevés des</text><text x="45" y="180">72 dernières h</text><text x="150" y="166">couche 1</text><text x="150" y="180">256 neurones</text><text x="250" y="166">couche 2</text><text x="250" y="180">256 neurones</text><text x="348" y="166">25 échéances</text><text x="348" y="180">× 5 paramètres</text></g></svg><figcaption>Chaque trait est un poids. Schéma simplifié : un vrai réseau a environ 192 000 poids.</figcaption></figure>
-    <p>Au début, les poids sont pris au hasard. Le réseau prévoit, on mesure son erreur, on corrige un peu chaque poids, et on recommence des milliers de fois. Comme le hasard du début compte, on en apprend 8 et on prend leur moyenne.</p>
-    <p><strong>Force :</strong> il trouve seul les combinaisons utiles et lit toute l'évolution des 72 dernières heures. <strong>Faiblesse :</strong> ses poids ne se lisent pas un par un, et il peut apprendre par cœur s'il y a peu de données.</p>
-    <p>Utilisé par la V1.2.2, avec l'outil PyTorch.</p>
-    </details>
-    <details id="m-moyenne" class="version"><summary>Moyenne de plusieurs méthodes</summary>
-    <p><strong>En bref.</strong> Trois avis valent mieux qu'un, s'ils ne se trompent pas au même moment.</p>
-    <p>Exemple inventé : il fera 10 °C. La régression dit 12, l'arbre 9 et le réseau 10. Leur moyenne est 10,3 : elle se trompe de 0,3 °C, alors que les méthodes se trompent de 2, 1 et 0 °C. Dans la V1.2.2, chacune compte pour un tiers.</p>
-    <p>Si les trois se trompent du même côté, la moyenne n'y peut rien.</p>
-    </details>
-    <h3>Pour décrire les données</h3>
-    <details id="m-correlation" class="version"><summary>Corrélation</summary>
-    <p><strong>En bref.</strong> Un nombre entre −1 et 1 qui dit si deux grandeurs varient ensemble.</p>
-    <p>Proche de 1 : elles montent ensemble. Proche de −1 : l'une monte quand l'autre baisse. Proche de 0 : pas de lien en ligne droite.</p>
-<figure><svg viewBox="0 0 396 184" role="img" aria-label="Trois nuages de points : corrélation forte, négative et faible"><rect x="4" y="32" width="124" height="116" fill="none" stroke="#3b4652"/><g fill="#8ecbff" opacity=".75"><circle cx="35" cy="122" r="2.4"/><circle cx="46" cy="112" r="2.4"/><circle cx="98" cy="60" r="2.4"/><circle cx="47" cy="103" r="2.4"/><circle cx="44" cy="111" r="2.4"/><circle cx="66" cy="88" r="2.4"/><circle cx="65" cy="91" r="2.4"/><circle cx="43" cy="108" r="2.4"/><circle cx="59" cy="96" r="2.4"/><circle cx="111" cy="46" r="2.4"/><circle cx="49" cy="106" r="2.4"/><circle cx="34" cy="117" r="2.4"/><circle cx="51" cy="100" r="2.4"/><circle cx="37" cy="117" r="2.4"/><circle cx="69" cy="86" r="2.4"/><circle cx="56" cy="101" r="2.4"/><circle cx="97" cy="62" r="2.4"/><circle cx="83" cy="76" r="2.4"/><circle cx="36" cy="117" r="2.4"/><circle cx="57" cy="102" r="2.4"/><circle cx="68" cy="79" r="2.4"/><circle cx="50" cy="106" r="2.4"/><circle cx="50" cy="106" r="2.4"/><circle cx="75" cy="81" r="2.4"/><circle cx="23" cy="127" r="2.4"/><circle cx="84" cy="76" r="2.4"/><circle cx="107" cy="57" r="2.4"/><circle cx="27" cy="128" r="2.4"/><circle cx="80" cy="77" r="2.4"/><circle cx="57" cy="99" r="2.4"/><circle cx="51" cy="104" r="2.4"/><circle cx="69" cy="79" r="2.4"/><circle cx="67" cy="89" r="2.4"/><circle cx="120" cy="45" r="2.4"/><circle cx="52" cy="100" r="2.4"/><circle cx="54" cy="101" r="2.4"/><circle cx="64" cy="93" r="2.4"/><circle cx="48" cy="110" r="2.4"/><circle cx="52" cy="104" r="2.4"/><circle cx="119" cy="38" r="2.4"/><circle cx="104" cy="50" r="2.4"/><circle cx="113" cy="43" r="2.4"/><circle cx="43" cy="109" r="2.4"/><circle cx="58" cy="100" r="2.4"/><circle cx="27" cy="127" r="2.4"/><circle cx="37" cy="117" r="2.4"/><circle cx="52" cy="107" r="2.4"/><circle cx="43" cy="112" r="2.4"/><circle cx="104" cy="60" r="2.4"/><circle cx="73" cy="77" r="2.4"/><circle cx="101" cy="59" r="2.4"/><circle cx="33" cy="124" r="2.4"/><circle cx="43" cy="113" r="2.4"/><circle cx="65" cy="91" r="2.4"/><circle cx="36" cy="120" r="2.4"/><circle cx="58" cy="96" r="2.4"/><circle cx="44" cy="111" r="2.4"/><circle cx="31" cy="122" r="2.4"/><circle cx="85" cy="68" r="2.4"/><circle cx="86" cy="75" r="2.4"/><circle cx="41" cy="115" r="2.4"/><circle cx="45" cy="108" r="2.4"/><circle cx="30" cy="125" r="2.4"/><circle cx="58" cy="95" r="2.4"/><circle cx="68" cy="80" r="2.4"/><circle cx="47" cy="108" r="2.4"/><circle cx="40" cy="116" r="2.4"/><circle cx="32" cy="123" r="2.4"/><circle cx="105" cy="59" r="2.4"/><circle cx="69" cy="88" r="2.4"/><circle cx="75" cy="89" r="2.4"/><circle cx="85" cy="74" r="2.4"/><circle cx="75" cy="82" r="2.4"/><circle cx="77" cy="82" r="2.4"/><circle cx="43" cy="112" r="2.4"/><circle cx="84" cy="71" r="2.4"/><circle cx="48" cy="108" r="2.4"/><circle cx="102" cy="51" r="2.4"/><circle cx="51" cy="110" r="2.4"/><circle cx="45" cy="111" r="2.4"/><circle cx="79" cy="78" r="2.4"/><circle cx="50" cy="105" r="2.4"/><circle cx="105" cy="60" r="2.4"/><circle cx="35" cy="115" r="2.4"/><circle cx="53" cy="102" r="2.4"/><circle cx="95" cy="65" r="2.4"/><circle cx="93" cy="56" r="2.4"/><circle cx="66" cy="82" r="2.4"/><circle cx="44" cy="111" r="2.4"/><circle cx="34" cy="119" r="2.4"/><circle cx="62" cy="95" r="2.4"/><circle cx="34" cy="121" r="2.4"/><circle cx="45" cy="110" r="2.4"/><circle cx="69" cy="87" r="2.4"/><circle cx="67" cy="93" r="2.4"/><circle cx="101" cy="62" r="2.4"/><circle cx="53" cy="104" r="2.4"/><circle cx="86" cy="69" r="2.4"/><circle cx="27" cy="125" r="2.4"/><circle cx="65" cy="92" r="2.4"/><circle cx="72" cy="84" r="2.4"/><circle cx="45" cy="110" r="2.4"/><circle cx="67" cy="96" r="2.4"/><circle cx="82" cy="72" r="2.4"/><circle cx="23" cy="131" r="2.4"/><circle cx="109" cy="50" r="2.4"/><circle cx="92" cy="65" r="2.4"/><circle cx="78" cy="80" r="2.4"/><circle cx="80" cy="78" r="2.4"/><circle cx="63" cy="94" r="2.4"/></g><g font-size="11" fill="#cbd5df" text-anchor="middle"><text x="66" y="22" font-size="13" font-weight="600" fill="#e6e6e6">Forte : 0,99</text><text x="66" y="164">température, et</text><text x="66" y="178">1 h plus tard</text></g><rect x="136" y="32" width="124" height="116" fill="none" stroke="#3b4652"/><g fill="#8ecbff" opacity=".75"><circle cx="162" cy="48" r="2.4"/><circle cx="174" cy="48" r="2.4"/><circle cx="230" cy="108" r="2.4"/><circle cx="185" cy="48" r="2.4"/><circle cx="176" cy="46" r="2.4"/><circle cx="198" cy="62" r="2.4"/><circle cx="197" cy="44" r="2.4"/><circle cx="175" cy="53" r="2.4"/><circle cx="192" cy="54" r="2.4"/><circle cx="246" cy="107" r="2.4"/><circle cx="181" cy="53" r="2.4"/><circle cx="166" cy="50" r="2.4"/><circle cx="195" cy="51" r="2.4"/><circle cx="169" cy="47" r="2.4"/><circle cx="201" cy="56" r="2.4"/><circle cx="187" cy="62" r="2.4"/><circle cx="229" cy="129" r="2.4"/><circle cx="213" cy="107" r="2.4"/><circle cx="168" cy="47" r="2.4"/><circle cx="175" cy="54" r="2.4"/><circle cx="200" cy="78" r="2.4"/><circle cx="182" cy="40" r="2.4"/><circle cx="181" cy="63" r="2.4"/><circle cx="207" cy="54" r="2.4"/><circle cx="158" cy="40" r="2.4"/><circle cx="213" cy="82" r="2.4"/><circle cx="230" cy="90" r="2.4"/><circle cx="157" cy="48" r="2.4"/><circle cx="207" cy="110" r="2.4"/><circle cx="188" cy="80" r="2.4"/><circle cx="182" cy="43" r="2.4"/><circle cx="213" cy="78" r="2.4"/><circle cx="199" cy="56" r="2.4"/><circle cx="252" cy="142" r="2.4"/><circle cx="184" cy="64" r="2.4"/><circle cx="186" cy="59" r="2.4"/><circle cx="193" cy="55" r="2.4"/><circle cx="180" cy="80" r="2.4"/><circle cx="184" cy="55" r="2.4"/><circle cx="254" cy="127" r="2.4"/><circle cx="242" cy="110" r="2.4"/><circle cx="251" cy="129" r="2.4"/><circle cx="177" cy="54" r="2.4"/><circle cx="185" cy="47" r="2.4"/><circle cx="159" cy="38" r="2.4"/><circle cx="169" cy="39" r="2.4"/><circle cx="184" cy="77" r="2.4"/><circle cx="171" cy="64" r="2.4"/><circle cx="236" cy="107" r="2.4"/><circle cx="205" cy="83" r="2.4"/><circle cx="233" cy="115" r="2.4"/><circle cx="159" cy="52" r="2.4"/><circle cx="175" cy="47" r="2.4"/><circle cx="196" cy="67" r="2.4"/><circle cx="168" cy="53" r="2.4"/><circle cx="190" cy="54" r="2.4"/><circle cx="175" cy="46" r="2.4"/><circle cx="163" cy="49" r="2.4"/><circle cx="209" cy="68" r="2.4"/><circle cx="218" cy="81" r="2.4"/><circle cx="170" cy="50" r="2.4"/><circle cx="180" cy="44" r="2.4"/><circle cx="161" cy="46" r="2.4"/><circle cx="190" cy="49" r="2.4"/><circle cx="217" cy="100" r="2.4"/><circle cx="179" cy="46" r="2.4"/><circle cx="172" cy="46" r="2.4"/><circle cx="164" cy="46" r="2.4"/><circle cx="231" cy="118" r="2.4"/><circle cx="202" cy="65" r="2.4"/><circle cx="210" cy="96" r="2.4"/><circle cx="217" cy="78" r="2.4"/><circle cx="206" cy="50" r="2.4"/><circle cx="209" cy="73" r="2.4"/><circle cx="175" cy="43" r="2.4"/><circle cx="218" cy="122" r="2.4"/><circle cx="178" cy="46" r="2.4"/><circle cx="247" cy="126" r="2.4"/><circle cx="183" cy="86" r="2.4"/><circle cx="177" cy="65" r="2.4"/><circle cx="211" cy="63" r="2.4"/><circle cx="182" cy="48" r="2.4"/><circle cx="231" cy="116" r="2.4"/><circle cx="171" cy="39" r="2.4"/><circle cx="185" cy="61" r="2.4"/><circle cx="215" cy="74" r="2.4"/><circle cx="235" cy="100" r="2.4"/><circle cx="198" cy="75" r="2.4"/><circle cx="176" cy="47" r="2.4"/><circle cx="167" cy="66" r="2.4"/><circle cx="192" cy="44" r="2.4"/><circle cx="164" cy="78" r="2.4"/><circle cx="176" cy="53" r="2.4"/><circle cx="201" cy="59" r="2.4"/><circle cx="192" cy="53" r="2.4"/><circle cx="233" cy="108" r="2.4"/><circle cx="184" cy="48" r="2.4"/><circle cx="218" cy="70" r="2.4"/><circle cx="160" cy="40" r="2.4"/><circle cx="197" cy="90" r="2.4"/><circle cx="204" cy="69" r="2.4"/><circle cx="177" cy="52" r="2.4"/><circle cx="192" cy="69" r="2.4"/><circle cx="214" cy="83" r="2.4"/><circle cx="154" cy="46" r="2.4"/><circle cx="241" cy="117" r="2.4"/><circle cx="224" cy="95" r="2.4"/><circle cx="209" cy="57" r="2.4"/><circle cx="212" cy="76" r="2.4"/><circle cx="195" cy="60" r="2.4"/></g><g font-size="11" fill="#cbd5df" text-anchor="middle"><text x="198" y="22" font-size="13" font-weight="600" fill="#e6e6e6">Négative : −0,78</text><text x="198" y="164">température</text><text x="198" y="178">et humidité</text></g><rect x="268" y="32" width="124" height="116" fill="none" stroke="#3b4652"/><g fill="#8ecbff" opacity=".75"><circle cx="307" cy="96" r="2.4"/><circle cx="281" cy="61" r="2.4"/><circle cx="316" cy="75" r="2.4"/><circle cx="315" cy="76" r="2.4"/><circle cx="303" cy="79" r="2.4"/><circle cx="333" cy="85" r="2.4"/><circle cx="285" cy="76" r="2.4"/><circle cx="299" cy="61" r="2.4"/><circle cx="329" cy="93" r="2.4"/><circle cx="305" cy="81" r="2.4"/><circle cx="360" cy="75" r="2.4"/><circle cx="291" cy="70" r="2.4"/><circle cx="307" cy="75" r="2.4"/><circle cx="321" cy="74" r="2.4"/><circle cx="285" cy="77" r="2.4"/><circle cx="279" cy="81" r="2.4"/><circle cx="307" cy="80" r="2.4"/><circle cx="300" cy="86" r="2.4"/><circle cx="303" cy="85" r="2.4"/><circle cx="306" cy="78" r="2.4"/><circle cx="308" cy="76" r="2.4"/><circle cx="305" cy="92" r="2.4"/><circle cx="383" cy="107" r="2.4"/><circle cx="284" cy="92" r="2.4"/><circle cx="287" cy="50" r="2.4"/><circle cx="287" cy="73" r="2.4"/><circle cx="305" cy="82" r="2.4"/><circle cx="284" cy="69" r="2.4"/><circle cx="298" cy="78" r="2.4"/><circle cx="303" cy="83" r="2.4"/><circle cx="294" cy="74" r="2.4"/><circle cx="298" cy="101" r="2.4"/><circle cx="277" cy="95" r="2.4"/><circle cx="312" cy="100" r="2.4"/><circle cx="339" cy="79" r="2.4"/><circle cx="332" cy="85" r="2.4"/><circle cx="309" cy="92" r="2.4"/><circle cx="296" cy="77" r="2.4"/><circle cx="360" cy="81" r="2.4"/><circle cx="303" cy="78" r="2.4"/><circle cx="287" cy="74" r="2.4"/><circle cx="325" cy="88" r="2.4"/><circle cx="327" cy="74" r="2.4"/><circle cx="309" cy="74" r="2.4"/><circle cx="320" cy="68" r="2.4"/><circle cx="305" cy="53" r="2.4"/><circle cx="332" cy="77" r="2.4"/><circle cx="303" cy="117" r="2.4"/><circle cx="277" cy="92" r="2.4"/><circle cx="289" cy="87" r="2.4"/><circle cx="331" cy="90" r="2.4"/><circle cx="327" cy="100" r="2.4"/><circle cx="307" cy="71" r="2.4"/><circle cx="300" cy="93" r="2.4"/><circle cx="291" cy="110" r="2.4"/><circle cx="280" cy="69" r="2.4"/><circle cx="278" cy="82" r="2.4"/><circle cx="312" cy="82" r="2.4"/><circle cx="303" cy="98" r="2.4"/><circle cx="325" cy="90" r="2.4"/><circle cx="305" cy="91" r="2.4"/><circle cx="286" cy="81" r="2.4"/><circle cx="279" cy="57" r="2.4"/><circle cx="281" cy="84" r="2.4"/><circle cx="305" cy="82" r="2.4"/><circle cx="303" cy="71" r="2.4"/><circle cx="328" cy="42" r="2.4"/><circle cx="307" cy="67" r="2.4"/><circle cx="278" cy="83" r="2.4"/><circle cx="282" cy="63" r="2.4"/><circle cx="275" cy="76" r="2.4"/><circle cx="286" cy="88" r="2.4"/><circle cx="294" cy="81" r="2.4"/><circle cx="312" cy="78" r="2.4"/><circle cx="303" cy="40" r="2.4"/><circle cx="310" cy="70" r="2.4"/><circle cx="306" cy="58" r="2.4"/><circle cx="311" cy="75" r="2.4"/><circle cx="299" cy="75" r="2.4"/><circle cx="296" cy="75" r="2.4"/><circle cx="278" cy="81" r="2.4"/><circle cx="303" cy="99" r="2.4"/><circle cx="277" cy="85" r="2.4"/><circle cx="325" cy="95" r="2.4"/><circle cx="314" cy="58" r="2.4"/><circle cx="304" cy="66" r="2.4"/><circle cx="284" cy="76" r="2.4"/><circle cx="311" cy="96" r="2.4"/><circle cx="362" cy="95" r="2.4"/><circle cx="298" cy="93" r="2.4"/><circle cx="307" cy="85" r="2.4"/><circle cx="310" cy="66" r="2.4"/><circle cx="298" cy="47" r="2.4"/><circle cx="290" cy="72" r="2.4"/><circle cx="323" cy="79" r="2.4"/><circle cx="286" cy="94" r="2.4"/><circle cx="305" cy="94" r="2.4"/><circle cx="308" cy="94" r="2.4"/><circle cx="289" cy="55" r="2.4"/><circle cx="318" cy="101" r="2.4"/><circle cx="304" cy="64" r="2.4"/><circle cx="286" cy="44" r="2.4"/><circle cx="312" cy="68" r="2.4"/><circle cx="280" cy="78" r="2.4"/><circle cx="297" cy="50" r="2.4"/><circle cx="286" cy="74" r="2.4"/><circle cx="282" cy="78" r="2.4"/><circle cx="277" cy="82" r="2.4"/><circle cx="309" cy="70" r="2.4"/><circle cx="293" cy="72" r="2.4"/></g><g font-size="11" fill="#cbd5df" text-anchor="middle"><text x="330" y="22" font-size="13" font-weight="600" fill="#e6e6e6">Faible : −0,07</text><text x="330" y="164">vent</text><text x="330" y="178">et pression</text></g></svg><figcaption>Relevés de la station, 110 heures tirées au hasard. La corrélation est calculée sur toutes les heures depuis juin 2023.</figcaption></figure>
-    <p>Autre exemple, à la station : la température et celle du lendemain à la même heure ont une corrélation de 0,92. C'est surtout l'effet des saisons.</p>
-    <p><strong>Attention :</strong> une corrélation ne dit pas que l'une cause l'autre. Elle ne voit pas non plus un décalage constant : une station toujours 3 °C trop chaude garde une corrélation de 1.</p>
-    <p>Utilisée dans Capteurs, pour voir si la station suit toujours AROME, et dans Scores.</p>
-    </details>
-    <details id="m-ecart-type" class="version"><summary>Écart-type</summary>
-    <p><strong>En bref.</strong> L'écart habituel autour de la moyenne.</p>
-    <p>À la station, la température moyenne est de 15,5 °C et l'écart-type de 8,1 °C : environ deux heures sur trois sont entre 7 et 24 °C.</p>
-    <p>Il sert à mettre des hPa, des mm et des °C à la même échelle avant d'apprendre les poids.</p>
-    </details>
-    <details id="m-quantile" class="version"><summary>Quantile et médiane</summary>
-    <p><strong>En bref.</strong> On range les valeurs de la plus petite à la plus grande, et on regarde celle qui est à un certain rang.</p>
-    <p>La médiane est celle du milieu : la moitié des valeurs est en dessous. Le quantile à 10 % laisse 10 % des valeurs en dessous. Entre les quantiles à 10 et 90 %, il y a 8 cas sur 10.</p>
-    <p>Les 25 scénarios de mes versions sont des quantiles de leurs erreurs passées.</p>
-    </details>
-    <details id="m-schaake" class="version"><summary>Schaake shuffle</summary>
-    <p><strong>En bref.</strong> Une façon de ranger les 25 scénarios pour que chacun ressemble à une vraie journée.</p>
-    <p>À chaque heure, on a 25 températures possibles. Les relier au hasard donnerait des courbes en dents de scie. On regarde donc 25 vraies prévisions passées : si l'une s'est trompée vers le froid à 9 h et encore à 10 h, le scénario qui la suit est froid à 9 h et à 10 h.</p>
-    </details>
-    <h3>Pour juger une prévision</h3>
-    <details id="m-erreurs" class="version"><summary>RMSE, MAE et biais</summary>
-    <p><strong>En bref.</strong> Trois façons de résumer les erreurs.</p>
-    <p>Exemple inventé, trois erreurs : +1, −1 et +3 °C.</p>
-    <p><strong>Biais</strong>, la moyenne avec les signes : +1 °C. La prévision est trop chaude en moyenne.<br><strong>MAE</strong>, la moyenne sans les signes : 1,7 °C.<br><strong>RMSE</strong> : on met les erreurs au carré, on fait la moyenne, puis la racine : 1,9 °C. Les grosses erreurs y comptent plus.</p>
-    </details>
-    <details id="m-persistance" class="version"><summary>Persistance</summary>
-    <p><strong>En bref.</strong> La prévision la plus simple : « il fera comme maintenant », ou comme hier à la même heure.</p>
-    <p>Elle sert de point de comparaison. Une méthode qui ne fait pas mieux n'apporte rien.</p>
-    </details>
-    <details id="m-brier" class="version"><summary>Score de Brier</summary>
-    <p><strong>En bref.</strong> L'erreur d'une probabilité.</p>
-    <p>On annonce 70 % de pluie. S'il pleut, l'erreur est (0,7 − 1)² = 0,09. S'il ne pleut pas, (0,7 − 0)² = 0,49. On fait la moyenne sur toutes les prévisions. 0 serait parfait.</p>
-    </details>
-    <details id="m-crps" class="version"><summary>CRPS</summary>
-    <p><strong>En bref.</strong> L'erreur d'un ensemble de scénarios, dans l'unité du paramètre.</p>
-    <p>Il compare les 25 scénarios à ce qui a été observé. Il est petit si les scénarios sont proches de la réalité et pas inutilement dispersés. Avec un seul scénario, c'est simplement l'écart entre prévu et observé.</p>
-    </details>
-    <details id="m-bootstrap" class="version"><summary>Fourchette à 95 % (bootstrap)</summary>
-    <p><strong>En bref.</strong> Elle dit si un gain est réel ou peut venir du hasard.</p>
-    <p>On tire au sort des semaines de l'année, certaines plusieurs fois et d'autres jamais, et on refait le calcul du gain. Après 1 000 tirages, on garde la zone où tombent 95 % des résultats. Exemple : +3 % (+2 à +4) est un vrai gain ; +1 % (−1 à +2) ne prouve rien, car zéro est dans la fourchette.</p>
-    </details>
-
-    <h2 id="maj">Mises à jour</h2>
-    <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
-    <h3>02/01/2027</h3>
-    <ul>
-      <li>Données : 17 stations Météo-France à moins de 50 km sont enregistrées toutes les 6 minutes, pour de futurs essais ; aucune prévision ne les utilise encore</li>
-      <li>Scores : page <a href="./jours.html">Jour par jour</a>, le prévu et l'observé de chaque journée et de chaque mois, pour les trois versions, AROME et ARPEGE</li>
-      <li>Prévisions de 3, 9, 15 et 21 h supprimées, et scores recalculés sur les départs de 0, 6, 12 et 18 h. Les essais sur 2026 rejouée gardent leurs 8 départs par jour</li>
-      <li>Prévisions sur 24 h à 0, 6, 12 et 18 h, au lieu de toutes les 3 h ; entre deux départs, les prévisions immédiates prennent le relais</li>
-      <li>PI V1.1.6 et V1.2.2 : les deux chaînes en double font aussi une prévision immédiate, comparée à la PI V1.1.1 dans Double</li>
-      <li>PI V1.1.1 : ma prévision immédiate, avec la méthode de la V1.1.1. Un départ par heure, 6 h, toutes les 15 min ; dans Détail, partout où il y a AROME-PI</li>
-      <li>Version en oper et versions en double, affichées en haut des pages de prévision et de scores</li>
-    </ul>
-    <h3>01/01/2027</h3>
-    <ul>
-      <li>V1.2.2 en double à la place de la V1.2.1, avec sa quantité de pluie, dans Résumé, Détail et Double</li>
-      <li>Méthode : les poids de chaque méthode, et les mots techniques expliqués, avec un lien là où ils sont utilisés</li>
-      <li>V1.2.1 : 25 scénarios, dans Résumé et Détail, comparés à ceux de la V1.1.1 et de la V1.1.6 dans Essais et Double</li>
-      <li>V1.2.2 : quantité de pluie sur 24 h à partir des risques, dans Essais</li>
-      <li>Prévision : la V1.2.1 dans Résumé et Détail</li>
-      <li>Double : la V1.2.1 devient la 2e chaîne, jusqu'au 31 janvier à 21 h</li>
-      <li>V1.2.1 : moyenne de trois méthodes, dans Essais</li>
-      <li>Résumé : plus court, pluie de la V1.1.6 en mm, fourchettes sur les 25 membres ; vigilance en tête à partir de l'orange</li>
-      <li>Détail : bien moins de fichiers à charger</li>
-      <li>Capteurs à vérifier : bandeau d'une ligne</li>
-      <li>Records : journée en cours et cumul de pluie provisoire du mois et de l'année</li>
-      <li>V1.1.7 réunie avec la V1.1.6 : même calcul, un seul nom</li>
-      <li>Scores : trois onglets, Oper, Double et Essais</li>
-      <li>Détail : mêmes boutons de source que dans Résumé, et boîtes à moustaches toutes les 3 h</li>
-      <li>Résumé : une source de membres à la fois, fourchettes, un carré par membre pour la pluie, risques par période, accord entre les sources</li>
-      <li>V1.1.6 : 25 scénarios de toutes les variables, dans Résumé et Détail, comparés à ceux de la V1.1.1 sur 2026 et en janvier 2027</li>
-      <li>Méthode : explication détaillée de chaque version</li>
-      <li>Versions renommées : V1.1.1 à V1.1.6</li>
-      <li>V1.1.6 : risque de pluie sur 24 h dans le Résumé</li>
-      <li>Essais V1.1.2 à V1.1.6, puis V1.1.6 en parallèle de la V1.1.1 pendant un mois</li>
-      <li>Scores des essais par mois et par saison, taux d'occurrence</li>
-      <li>Prévisions en cours dans les scores (étoile *)</li>
-      <li>Rafales de PE-AROME</li>
-      <li>Scénarios dans l'évolution du Résumé, et observations sur la page Résumé</li>
-      <li>Vigilance de Météo-France et sa page</li>
-      <li>Page Records et alerte quand un record est battu</li>
-      <li>Piles et signal des capteurs</li>
-      <li>Graphiques agrandissables</li>
-    </ul>
-    <h3>31/12/2026</h3>
-    <ul>
-      <li>V1.1.1 : marge d'erreur et 25 scénarios</li>
-      <li>Année 2026 reconstituée</li>
-      <li>AROME, ARPEGE, PE-AROME, AROME-PI et nuages</li>
-      <li>Page Résumé</li>
-      <li>Scores par mois, saison, année et réseau</li>
-      <li>Matrices</li>
-      <li>Une prévision à 3 jours a été essayée, puis retirée le jour même</li>
-      <li>Contrôle des capteurs face à AROME</li>
-      <li>Alerte de données en retard</li>
-      <li>Heure de Paris partout</li>
-    </ul>
-    <h3>28/12/2026</h3>
-    <ul>
-      <li>Départs toutes les 3 h, de H à H+24 h</li>
-      <li>Rafales et direction du vent</li>
-      <li>Pages Scores et Méthode</li>
-    </ul>
-    <h3>27/12/2026</h3>
-    <ul>
-      <li>Première prévision (le lendemain), puis prévision heure par heure sur 24 h</li>
-      <li>Rose des vents, seuils, température ressentie, période au choix</li>
-    </ul>
-    <h3>16/12/2026</h3>
-    <ul>
-      <li>Archives remises au même format, menu du site, extrêmes avec leur heure</li>
-    </ul>
-    </details>
-
-    <h2 id="observations">La page Observations</h2>
-    <p>Pour une journée, le vent est affiché par tranches de 30 min : moyenne du vent et rafale maximale. Pour un mois ou une année, la température et la pluie sont comparées aux <strong>autres années de la station</strong> (depuis juin 2023). La température de référence d'un jour est la moyenne des autres années, à 7 jours près. Avec si peu d'années, c'est un repère, pas une normale climatique. Les bilans des journées terminées sont dans <code>data/journaliers.csv</code> (<code>scripts/bilans.py</code>), mis à jour avec les relevés. La page <a href="./records.html">Records</a> en tire les extrêmes de chaque paramètre, par mois et par année ; la journée en cours n'y est pas encore.</p>
-    <p>Un bandeau signale un <strong>record battu</strong>, violet pour un record de la station, vert pour un record du mois, dès la journée en cours pour les valeurs extrêmes, et le lendemain pour ce qui demande une journée complète. Un record de la station y reste deux jours, un record du mois (le meilleur de tous les mois de janvier, par exemple) une journée. Une égalité ne compte pas.</p>
-    <p>Le graphique <strong>Vent faible</strong> (au-delà d'une journée) compare la part des relevés à 0 ou 1 km/h, en barres, et la part des heures où AROME prévoit moins de 5 km/h, en points. Les deux ne sont pas égales, car les seuils et les lieux diffèrent, mais elles doivent monter ensemble. Au-delà de deux mois, chaque barre couvre une semaine.</p>
-
-    <h2 id="resume-page">La page Résumé</h2>
-    <p>Elle couvre les 24 h qui suivent l'heure actuelle. Le <strong>pictogramme</strong>, la pluie et le vent viennent du dernier réseau AROME archivé : le ciel est choisi d'après la couverture nuageuse, et la pluie s'affiche à partir de 0,1 mm dans l'heure (faible sous 1 mm, forte à partir de 4 mm). Avec un ciel qui n'est pas couvert, on parle d'averse. La pluie de la V1.1.1 est ajoutée en orange, avec son total. L'orage et le brouillard suivent le code de temps d'Open-Meteo, la neige sa quantité prévue.</p>
-    <p>Les <strong>périodes</strong> vont de 22 h à 6 h (nuit), 6 à 12 h, 12 à 18 h et 18 à 22 h. Le pictogramme est celui de l'heure la plus pluvieuse s'il pleut assez, sinon le temps le plus fréquent. Le risque de pluie est le plus fort des tranches de 3 h de la période. En <strong>orange</strong>, les valeurs de la V1.1.1 : elle part toutes les 3 h et ne couvre donc pas toujours la dernière période en entier ; l'heure de fin est alors indiquée. Son risque de pluie suit la même règle que celui de PE-AROME (part des 25 scénarios avec au moins 0,2 mm en 3 h, la plus forte de la période) ; dans la bande heure par heure, c'est la part des scénarios avec au moins 0,1 mm dans l'heure. Elle ne prévoit pas les nuages, donc pas de pictogramme.</p>
-    <p>Les <strong>observations</strong> sont en blanc : le dernier relevé en haut de la page, puis les 6 dernières heures dans « Heure par heure » et dans « Évolution ». Pour ces heures, la prévision est celle du dernier réseau ; pour celles d'avant son départ, un réseau parti 6 h plus tôt.</p>
-    <p><strong>Sources d'accord ou non</strong>, en haut de page : on compare la V1.1.6, la V1.1.1 et PE-AROME sur les heures que toutes couvrent. Pluie (0,2 mm ou plus) : d'accord si les trois risques dépassent 75 % ou restent sous 25 % ; hésitation si l'écart entre eux ne dépasse pas 25 points ; désaccord au-delà. Minimum et maximum : d'accord si les médianes sont à 2 °C près, désaccord à partir de 3 °C. Ces limites sont choisies à la main. Être d'accord ne veut pas dire avoir raison : la V1.1.6 et la V1.1.1 utilisent les mêmes relevés, donc elles peuvent se tromper ensemble. Le vent n'est pas comparé : PE-AROME le prévoit en terrain dégagé, et la station est abritée.</p>
-    <p><strong>Les 25 membres</strong> sont affichés une source à la fois : V1.1.6, V1.1.1 ou PE-AROME. Le choix est gardé sur l'appareil. Les grands chiffres vont du membre le plus bas au plus haut, puis viennent la médiane, la pluie prévue par la version et la valeur d'AROME. Pour la pluie, un carré par membre, selon son total. Les totaux, minimums et maximums portent sur les heures restantes de la prévision, pas sur la journée climatologique. PE-AROME ne donne la température que toutes les 3 h, donc un minimum ou un maximum bref peut lui échapper.</p>
-    <p>Dans <strong>Évolution</strong>, le dégradé montre les 25 membres de la source choisie. De la bande la plus pâle à la plus foncée : tous, puis 80 %, 60 %, 40 % et 20 % d'entre eux. Les autres sources sont en tirets fins. Pour la pluie, c'est l'intensité moyenne de chaque tranche de 3 h, avec un trait pour la médiane ; pour la direction, un trait par membre.</p>
-    <p>Les <strong>risques par période</strong> sont la part des membres qui dépassent le seuil au moins une fois dans la période, ou par leur total pour la pluie. Une tranche de 3 h de PE-AROME compte dans la période qui contient son milieu. Les lignes 30 et 35 °C n'apparaissent que si un membre les atteint. Les probabilités de PE-AROME n'ont pas encore été vérifiées avec la station.</p>
-
-    <h2 id="vigilance-couleurs">La vigilance</h2>
-    <p>Les couleurs sont celles de la <strong>vigilance officielle de Météo-France</strong> pour la Haute-Garonne, lues dans l'archive publique de <a href="https://www.data.gouv.fr/datasets/vigilance-meteorologique/">data.gouv.fr</a>. Une nouvelle carte est cherchée à chaque mise à jour des relevés. Elles ne viennent ni des mesures de la station, ni de la V1.1.1, et valent pour <strong>tout le département</strong> : la station peut ne rien mesurer de particulier un jour orange.</p>
-    <p>Pour le passé, la couleur d'une heure est celle de la dernière carte publiée avant cette heure, et la couleur d'un jour est la plus forte de ses 24 h. Gris : aucune carte, car le jour est à venir ou absent de l'archive. Chaque <strong>phénomène</strong> a sa propre couleur : vent, pluie-inondation, orages, neige-verglas, canicule, grand froid. Dans Observations, pour un mois ou une année, des boutons permettent d'en choisir un. La page <a href="./vigilances.html">Vigilances</a> liste tous les jours concernés ; toucher une case montre les relevés de la journée et ce que prévoyaient la V1.1.1 (depuis janvier 2026), AROME et ARPEGE (depuis fin 2023). Jusqu'au 26 novembre 2026, AROME et ARPEGE sont une suite de prévisions à très courte échéance, donc plus faciles ; ensuite, c'est la prévision disponible à 0 h. Les crues et les avalanches ne sont pas affichées : la station ne les mesure pas. Si la dernière carte a plus de 20 h, la page affiche « Vigilance indisponible » plutôt qu'une couleur périmée. Pour un danger, seul le site <a href="https://vigilance.meteofrance.fr/fr/haute-garonne">vigilance.meteofrance.fr</a> fait foi.</p>
-
-    <h2 id="alerte-donnees">Le bandeau « Données en retard »</h2>
-    <p>Il apparaît sous le menu quand une source n'arrive plus. L'âge maximal accepté tient compte des délais normaux : station 1 h, V1.1.1 7 h 30, mes PI 4 h, AROME-PI 5 h, AROME 13 h, PE-AROME 17 h, ARPEGE 18 h après l'heure du dernier relevé ou du dernier départ.</p>
-
-    <h2 id="controle-capteurs">Contrôle des capteurs : ruptures et pertes d'accord</h2>
-    <p><strong>L'idée.</strong> Une station seule ne peut pas savoir si elle se dérègle : un vent qui faiblit peut venir du temps comme du capteur. On la compare donc à AROME, qui voit le même temps. Un écart avec AROME est normal (jardin abrité, relief, bâtiments) ; ce qui est suspect, c'est que <strong>cet écart change</strong>. Chaque nuit, <code>scripts/controle.py</code> vérifie les sept paramètres sur les journées terminées, avec deux tests, plus quelques contrôles ciblés.</p>
-
-    <h3>1. La rupture : l'écart change d'un coup</h3>
-    <ol>
-      <li><strong>L'habitude.</strong> Sur 90 jours de passé, une droite relie la station au modèle, heure par heure : elle dit ce que la station mesure d'habitude quand AROME donne une valeur.</li>
-      <li><strong>L'écart.</strong> Sur les 14 derniers jours, on compare chaque mesure à cette valeur attendue, puis on prend la moyenne. Deux semaines suffisent à gommer les erreurs d'un jour du modèle.</li>
-      <li><strong>Le seuil.</strong> Au-delà, l'alerte part (tableau ci-dessous).</li>
-      <li><strong>La date.</strong> L'alerte arrive une à deux semaines après la rupture. Pour retrouver le jour, on additionne au fil des jours les écarts à leur moyenne : cette somme descend tant qu'ils sont en dessous, puis remonte (ou l'inverse), et son point extrême marque le changement.</li>
-    </ol>
-    <p>Exemple : la station mesure d'habitude 0,3 °C de plus qu'AROME. Si l'écart passe à 2,3 °C parce que l'abri prend le soleil, l'écart par rapport à l'habitude vaut +2 °C, au-dessus du seuil de 1,2 °C : rupture.</p>
-    <p>Pour la <strong>direction</strong>, on suit l'angle moyen entre la girouette et AROME, quand le vent dépasse 8 km/h dans AROME : l'alerte part si cet angle tourne de 60°. Pour la <strong>pluie</strong>, trop irrégulière, on compare les cumuls de 30 jours : l'alerte part si la station mesure moins du quart, ou plus du triple, de la pluie des modèles, avec au moins 20 mm. La date de la rupture n'est alors pas estimée.</p>
-
-    <h3>2. La perte d'accord : la station ne suit plus</h3>
-    <p>Un capteur bloqué ou qui dérive lentement ne fait pas de saut. On calcule donc la corrélation heure par heure entre la station et le modèle sur 30 jours : 1 si elles varient ensemble, 0 si elles n'ont plus de lien. L'alerte part sous un minimum propre à chaque paramètre.</p>
-
-    <table>
-      <tr><th>Paramètre</th><th>Rupture à partir de</th><th>Corrélation minimale</th></tr>
-      <tr><td>Température</td><td>1,2 °C</td><td>0,8</td></tr>
-      <tr><td>Température de l'après-midi (13 à 18 h)</td><td>0,95 °C</td><td>—</td></tr>
-      <tr><td>Température de la nuit (0 à 6 h)</td><td>0,8 °C</td><td>—</td></tr>
-      <tr><td>Humidité</td><td>6 %</td><td>0,5</td></tr>
-      <tr><td>Pression</td><td>1,3 hPa</td><td>0,95</td></tr>
-      <tr><td>Vent moyen</td><td>2,5 km/h</td><td>0,2</td></tr>
-      <tr><td>Rafales</td><td>6 km/h</td><td>0,35</td></tr>
-      <tr><td>Direction</td><td>60°</td><td>—</td></tr>
-      <tr><td>Pluie</td><td>moins de ¼ ou plus de 3 fois</td><td>—</td></tr>
-    </table>
-
-    <h3>3. Des contrôles plus fins</h3>
-    <p><strong>Après-midi et nuit.</strong> Un abri mal protégé chauffe au soleil quelques heures par jour : en moyenne sur 24 h, on ne le voit presque pas. La température est donc aussi contrôlée séparément de 13 à 18 h et de 0 à 6 h, avec le même test de rupture. Depuis avril 2024, celui de l'après-midi ne s'est déclenché que fin mars et fin juin 2026, l'année du changement d'abri.</p>
-    <p><strong>Vent faible.</strong> Un anémomètre à ultrasons déréglé indique du vent même quand il n'y en a pas. L'alerte part si moins de 1 % des relevés de 30 jours sont à 0 ou 1 km/h, alors qu'AROME et ARPEGE voient chacun au moins 15 heures sous 5 km/h.</p>
-
-    <p><strong>Air saturé.</strong> Un capteur d'humidité qui vieillit peut ne plus monter assez haut. On regarde ce qu'il mesure aux heures où AROME puis ARPEGE prévoient au moins 95 %. Ici, il affiche 90 à 95 %, sans baisse depuis 2024 : c'est normal pour ce type de capteur. L'alerte part sous 85 % en moyenne sur 60 jours, avec au moins 40 heures saturées ; l'été, il y en a souvent trop peu pour juger.</p>
-
-    <h3>Piles et signal</h3>
-    <p>Une fois par jour, la pile et la qualité du signal de chaque module sont enregistrées dans <code>data/modules.csv</code>. Une pile à 15 % ou moins est signalée dans le bandeau. Une remontée d'au moins 20 points d'un jour à l'autre est lue comme un changement de pile, et ajoutée automatiquement à la frise.</p>
-
-    <h3>Vent par direction</h3>
-    <p>La page Capteurs compare aussi le vent moyen et les rafales à AROME pour huit directions, sur la période choisie. Les heures sont rangées selon la direction prévue par AROME, qui ne dépend pas de la station, et celles à moins de 5 km/h sont écartées. Une direction où la station mesure une part bien plus faible du vent d'AROME indique un obstacle de ce côté. Il faut au moins 10 heures pour afficher une valeur.</p>
-
-    <h3>Le journal de la station</h3>
-    <p>La frise de la page Capteurs montre aussi les interventions (piles, abri, nettoyage), pour les rapprocher des alertes. Elles sont écrites à la main dans <code>data/journal.json</code>, avec une date précise, un mois ou seulement une année ; une date incertaine s'affiche comme une barre sur toute la période. Un jour précis trace un trait à travers les contrôles concernés. Un rond vide marque une intervention seulement supposée : avant janvier 2027, les changements de pile sont déduits des trous dans les relevés d'un seul module, un indice et non une preuve.</p>
-
-    <h3>Éviter les fausses alertes</h3>
-    <ul>
-      <li>Une alerte n'est levée que si AROME <strong>et</strong> ARPEGE la confirment, dans le même sens : si un seul des deux est en désaccord, c'est peut-être lui qui se trompe.</li>
-      <li>Les seuils ont été réglés en rejouant avril 2024 à décembre 2026. La température moyenne, l'humidité et la pression n'ont déclenché aucune alerte.</li>
-      <li>Des pannes simulées ont vérifié que la détection marche : en une à deux semaines en général pour une panne nette, jusqu'à un mois pour un pluviomètre bouché ou un vent bloqué. La date estimée de la rupture tombait à 5 jours près au plus, et le plus souvent le bon jour.</li>
-    </ul>
-
-    <h3>Lire les repères</h3>
-    <p>La page <a href="./capteurs.html">Capteurs</a> donne l'état des sept paramètres, la frise des alertes et l'écart avec AROME mois par mois. Sur les graphiques de la page <a href="./graphiques.html">Observations</a>, un <strong>trait orange pointillé</strong> marque le jour estimé d'une rupture, et une <strong>bande orange</strong> en haut couvre les jours où l'alerte était active. Le bandeau « Capteur à vérifier » reste affiché 5 jours après le dernier déclenchement.</p>
-    <p><strong>Limites.</strong> Une alerte dit « à vérifier », pas « en panne » : un changement de version d'AROME ou un long changement de temps peut en déclencher une, surtout pour la direction. À l'inverse, après 90 jours, un capteur décalé devient la nouvelle habitude et l'alerte s'éteint. Une dérive lente peut passer sous le seuil de rupture : c'est l'accord qui finit par la montrer.</p>
-
-    <h2 id="v11">1. Mon modèle : V1.1.1</h2>
+    <h2 id="v11">V1.1.1 : les détails du calcul</h2>
     <table class="fiche">
       <tr><th>Principe</th><td>régression ridge entraînée sur l'historique de la station (depuis juin 2023)</td></tr>
       <tr><th>Émissions</th><td>0, 6, 12 et 18 h, heure de Paris</td></tr>
@@ -640,22 +392,9 @@
       <tr><th>Script</th><td><code>scripts/forecast.py</code></td></tr>
       <tr><th>Fichiers</th><td><code>data/previsions/</code></td></tr>
     </table>
-    <h3>Les données</h3>
-    <p>Les relevés de la station (environ toutes les 5 minutes, depuis juin 2023) sont enregistrés dans <code>data/AAAA/MM/AAAA-MM-JJ.csv</code>. Ils sont regroupés <strong>par heure</strong> : moyenne de la température, de l'humidité, de la pression et du vent, maximum des rafales, somme de la pluie. Une heure comptant moins de 6 relevés est ignorée. La direction du vent est transformée en deux composantes (est et nord) pour pouvoir être utilisée dans un calcul.</p>
-    <h3>Le calcul</h3>
-    <p>À 0, 6, 12 et 18 h (heure de Paris), le script <code>scripts/forecast.py</code> calcule la prévision des <strong>24 heures suivantes</strong> pour sept variables : température, humidité, pression, vent moyen, rafales, direction du vent et pluie.</p>
-    <h3>Variables explicatives</h3>
-    <ul>
-      <li>les dernières valeurs observées : température, humidité, pression, vent (moyenne, composantes est/nord, rafales) ;</li>
-      <li>l'historique de la température : 1, 3, 6 et 24 heures avant, et la moyenne des 24 dernières heures ;</li>
-      <li>la tendance de la pression sur 3, 6 et 24 heures ;</li>
-      <li>la pluie récente (dernière heure, 3 h, 24 h) ;</li>
-      <li>l'heure de la journée et la période de l'année, sous forme de sinus et cosinus pour tenir compte de leur caractère cyclique.</li>
-    </ul>
-    <h3>Le modèle : régression ridge</h3>
-    <p>Pour chaque variable et chaque échéance (de +0 h à +24 h), soit 200 modèles (six variables, dont les deux composantes du vent servant à la direction), on ajuste une <strong>régression linéaire avec pénalité ridge</strong> (moindres carrés régularisés, coefficient 10). Le modèle apprend, sur tout l'historique, à retrouver la valeur observée <em>h</em> heures après l'émission à partir de l'état de la station à la dernière heure observée. Une prévision émise à H h couvre ainsi <strong>de H h à H+24 h</strong>, soit 25 points (émise à 9 h : de 9 h à 9 h le lendemain). La dernière heure observée est H−1 h : l'heure H, en cours à l'émission, est donc elle aussi prévue (échéance 0). Les cumuls de pluie sur 24 h portent sur les heures H à H+23. Les variables sont d'abord centrées et réduites, ce qui rend la pénalité équitable entre elles.</p>
-    <pre>valeur(t + h) = b0 + b1·x1(t) + b2·x2(t) + … + bn·xn(t)</pre>
-    <p>Le modèle est ré-entraîné à chaque émission, uniquement sur les données <strong>antérieures</strong> à l'heure d'émission : la prévision est donc honnête (pas de fuite d'information du futur).</p>
+    <p>Les relevés, les 22 variables et les étapes sont dans <a href="#v1-1-1">Mes versions, V1.1.1</a>. Cette partie donne les détails du calcul.</p>
+    <p><strong>Les heures.</strong> Une prévision émise à H h couvre <strong>de H à H+24 h</strong>, soit 25 points. La dernière heure observée est H−1 : l'heure H, en cours à l'émission, est donc elle aussi prévue (échéance 0). Les cumuls de pluie sur 24 h portent sur les heures H à H+23.</p>
+    <p>Le modèle est réappris à chaque émission, avec les seules données <strong>antérieures</strong> à son heure.</p>
     <h3>Cas particuliers</h3>
     <ul>
       <li>La <strong>pluie</strong> est apprise en <code>log(1 + pluie)</code> puis reconvertie, ce qui limite l'effet des fortes valeurs ; la prévision ne peut pas être négative.</li>
@@ -755,89 +494,13 @@
       <li>La pluie est le point faible : le modèle tend à lisser vers de petites valeurs et sous-estime les fortes pluies, ce que montrent le biais et le taux de détection pour les seuils élevés.</li>
       <li>Les scores portent sur une seule année, 2026, reconstituée pour l'essentiel : une autre année pourrait donner des résultats différents.</li>
     </ul>
-    <p>Pistes d'amélioration : données d'autres stations, radar, prévisions de modèles numériques comme variables explicatives. La pluie en deux étapes est testée dans la V1.1.6 (voir <a href="#versions">Mes versions</a>).</p>
+    <p>Pistes d'amélioration : le radar, et les prévisions de modèles numériques comme variables. La pluie en deux étapes est testée dans la V1.1.6, et les METAR dans la V1.3.1 (voir <a href="#versions">Mes versions</a>).</p>
     <details><summary>L'ancienne prévision du lendemain, par jour</summary>
     <p>Sur la page Prévision, un second modèle, calculé dans le navigateur à l'ouverture de la section, prévoit la température minimale, la température maximale, la pluie et la probabilité d'une pluie ≥ 1 mm du lendemain. Il utilise le même type de régression ridge, entraînée sur des résumés journaliers (jour J et veille). Il est évalué sur les 20 % de jours les plus récents.</p>
     </details>
 
-    <h2 id="arome">2. AROME</h2>
-    <p>Le modèle à maille fine de Météo-France sur la France. Il représente le relief, les averses et les orages plus finement qu'ARPEGE.</p>
-    <table class="fiche">
-      <tr><th>Réseaux</th><td>0, 3, 6, … 21 h UTC, soit 8 par jour</td></tr>
-      <tr><th>Délai retenu</th><td>4 h : on prend le dernier réseau parti au moins 4 h avant l'émission. S'il manque, on remonte aux deux précédents</td></tr>
-      <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
-      <tr><th>Variables</th><td>les mêmes que la V1.1.1, plus la couverture nuageuse (totale, nuages bas, moyens et hauts)</td></tr>
-      <tr><th>Récupération</th><td><a href="https://open-meteo.com/">Open-Meteo</a> (<code>meteofrance_arome_france0025</code>), sans clé, au point 43,50° N, 1,31° E</td></tr>
-      <tr><th>Quand</th><td>toutes les 6 h, juste après la V1.1.1 (<code>prevision.yml</code>)</td></tr>
-      <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>
-      <tr><th>Fichiers</th><td><code>data/modeles/arome/</code></td></tr>
-    </table>
-    <p id="conversion"><strong>Conversion.</strong> Le modèle donne des valeurs à l'heure pile, la station des moyennes horaires. La valeur de 15 h est donc la moyenne des valeurs du modèle à 15 h et à 16 h. La pluie et les rafales sont celles de l'heure entière, sans moyenne.</p>
-    <p><strong>Vent.</strong> Il est donné à 10 m, en terrain dégagé : il est donc plus fort que celui de la station.</p>
-    <p><strong>Couverture nuageuse.</strong> Elle est affichée en octas (huitièmes de ciel) : 0 pour un ciel sans nuage, 8 pour un ciel entièrement couvert ; les fichiers la gardent en %. Elle vient d'AROME et d'ARPEGE seulement : la station ne la mesure pas, donc il n'y a ni V1.1.1, ni observation, ni score. Elle est disponible depuis fin décembre 2026, et les dates plus anciennes se complètent avec les archives. Le graphique <strong>selon l'altitude</strong> vient des réseaux complets archivés : 10 niveaux entre 100 m et 12 km environ. Ces valeurs semblent déduites de l'humidité à chaque niveau, donc elles sont approchées.</p>
-    <p><strong>Archives complètes.</strong> Chaque réseau est aussi gardé en entier, avec les variables au sol et en altitude, pour de futures méthodes (<code>scripts/archive_modeles.py</code>, <code>data/modeles/passages/arome/</code>).</p>
-
-    <h2 id="arpege">3. ARPEGE</h2>
-    <p>Le modèle mondial de Météo-France, dans sa version Europe. Sa maille est plus large : il voit bien les perturbations, moins les averses locales.</p>
-    <table class="fiche">
-      <tr><th>Réseaux</th><td>0, 6, 12 et 18 h UTC, soit 4 par jour</td></tr>
-      <tr><th>Délai retenu</th><td>5 h : on prend le dernier réseau parti au moins 5 h avant l'émission. S'il manque, on remonte aux deux précédents</td></tr>
-      <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
-      <tr><th>Variables</th><td>les mêmes que la V1.1.1, plus la couverture nuageuse (totale, nuages bas, moyens et hauts)</td></tr>
-      <tr><th>Récupération</th><td>Open-Meteo (<code>meteofrance_arpege_europe</code>), sans clé</td></tr>
-      <tr><th>Quand</th><td>toutes les 6 h, avec AROME (<code>prevision.yml</code>)</td></tr>
-      <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>
-      <tr><th>Fichiers</th><td><code>data/modeles/arpege/</code> ; réseaux complets dans <code>data/modeles/passages/arpege/</code></td></tr>
-    </table>
-    <p>Un même réseau sert à une ou deux émissions de suite, puisqu'il n'y en a que quatre par jour. La conversion et la remarque sur le vent sont les mêmes que pour <a href="#conversion">AROME</a>.</p>
-
-    <h2 id="ensemble">4. PE-AROME : les scénarios</h2>
-    <p>La prévision d'ensemble d'AROME. Le modèle est calculé 25 fois avec de petites différences au départ. Si les scénarios restent proches, la prévision est plutôt sûre ; s'ils s'écartent, elle est incertaine.</p>
-    <table class="fiche">
-      <tr><th>Réseaux</th><td>3, 9, 15 et 21 h UTC, soit 4 par jour</td></tr>
-      <tr><th>Délai retenu</th><td>5 h : on prend le dernier réseau parti au moins 5 h avant l'émission</td></tr>
-      <tr><th>Échéances</th><td>de 6 à 36 h après le départ, toutes les 3 h</td></tr>
-      <tr><th>Variables</th><td>température, humidité, pression, vent moyen, direction, pluie (cumul sur 3 h), rafales (la plus forte de l'heure qui précède ; depuis janvier 2027)</td></tr>
-      <tr><th>Récupération</th><td>API de Météo-France, avec une clé personnelle gardée secrète dans GitHub</td></tr>
-      <tr><th>Quand</th><td>à partir de 1 h 10, 7 h 10, 13 h 10 et 19 h 10 UTC (<code>ensembles.yml</code>)</td></tr>
-      <tr><th>Durée</th><td>environ 1 h 15 par réseau : chaque valeur demande un appel, soit 2&nbsp;200 appels, et le service en accepte une cinquantaine par minute</td></tr>
-      <tr><th>Script</th><td><code>scripts/ensembles.py</code></td></tr>
-      <tr><th>Fichiers</th><td><code>data/modeles/pe-arome/</code></td></tr>
-    </table>
-    <h3>Lire les graphiques</h3>
-    <ul>
-      <li><strong>Dégradé violet</strong> (température, humidité, pression, vent moyen, rafales, pluie cumulée) : la courbe est la médiane des scénarios. La bande la plus pâle va du scénario le plus bas au plus haut, les suivantes contiennent 80 %, 60 %, 40 % puis 20 % des scénarios.</li>
-      <li><strong>Boîtes à moustaches</strong> : la boîte contient la moitié des scénarios, le trait est la médiane, les moustaches vont jusqu'aux extrêmes. Une boîte toutes les 3 h par source, côte à côte ; pour mes versions, c'est l'heure qui contient l'échéance de PE-AROME.</li>
-      <li><strong>Pluie</strong> : le pourcentage est la part des scénarios avec au moins 0,2 mm en 3 h.</li>
-      <li><strong>Pluie cumulée</strong> : la pluie de chaque scénario est additionnée depuis le début. Pour PE-AROME, seules les tranches de 3 h entières comptent : le cumul peut donc commencer une ou deux heures après l'émission.</li>
-      <li><strong>Rafales</strong> : seule l'heure avant chaque échéance est connue, soit une heure sur trois ; un pic entre deux points n'apparaît pas.</li>
-      <li><strong>Direction</strong> : un trait par scénario, du centre vers où va le vent. Un éventail large montre une direction incertaine.</li>
-    </ul>
-    <p>Contrairement à la marge d'erreur de la V1.1.1, ces scénarios ne sont pas réglés sur les observations de la station : rien ne garantit qu'ils contiennent l'observation 8 fois sur 10. Les probabilités de pluie n'ont pas encore été vérifiées avec la station.</p>
-
-    <h2 id="immediate">5. AROME-PI : prévision immédiate</h2>
-    <p>La « prévision immédiate » : une version d'AROME relancée toutes les heures pour suivre de près la situation du moment. Chaque mise à jour remplace la précédente ; en les comparant, on voit si la prévision est stable ou si elle hésite.</p>
-    <table class="fiche">
-      <tr><th>Réseaux</th><td>un par heure, soit 24 par jour</td></tr>
-      <tr><th>Disponibilité</th><td>environ 40 min après le départ</td></tr>
-      <tr><th>Échéances</th><td>6 h, toutes les 15 min</td></tr>
-      <tr><th>Variables</th><td>température, humidité, vent moyen, rafales, direction, pluie (cumul sur 15 min), nuages bas ; ni la pression, ni la couverture nuageuse totale</td></tr>
-      <tr><th>Récupération</th><td>Open-Meteo (<code>meteofrance_arome_france_hd_15min</code>), sans clé</td></tr>
-      <tr><th>Quand</th><td>dès que le réseau est publié, vers h 40 : on vérifie toutes les 5 min, après chaque relevé Netatmo (<code>arome-pi.yml</code>)</td></tr>
-      <tr><th>Script</th><td><code>scripts/arome_pi.py</code></td></tr>
-      <tr><th>Fichiers</th><td><code>data/modeles/arome-pi/</code> : tous les réseaux sont conservés</td></tr>
-    </table>
-    <h3>Lire les graphiques</h3>
-    <p>La fenêtre est de 24 h : pour une prévision en cours, les 18 dernières heures et les 6 prochaines ; pour une archive, ses 24 heures. Le trait bleu pointillé marque l'heure actuelle.</p>
-    <ul>
-      <li><strong>Tous les réseaux, modèle par modèle</strong> (toutes les variables) : sept petits graphiques (V1.1.1, AROME, ARPEGE, mes trois PI, AROME-PI) avec tous leurs réseaux et la même échelle. Chaque réseau a sa couleur, du violet (le plus ancien) au rouge (le plus récent) ; les couleurs ne se correspondent pas d'un modèle à l'autre. Si les courbes se superposent, la prévision est stable.</li>
-      <li><strong>PI sur 24 h : pluie</strong> : un graphique pour mes PI, avec un bouton par version, et un pour AROME-PI ; une ligne par réseau, nommée par son heure de départ (heure de Paris), et une case par quart d'heure, colorée selon la quantité. Fond gris : période couverte, sans pluie prévue. Une averse qui reste à la même place d'une ligne à l'autre est plus sûre. AROME, ARPEGE et la V1.1.1 y ont chacun une ligne, avec pour chaque heure le dernier réseau disponible à ce moment-là ; leur pluie est horaire, donc répartie sur quatre quarts d'heure.</li>
-      <li><strong>Prévisions immédiates sur 24 h : pluie cumulée</strong> : total depuis le début de la fenêtre, pour les observations et chaque modèle. Pour mes PI et AROME-PI, on met bout à bout les réseaux les plus récents ; les heures sans réseau comptent comme sèches, et le graphique le signale. Ces cumuls suivent donc plusieurs réseaux, pas une seule prévision.</li>
-    </ul>
-    <p><strong>Réseaux manquants.</strong> Un réseau sur trois (0, 3, 6, … 21 h UTC) est rattrapé s'il manque depuis moins de 36 h. Les autres ne sont plus disponibles : leur ligne est absente.</p>
-    <p><strong>Attention à la comparaison.</strong> Un réseau d'AROME-PI est souvent plus récent que la V1.1.1 affichée à côté : il est donc avantagé. AROME-PI n'a pas encore de scores.</p>
-
-    <h3 id="pi-station">PI V1.1.1 : la prévision immédiate de la station</h3>
+    <h2 id="pi-station">Mes prévisions immédiates (PI)</h2>
+    <h3>PI V1.1.1</h3>
     <p>La même méthode que la <a href="#v11">V1.1.1</a>, avec un départ par heure et un pas de 15 min jusqu'à 6 h. Elle est affichée partout où il y a AROME-PI, sauf pour les nuages, que la station ne mesure pas.</p>
     <table class="fiche">
       <tr><th>Méthode</th><td>une régression ridge par paramètre et par échéance (24 échéances de 15 min), réapprise à chaque départ sur tous les relevés depuis 2023</td></tr>
@@ -870,7 +533,144 @@
     <p><strong>Ce qu'elles valent.</strong> Sur 2026 rejouée, l'erreur de température entre 2 et 3 h est de 1,58 °C pour la PI V1.1.1, 1,22 pour la V1.1.6 et 1,14 pour la V1.2.2 ; entre 4 et 6 h : 2,45, 1,79 et 1,70. L'humidité et la pression suivent la même pente ; le vent et les rafales gagnent surtout avec la V1.2.2. Pour la pluie, les trois se valent. Tous les scores, et ceux en direct, sont dans la page <a href="./comparaison.html#pi">Double</a>.</p>
     <p>Script : <code>scripts/pi_doubles.py</code>, lancé par <code>pi-station.yml</code> après la PI V1.1.1. Fichiers : <code>data/previsions/pi/v1-1-6/</code> et <code>data/previsions/pi/v1-2-2/</code>.</p>
 
-    <h2 id="scores">6. Scores</h2>
+    </details>
+
+    <details class="partie"><summary><strong>Les poids</strong><span>Quels relevés comptent le plus, en graphiques</span></summary>
+    <h2 id="poids">Ce que chaque méthode a appris</h2>
+    <p>Ce que chaque méthode a appris de la station. Pour la V1.1.1 et la V1.1.6, les poids sont réappris à chaque départ, et ces graphiques sont refaits une fois par jour. L'arbre boosté et le réseau de neurones de la V1.2.2 sont figés depuis le 1er janvier 2027.</p>
+    <div class="weights-bar">
+      <label>Paramètre prévu <select id="weights-variable"></select></label>
+      <div id="weights-method" class="choice" role="group" aria-label="Méthode"></div>
+    </div>
+    <h3 id="weights-families-title">Quels relevés comptent le plus ?</h3>
+    <figure id="weights-families"></figure>
+    <p id="weights-families-note"></p>
+    <div id="weights-detail">
+      <h3>Tous les poids</h3>
+      <p id="weights-read" class="weights-read">Touche une case pour lire son poids.</p>
+      <figure id="weights-table"></figure>
+      <p>Une ligne par variable, une colonne par échéance. <span style="color:#ff8c1a">Orange</span> : plus la variable est haute, plus la prévision monte. <span style="color:#4da3ff">Bleu</span> : plus elle est haute, plus la prévision baisse.</p>
+      <p><strong>Ne pas lire un poids seul.</strong> Les températures récentes se ressemblent, donc la régression peut donner un grand poids positif à l'une et un grand poids négatif à une autre : seule leur somme compte. C'est pour ça que le premier graphique les regroupe.</p>
+    </div>
+    <p id="weights-other" hidden></p>
+    <p id="weights-status"></p>
+
+    </details>
+
+    <details class="partie"><summary><strong>Les modèles de Météo-France</strong><span>AROME, ARPEGE, PE-AROME et AROME-PI, qui servent à comparer</span></summary>
+    <h2 id="resume">Les modèles côte à côte</h2>
+    <table>
+      <tr><th></th><th style="color:#ff8c1a">V1.1.1</th><th style="color:#4da3ff">AROME</th><th style="color:#40e0b0">ARPEGE</th><th style="color:#c792ff">PE-AROME</th><th style="color:#ffc53d">PI V1.1.1</th><th style="color:#ff6fae">AROME-PI</th></tr>
+      <tr><th>Type</th><td>statistique, station seule</td><td>modèle physique, France</td><td>modèle physique, Europe</td><td>25 scénarios d'AROME</td><td>statistique, station seule</td><td>prévision immédiate</td></tr>
+      <tr><th>Maille</th><td>un point : la station</td><td>2,5 km</td><td>11 km environ (0,1°)</td><td>2,5 km</td><td>un point : la station</td><td>1,3 km (vent : 2,5 km)</td></tr>
+      <tr><th>Départs</th><td>0, 6, 12 et 18 h</td><td>toutes les 3 h</td><td>toutes les 6 h</td><td>4 par jour</td><td>toutes les heures</td><td>toutes les heures</td></tr>
+      <tr><th>Durée affichée</th><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h : 18 h passées et 6 h à venir</td><td>24 h : 18 h passées et 6 h à venir</td></tr>
+      <tr><th>Longueur d'un réseau utilisée</th><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h</td><td>6 h</td><td>6 h</td></tr>
+      <tr><th>Pas de temps</th><td>1 h</td><td>1 h</td><td>1 h</td><td>3 h</td><td>15 min</td><td>15 min</td></tr>
+      <tr><th>Source</th><td>station Netatmo</td><td>Open-Meteo</td><td>Open-Meteo</td><td>API Météo-France</td><td>station Netatmo</td><td>Open-Meteo</td></tr>
+    </table>
+    <p><strong>Sur téléphone</strong>, le tableau se fait glisser vers la gauche.</p>
+    <p><strong>Les heures.</strong> L'heure de départ d'un modèle (son « réseau ») est en UTC, notée Z : 09Z correspond à 10 h à Paris en hiver et à 11 h en été. Un réseau n'est disponible que quelques heures après son départ. Pour comparer honnêtement, chaque prévision de la page n'utilise que des réseaux supposés disponibles à son heure d'émission. En hiver, cela donne :</p>
+    <table>
+      <tr><th>Émission V1.1.1</th><th>AROME</th><th>ARPEGE</th><th>PE-AROME</th></tr>
+      <tr><td>0 h</td><td>18Z (veille)</td><td>18Z (veille)</td><td>15Z (veille)</td></tr>
+      <tr><td>6 h</td><td>00Z</td><td>00Z</td><td>21Z (veille)</td></tr>
+      <tr><td>12 h</td><td>06Z</td><td>06Z</td><td>03Z</td></tr>
+      <tr><td>18 h</td><td>12Z</td><td>12Z</td><td>09Z</td></tr>
+    </table>
+    <p>AROME-PI et mes PI ne sont pas dans ce tableau : le site affiche tous leurs réseaux des dernières 24 h, y compris ceux partis après l'émission de la V1.1.1.</p>
+    <p><strong>L'automatisation.</strong> Tout tourne sur GitHub Actions, qui lance les scripts, puis enregistre les fichiers dans le dépôt. Les lancements ont souvent quelques minutes de retard ; un second passage rattrape ceux qui manquent.</p>
+
+    <h2 id="arome">AROME</h2>
+    <p>Le modèle à maille fine de Météo-France sur la France. Il représente le relief, les averses et les orages plus finement qu'ARPEGE.</p>
+    <table class="fiche">
+      <tr><th>Réseaux</th><td>0, 3, 6, … 21 h UTC, soit 8 par jour</td></tr>
+      <tr><th>Délai retenu</th><td>4 h : on prend le dernier réseau parti au moins 4 h avant l'émission. S'il manque, on remonte aux deux précédents</td></tr>
+      <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
+      <tr><th>Variables</th><td>les mêmes que la V1.1.1, plus la couverture nuageuse (totale, nuages bas, moyens et hauts)</td></tr>
+      <tr><th>Récupération</th><td><a href="https://open-meteo.com/">Open-Meteo</a> (<code>meteofrance_arome_france0025</code>), sans clé, au point 43,50° N, 1,31° E</td></tr>
+      <tr><th>Quand</th><td>toutes les 6 h, juste après la V1.1.1 (<code>prevision.yml</code>)</td></tr>
+      <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>
+      <tr><th>Fichiers</th><td><code>data/modeles/arome/</code></td></tr>
+    </table>
+    <p id="conversion"><strong>Conversion.</strong> Le modèle donne des valeurs à l'heure pile, la station des moyennes horaires. La valeur de 15 h est donc la moyenne des valeurs du modèle à 15 h et à 16 h. La pluie et les rafales sont celles de l'heure entière, sans moyenne.</p>
+    <p><strong>Vent.</strong> Il est donné à 10 m, en terrain dégagé : il est donc plus fort que celui de la station.</p>
+    <p><strong>Couverture nuageuse.</strong> Elle est affichée en octas (huitièmes de ciel) : 0 pour un ciel sans nuage, 8 pour un ciel entièrement couvert ; les fichiers la gardent en %. Elle vient d'AROME et d'ARPEGE seulement : la station ne la mesure pas, donc il n'y a ni V1.1.1, ni observation, ni score. Elle est disponible depuis fin décembre 2026, et les dates plus anciennes se complètent avec les archives. Le graphique <strong>selon l'altitude</strong> vient des réseaux complets archivés : 10 niveaux entre 100 m et 12 km environ. Ces valeurs semblent déduites de l'humidité à chaque niveau, donc elles sont approchées.</p>
+    <p><strong>Archives complètes.</strong> Chaque réseau est aussi gardé en entier, avec les variables au sol et en altitude, pour de futures méthodes (<code>scripts/archive_modeles.py</code>, <code>data/modeles/passages/arome/</code>).</p>
+
+    <h2 id="arpege">ARPEGE</h2>
+    <p>Le modèle mondial de Météo-France, dans sa version Europe. Sa maille est plus large : il voit bien les perturbations, moins les averses locales.</p>
+    <table class="fiche">
+      <tr><th>Réseaux</th><td>0, 6, 12 et 18 h UTC, soit 4 par jour</td></tr>
+      <tr><th>Délai retenu</th><td>5 h : on prend le dernier réseau parti au moins 5 h avant l'émission. S'il manque, on remonte aux deux précédents</td></tr>
+      <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
+      <tr><th>Variables</th><td>les mêmes que la V1.1.1, plus la couverture nuageuse (totale, nuages bas, moyens et hauts)</td></tr>
+      <tr><th>Récupération</th><td>Open-Meteo (<code>meteofrance_arpege_europe</code>), sans clé</td></tr>
+      <tr><th>Quand</th><td>toutes les 6 h, avec AROME (<code>prevision.yml</code>)</td></tr>
+      <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>
+      <tr><th>Fichiers</th><td><code>data/modeles/arpege/</code> ; réseaux complets dans <code>data/modeles/passages/arpege/</code></td></tr>
+    </table>
+    <p>Un même réseau sert à une ou deux émissions de suite, puisqu'il n'y en a que quatre par jour. La conversion et la remarque sur le vent sont les mêmes que pour <a href="#conversion">AROME</a>.</p>
+
+    <h2 id="ensemble">PE-AROME : les scénarios</h2>
+    <p>La prévision d'ensemble d'AROME. Le modèle est calculé 25 fois avec de petites différences au départ. Si les scénarios restent proches, la prévision est plutôt sûre ; s'ils s'écartent, elle est incertaine.</p>
+    <table class="fiche">
+      <tr><th>Réseaux</th><td>3, 9, 15 et 21 h UTC, soit 4 par jour</td></tr>
+      <tr><th>Délai retenu</th><td>5 h : on prend le dernier réseau parti au moins 5 h avant l'émission</td></tr>
+      <tr><th>Échéances</th><td>de 6 à 36 h après le départ, toutes les 3 h</td></tr>
+      <tr><th>Variables</th><td>température, humidité, pression, vent moyen, direction, pluie (cumul sur 3 h), rafales (la plus forte de l'heure qui précède ; depuis janvier 2027)</td></tr>
+      <tr><th>Récupération</th><td>API de Météo-France, avec une clé personnelle gardée secrète dans GitHub</td></tr>
+      <tr><th>Quand</th><td>à partir de 1 h 10, 7 h 10, 13 h 10 et 19 h 10 UTC (<code>ensembles.yml</code>)</td></tr>
+      <tr><th>Durée</th><td>environ 1 h 15 par réseau : chaque valeur demande un appel, soit 2&nbsp;200 appels, et le service en accepte une cinquantaine par minute</td></tr>
+      <tr><th>Script</th><td><code>scripts/ensembles.py</code></td></tr>
+      <tr><th>Fichiers</th><td><code>data/modeles/pe-arome/</code></td></tr>
+    </table>
+    <h3>Lire les graphiques</h3>
+    <ul>
+      <li><strong>Dégradé violet</strong> (température, humidité, pression, vent moyen, rafales, pluie cumulée) : la courbe est la médiane des scénarios. La bande la plus pâle va du scénario le plus bas au plus haut, les suivantes contiennent 80 %, 60 %, 40 % puis 20 % des scénarios.</li>
+      <li><strong>Boîtes à moustaches</strong> : la boîte contient la moitié des scénarios, le trait est la médiane, les moustaches vont jusqu'aux extrêmes. Une boîte toutes les 3 h par source, côte à côte ; pour mes versions, c'est l'heure qui contient l'échéance de PE-AROME.</li>
+      <li><strong>Pluie</strong> : le pourcentage est la part des scénarios avec au moins 0,2 mm en 3 h.</li>
+      <li><strong>Pluie cumulée</strong> : la pluie de chaque scénario est additionnée depuis le début. Pour PE-AROME, seules les tranches de 3 h entières comptent : le cumul peut donc commencer une ou deux heures après l'émission.</li>
+      <li><strong>Rafales</strong> : seule l'heure avant chaque échéance est connue, soit une heure sur trois ; un pic entre deux points n'apparaît pas.</li>
+      <li><strong>Direction</strong> : un trait par scénario, du centre vers où va le vent. Un éventail large montre une direction incertaine.</li>
+    </ul>
+    <p>Contrairement à la marge d'erreur de la V1.1.1, ces scénarios ne sont pas réglés sur les observations de la station : rien ne garantit qu'ils contiennent l'observation 8 fois sur 10. Les probabilités de pluie n'ont pas encore été vérifiées avec la station.</p>
+
+    <h2 id="immediate">AROME-PI : la prévision immédiate</h2>
+    <p>La « prévision immédiate » : une version d'AROME relancée toutes les heures pour suivre de près la situation du moment. Chaque mise à jour remplace la précédente ; en les comparant, on voit si la prévision est stable ou si elle hésite.</p>
+    <table class="fiche">
+      <tr><th>Réseaux</th><td>un par heure, soit 24 par jour</td></tr>
+      <tr><th>Disponibilité</th><td>environ 40 min après le départ</td></tr>
+      <tr><th>Échéances</th><td>6 h, toutes les 15 min</td></tr>
+      <tr><th>Variables</th><td>température, humidité, vent moyen, rafales, direction, pluie (cumul sur 15 min), nuages bas ; ni la pression, ni la couverture nuageuse totale</td></tr>
+      <tr><th>Récupération</th><td>Open-Meteo (<code>meteofrance_arome_france_hd_15min</code>), sans clé</td></tr>
+      <tr><th>Quand</th><td>dès que le réseau est publié, vers h 40 : on vérifie toutes les 5 min, après chaque relevé Netatmo (<code>arome-pi.yml</code>)</td></tr>
+      <tr><th>Script</th><td><code>scripts/arome_pi.py</code></td></tr>
+      <tr><th>Fichiers</th><td><code>data/modeles/arome-pi/</code> : tous les réseaux sont conservés</td></tr>
+    </table>
+    <h3>Lire les graphiques</h3>
+    <p>La fenêtre est de 24 h : pour une prévision en cours, les 18 dernières heures et les 6 prochaines ; pour une archive, ses 24 heures. Le trait bleu pointillé marque l'heure actuelle.</p>
+    <ul>
+      <li><strong>Tous les réseaux, modèle par modèle</strong> (toutes les variables) : sept petits graphiques (V1.1.1, AROME, ARPEGE, mes trois PI, AROME-PI) avec tous leurs réseaux et la même échelle. Chaque réseau a sa couleur, du violet (le plus ancien) au rouge (le plus récent) ; les couleurs ne se correspondent pas d'un modèle à l'autre. Si les courbes se superposent, la prévision est stable.</li>
+      <li><strong>PI sur 24 h : pluie</strong> : un graphique pour mes PI, avec un bouton par version, et un pour AROME-PI ; une ligne par réseau, nommée par son heure de départ (heure de Paris), et une case par quart d'heure, colorée selon la quantité. Fond gris : période couverte, sans pluie prévue. Une averse qui reste à la même place d'une ligne à l'autre est plus sûre. AROME, ARPEGE et la V1.1.1 y ont chacun une ligne, avec pour chaque heure le dernier réseau disponible à ce moment-là ; leur pluie est horaire, donc répartie sur quatre quarts d'heure.</li>
+      <li><strong>Prévisions immédiates sur 24 h : pluie cumulée</strong> : total depuis le début de la fenêtre, pour les observations et chaque modèle. Pour mes PI et AROME-PI, on met bout à bout les réseaux les plus récents ; les heures sans réseau comptent comme sèches, et le graphique le signale. Ces cumuls suivent donc plusieurs réseaux, pas une seule prévision.</li>
+    </ul>
+    <p><strong>Réseaux manquants.</strong> Un réseau sur trois (0, 3, 6, … 21 h UTC) est rattrapé s'il manque depuis moins de 36 h. Les autres ne sont plus disponibles : leur ligne est absente.</p>
+    <p><strong>Attention à la comparaison.</strong> Un réseau d'AROME-PI est souvent plus récent que la V1.1.1 affichée à côté : il est donc avantagé. AROME-PI n'a pas encore de scores.</p>
+
+    </details>
+
+    <details class="partie"><summary><strong>Comment les prévisions sont jugées</strong><span>Scores, exemples et archives</span></summary>
+    <h2 id="v1-jugement">Comment une version est jugée</h2>
+    <ul>
+      <li><strong>On rejoue 2026.</strong> Les 2 777 prévisions de l'année sont refaites une par une, chacune avec les seules données connues à son heure.</li>
+      <li><strong>Mêmes heures pour tous.</strong> Les versions sont comparées sur les mêmes prévisions et les mêmes observations.</li>
+      <li><strong>Choisir, puis vérifier.</strong> À partir de la V1.1.4, les réglages sont choisis sur janvier à juin, puis vérifiés sur juillet à décembre. Pour la V1.1.3, plusieurs façons de faire ont été essayées sur toute l'année : son gain peut être un peu optimiste.</li>
+      <li><strong>La fourchette à 95 %.</strong> On retire au sort des semaines entières, 1 000 fois. Si la fourchette du gain contient zéro, l'amélioration n'est pas prouvée.</li>
+      <li><strong>Le test en vrai.</strong> Seules de nouvelles prévisions confirment un gain : c'est le but de janvier 2027.</li>
+    </ul>
+    <p>Un réglage de la pénalité différent pour chaque échéance a aussi été testé : 0,2 % de gain sur la température, trop peu pour en faire une version.</p>
+    <h2 id="scores">Les scores</h2>
     <p>Pour voir une journée précise, heure par heure, ou tout un mois : page <a href="./jours.html">Jour par jour</a>.</p>
     <p>Le modèle est toujours comparé à la <strong>persistance</strong> : la prévision « rien ne change », c'est-à-dire la dernière heure observée avant l'émission (pour les prévisions de 24 h : les 24 heures précédentes). Un modèle n'est utile que s'il fait mieux.</p>
     <table>
@@ -898,10 +698,10 @@
       <tr><td>Biais de fréquence</td><td>(H + F) / (H + M)</td><td>1 = autant d'événements prévus qu'observés ; &lt; 1 : sous-prévision</td></tr>
     </table>
 
-    <p><strong>Trois onglets dans Scores</strong> : Oper, la prévision du site (V1.1.1) ; Double, la V1.1.6 et la V1.2.2 calculées en parallèle et comparées à elle ; Essais, les versions rejouées sur 2026.</p>
+    <p><strong>Trois onglets dans Scores</strong> : Oper, la prévision du site (V1.1.1) ; Double, la V1.1.6, la V1.2.2 et la V1.3.1 calculées en parallèle et comparées à elle ; Essais, les versions rejouées sur 2026.</p>
     <p><strong>Essais</strong> : la page <a href="./essai-v1-2.html">Essais</a> compare la V1.1.1 aux essais décrits dans <a href="#versions">Mes versions</a>, et à AROME et ARPEGE depuis fin novembre 2026, sur toute l'année 2026 rejouée, puis par saison et par mois. Le <strong>taux d'occurrence</strong> est la part des heures (ou des prévisions de 24 h) où un cas se produit, par exemple 30 °C ou plus : on compare celui observé à celui prévu par chaque version. La page est calculée à la demande (<code>scripts/essai_v12.py</code>), pas à chaque prévision.</p>
 
-    <h2 id="exemples">7. Mise en place et exemples</h2>
+    <h2 id="exemples">Mise en place et exemples</h2>
     <p><strong>Date de mise en place :</strong> les prévisions horaires ont été mises en service le <strong>27/12/2026</strong>. Les émissions du <strong>01/01/2026</strong> au 27/12/2026 ont été reconstituées après coup (rétroactives) avec les seules données disponibles avant chaque heure d'émission ; l'automatisation toutes les 3 heures date du 28/12/2026. Les 25 émissions sans observation juste avant (absence de données du 23 au 26/08/2026, passage à l'heure d'été) n'existent pas. Les scores portent donc surtout sur des prévisions reconstituées.</p>
     <p>Exemples : les dernières prévisions terminées, comparées aux observations.</p>
     <div id="exemples-prevision">Chargement…</div>
@@ -920,16 +720,277 @@
       })();
     </script>
 
-    <h2 id="archives">8. Archives et prévisions terminées</h2>
+    <h2 id="archives">Archives et prévisions terminées</h2>
     <p><strong>Journée par journée.</strong> En bas de la page Prévision, cette section montre pour une date tous les réseaux enregistrés de chaque modèle. « Comparer » trace un réseau par modèle : pour V1.1.1, AROME, ARPEGE et PE-AROME (médiane), ce qui était disponible à la première émission du jour, en général 0 h ; pour AROME-PI, le réseau le plus récent à chaque instant. Les courbes d'AROME et d'ARPEGE commencent à la première émission de la V1.1.1 qui les utilise. L'erreur moyenne porte sur les heures communes à la V1.1.1, AROME et ARPEGE.</p>
-    <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule à 0, 6, 12 et 18 h ; les déclenchements manqués sont rattrapés. Une prévision est <strong>terminée</strong> quand ses 24 heures sont passées et observées. Une prévision <strong>en cours</strong> entre dans les scores dès 3 heures observées, pour ces heures seulement, et une étoile * le signale ; les scores sont refaits toutes les 3 heures, à chaque nouvelle prévision. Les premières échéances sont plus faciles : au début d'un mois, un score avec étoile est donc peu représentatif. Les extrêmes et le cumul sur 24 h n'utilisent que les prévisions terminées, comme les scénarios de la V1.1.1. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
+    <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule à 0, 6, 12 et 18 h ; les déclenchements manqués sont rattrapés. Une prévision est <strong>terminée</strong> quand ses 24 heures sont passées et observées. Une prévision <strong>en cours</strong> entre dans les scores dès 3 heures observées, pour ces heures seulement, et une étoile * le signale ; les scores sont refaits à chaque nouvelle prévision, toutes les 6 heures. Les premières échéances sont plus faciles : au début d'un mois, un score avec étoile est donc peu représentatif. Les extrêmes et le cumul sur 24 h n'utilisent que les prévisions terminées, comme les scénarios de la V1.1.1. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
+    </details>
+
+    <details class="partie"><summary><strong>La station et ses capteurs</strong><span>Pannes, dérives et données en retard</span></summary>
+    <h2 id="controle-capteurs">Le contrôle des capteurs</h2>
+    <p><strong>L'idée.</strong> Une station seule ne peut pas savoir si elle se dérègle : un vent qui faiblit peut venir du temps comme du capteur. On la compare donc à AROME, qui voit le même temps. Un écart avec AROME est normal (jardin abrité, relief, bâtiments) ; ce qui est suspect, c'est que <strong>cet écart change</strong>. Chaque nuit, <code>scripts/controle.py</code> vérifie les sept paramètres sur les journées terminées, avec deux tests, plus quelques contrôles ciblés.</p>
+
+    <h3>1. La rupture : l'écart change d'un coup</h3>
+    <ol>
+      <li><strong>L'habitude.</strong> Sur 90 jours de passé, une droite relie la station au modèle, heure par heure : elle dit ce que la station mesure d'habitude quand AROME donne une valeur.</li>
+      <li><strong>L'écart.</strong> Sur les 14 derniers jours, on compare chaque mesure à cette valeur attendue, puis on prend la moyenne. Deux semaines suffisent à gommer les erreurs d'un jour du modèle.</li>
+      <li><strong>Le seuil.</strong> Au-delà, l'alerte part (tableau ci-dessous).</li>
+      <li><strong>La date.</strong> L'alerte arrive une à deux semaines après la rupture. Pour retrouver le jour, on additionne au fil des jours les écarts à leur moyenne : cette somme descend tant qu'ils sont en dessous, puis remonte (ou l'inverse), et son point extrême marque le changement.</li>
+    </ol>
+    <p>Exemple : la station mesure d'habitude 0,3 °C de plus qu'AROME. Si l'écart passe à 2,3 °C parce que l'abri prend le soleil, l'écart par rapport à l'habitude vaut +2 °C, au-dessus du seuil de 1,2 °C : rupture.</p>
+    <p>Pour la <strong>direction</strong>, on suit l'angle moyen entre la girouette et AROME, quand le vent dépasse 8 km/h dans AROME : l'alerte part si cet angle tourne de 60°. Pour la <strong>pluie</strong>, trop irrégulière, on compare les cumuls de 30 jours : l'alerte part si la station mesure moins du quart, ou plus du triple, de la pluie des modèles, avec au moins 20 mm. La date de la rupture n'est alors pas estimée.</p>
+
+    <h3>2. La perte d'accord : la station ne suit plus</h3>
+    <p>Un capteur bloqué ou qui dérive lentement ne fait pas de saut. On calcule donc la corrélation heure par heure entre la station et le modèle sur 30 jours : 1 si elles varient ensemble, 0 si elles n'ont plus de lien. L'alerte part sous un minimum propre à chaque paramètre.</p>
+
+    <table>
+      <tr><th>Paramètre</th><th>Rupture à partir de</th><th>Corrélation minimale</th></tr>
+      <tr><td>Température</td><td>1,2 °C</td><td>0,8</td></tr>
+      <tr><td>Température de l'après-midi (13 à 18 h)</td><td>0,95 °C</td><td>—</td></tr>
+      <tr><td>Température de la nuit (0 à 6 h)</td><td>0,8 °C</td><td>—</td></tr>
+      <tr><td>Humidité</td><td>6 %</td><td>0,5</td></tr>
+      <tr><td>Pression</td><td>1,3 hPa</td><td>0,95</td></tr>
+      <tr><td>Vent moyen</td><td>2,5 km/h</td><td>0,2</td></tr>
+      <tr><td>Rafales</td><td>6 km/h</td><td>0,35</td></tr>
+      <tr><td>Direction</td><td>60°</td><td>—</td></tr>
+      <tr><td>Pluie</td><td>moins de ¼ ou plus de 3 fois</td><td>—</td></tr>
+    </table>
+
+    <h3>3. Des contrôles plus fins</h3>
+    <p><strong>Après-midi et nuit.</strong> Un abri mal protégé chauffe au soleil quelques heures par jour : en moyenne sur 24 h, on ne le voit presque pas. La température est donc aussi contrôlée séparément de 13 à 18 h et de 0 à 6 h, avec le même test de rupture. Depuis avril 2024, celui de l'après-midi ne s'est déclenché que fin mars et fin juin 2026, l'année du changement d'abri.</p>
+    <p><strong>Vent faible.</strong> Un anémomètre à ultrasons déréglé indique du vent même quand il n'y en a pas. L'alerte part si moins de 1 % des relevés de 30 jours sont à 0 ou 1 km/h, alors qu'AROME et ARPEGE voient chacun au moins 15 heures sous 5 km/h.</p>
+
+    <p><strong>Air saturé.</strong> Un capteur d'humidité qui vieillit peut ne plus monter assez haut. On regarde ce qu'il mesure aux heures où AROME puis ARPEGE prévoient au moins 95 %. Ici, il affiche 90 à 95 %, sans baisse depuis 2024 : c'est normal pour ce type de capteur. L'alerte part sous 85 % en moyenne sur 60 jours, avec au moins 40 heures saturées ; l'été, il y en a souvent trop peu pour juger.</p>
+
+    <h3>Piles et signal</h3>
+    <p>Une fois par jour, la pile et la qualité du signal de chaque module sont enregistrées dans <code>data/modules.csv</code>. Une pile à 15 % ou moins est signalée dans le bandeau. Une remontée d'au moins 20 points d'un jour à l'autre est lue comme un changement de pile, et ajoutée automatiquement à la frise.</p>
+
+    <h3>Vent par direction</h3>
+    <p>La page Capteurs compare aussi le vent moyen et les rafales à AROME pour huit directions, sur la période choisie. Les heures sont rangées selon la direction prévue par AROME, qui ne dépend pas de la station, et celles à moins de 5 km/h sont écartées. Une direction où la station mesure une part bien plus faible du vent d'AROME indique un obstacle de ce côté. Il faut au moins 10 heures pour afficher une valeur.</p>
+
+    <h3>Le journal de la station</h3>
+    <p>La frise de la page Capteurs montre aussi les interventions (piles, abri, nettoyage), pour les rapprocher des alertes. Elles sont écrites à la main dans <code>data/journal.json</code>, avec une date précise, un mois ou seulement une année ; une date incertaine s'affiche comme une barre sur toute la période. Un jour précis trace un trait à travers les contrôles concernés. Un rond vide marque une intervention seulement supposée : avant janvier 2027, les changements de pile sont déduits des trous dans les relevés d'un seul module, un indice et non une preuve.</p>
+
+    <h3>Éviter les fausses alertes</h3>
+    <ul>
+      <li>Une alerte n'est levée que si AROME <strong>et</strong> ARPEGE la confirment, dans le même sens : si un seul des deux est en désaccord, c'est peut-être lui qui se trompe.</li>
+      <li>Les seuils ont été réglés en rejouant avril 2024 à décembre 2026. La température moyenne, l'humidité et la pression n'ont déclenché aucune alerte.</li>
+      <li>Des pannes simulées ont vérifié que la détection marche : en une à deux semaines en général pour une panne nette, jusqu'à un mois pour un pluviomètre bouché ou un vent bloqué. La date estimée de la rupture tombait à 5 jours près au plus, et le plus souvent le bon jour.</li>
+    </ul>
+
+    <h3>Lire les repères</h3>
+    <p>La page <a href="./capteurs.html">Capteurs</a> donne l'état des sept paramètres, la frise des alertes et l'écart avec AROME mois par mois. Sur les graphiques de la page <a href="./graphiques.html">Observations</a>, un <strong>trait orange pointillé</strong> marque le jour estimé d'une rupture, et une <strong>bande orange</strong> en haut couvre les jours où l'alerte était active. Le bandeau « Capteur à vérifier » reste affiché 5 jours après le dernier déclenchement.</p>
+    <p><strong>Limites.</strong> Une alerte dit « à vérifier », pas « en panne » : un changement de version d'AROME ou un long changement de temps peut en déclencher une, surtout pour la direction. À l'inverse, après 90 jours, un capteur décalé devient la nouvelle habitude et l'alerte s'éteint. Une dérive lente peut passer sous le seuil de rupture : c'est l'accord qui finit par la montrer.</p>
+
+    <h2 id="alerte-donnees">Le bandeau « Données en retard »</h2>
+    <p>Il apparaît sous le menu quand une source n'arrive plus. L'âge maximal accepté tient compte des délais normaux : station 1 h, V1.1.1 7 h 30, mes PI 4 h, AROME-PI 5 h, AROME 13 h, PE-AROME 17 h, ARPEGE 18 h après l'heure du dernier relevé ou du dernier départ.</p>
+
+    </details>
+
+    <details class="partie"><summary><strong>Lire les pages</strong><span>Observations, Résumé et vigilance</span></summary>
+    <h2 id="observations">La page Observations</h2>
+    <p>Pour une journée, le vent est affiché par tranches de 30 min : moyenne du vent et rafale maximale. Pour un mois ou une année, la température et la pluie sont comparées aux <strong>autres années de la station</strong> (depuis juin 2023). La température de référence d'un jour est la moyenne des autres années, à 7 jours près. Avec si peu d'années, c'est un repère, pas une normale climatique. Les bilans des journées terminées sont dans <code>data/journaliers.csv</code> (<code>scripts/bilans.py</code>), mis à jour avec les relevés. La page <a href="./records.html">Records</a> en tire les extrêmes de chaque paramètre, par mois et par année ; la journée en cours n'y est pas encore.</p>
+    <p>Un bandeau signale un <strong>record battu</strong>, violet pour un record de la station, vert pour un record du mois, dès la journée en cours pour les valeurs extrêmes, et le lendemain pour ce qui demande une journée complète. Un record de la station y reste deux jours, un record du mois (le meilleur de tous les mois de janvier, par exemple) une journée. Une égalité ne compte pas.</p>
+    <p>Le graphique <strong>Vent faible</strong> (au-delà d'une journée) compare la part des relevés à 0 ou 1 km/h, en barres, et la part des heures où AROME prévoit moins de 5 km/h, en points. Les deux ne sont pas égales, car les seuils et les lieux diffèrent, mais elles doivent monter ensemble. Au-delà de deux mois, chaque barre couvre une semaine.</p>
+
+    <h2 id="resume-page">La page Résumé</h2>
+    <p>Elle couvre les 24 h qui suivent l'heure actuelle. Le <strong>pictogramme</strong>, la pluie et le vent viennent du dernier réseau AROME archivé : le ciel est choisi d'après la couverture nuageuse, et la pluie s'affiche à partir de 0,1 mm dans l'heure (faible sous 1 mm, forte à partir de 4 mm). Avec un ciel qui n'est pas couvert, on parle d'averse. La pluie de la V1.1.1 est ajoutée en orange, avec son total. L'orage et le brouillard suivent le code de temps d'Open-Meteo, la neige sa quantité prévue.</p>
+    <p>Les <strong>périodes</strong> vont de 22 h à 6 h (nuit), 6 à 12 h, 12 à 18 h et 18 à 22 h. Le pictogramme est celui de l'heure la plus pluvieuse s'il pleut assez, sinon le temps le plus fréquent. Le risque de pluie est le plus fort des tranches de 3 h de la période. En <strong>orange</strong>, les valeurs de la V1.1.1 : elle part toutes les 6 h et ne couvre donc pas toujours la dernière période en entier ; l'heure de fin est alors indiquée. Son risque de pluie suit la même règle que celui de PE-AROME (part des 25 scénarios avec au moins 0,2 mm en 3 h, la plus forte de la période) ; dans la bande heure par heure, c'est la part des scénarios avec au moins 0,1 mm dans l'heure. Elle ne prévoit pas les nuages, donc pas de pictogramme.</p>
+    <p>Les <strong>observations</strong> sont en blanc : le dernier relevé en haut de la page, puis les 6 dernières heures dans « Heure par heure » et dans « Évolution ». Pour ces heures, la prévision est celle du dernier réseau ; pour celles d'avant son départ, un réseau parti 6 h plus tôt.</p>
+    <p><strong>Sources d'accord ou non</strong>, en haut de page : on compare la V1.1.6, la V1.1.1 et PE-AROME sur les heures que toutes couvrent. Pluie (0,2 mm ou plus) : d'accord si les trois risques dépassent 75 % ou restent sous 25 % ; hésitation si l'écart entre eux ne dépasse pas 25 points ; désaccord au-delà. Minimum et maximum : d'accord si les médianes sont à 2 °C près, désaccord à partir de 3 °C. Ces limites sont choisies à la main. Être d'accord ne veut pas dire avoir raison : la V1.1.6 et la V1.1.1 utilisent les mêmes relevés, donc elles peuvent se tromper ensemble. Le vent n'est pas comparé : PE-AROME le prévoit en terrain dégagé, et la station est abritée.</p>
+    <p><strong>Les 25 membres</strong> sont affichés une source à la fois : V1.1.6, V1.1.1 ou PE-AROME. Le choix est gardé sur l'appareil. Les grands chiffres vont du membre le plus bas au plus haut, puis viennent la médiane, la pluie prévue par la version et la valeur d'AROME. Pour la pluie, un carré par membre, selon son total. Les totaux, minimums et maximums portent sur les heures restantes de la prévision, pas sur la journée climatologique. PE-AROME ne donne la température que toutes les 3 h, donc un minimum ou un maximum bref peut lui échapper.</p>
+    <p>Dans <strong>Évolution</strong>, le dégradé montre les 25 membres de la source choisie. De la bande la plus pâle à la plus foncée : tous, puis 80 %, 60 %, 40 % et 20 % d'entre eux. Les autres sources sont en tirets fins. Pour la pluie, c'est l'intensité moyenne de chaque tranche de 3 h, avec un trait pour la médiane ; pour la direction, un trait par membre.</p>
+    <p>Les <strong>risques par période</strong> sont la part des membres qui dépassent le seuil au moins une fois dans la période, ou par leur total pour la pluie. Une tranche de 3 h de PE-AROME compte dans la période qui contient son milieu. Les lignes 30 et 35 °C n'apparaissent que si un membre les atteint. Les probabilités de PE-AROME n'ont pas encore été vérifiées avec la station.</p>
+
+    <h2 id="vigilance-couleurs">La vigilance</h2>
+    <p>Les couleurs sont celles de la <strong>vigilance officielle de Météo-France</strong> pour la Haute-Garonne, lues dans l'archive publique de <a href="https://www.data.gouv.fr/datasets/vigilance-meteorologique/">data.gouv.fr</a>. Une nouvelle carte est cherchée à chaque mise à jour des relevés. Elles ne viennent ni des mesures de la station, ni de la V1.1.1, et valent pour <strong>tout le département</strong> : la station peut ne rien mesurer de particulier un jour orange.</p>
+    <p>Pour le passé, la couleur d'une heure est celle de la dernière carte publiée avant cette heure, et la couleur d'un jour est la plus forte de ses 24 h. Gris : aucune carte, car le jour est à venir ou absent de l'archive. Chaque <strong>phénomène</strong> a sa propre couleur : vent, pluie-inondation, orages, neige-verglas, canicule, grand froid. Dans Observations, pour un mois ou une année, des boutons permettent d'en choisir un. La page <a href="./vigilances.html">Vigilances</a> liste tous les jours concernés ; toucher une case montre les relevés de la journée et ce que prévoyaient la V1.1.1 (depuis janvier 2026), AROME et ARPEGE (depuis fin 2023). Jusqu'au 26 novembre 2026, AROME et ARPEGE sont une suite de prévisions à très courte échéance, donc plus faciles ; ensuite, c'est la prévision disponible à 0 h. Les crues et les avalanches ne sont pas affichées : la station ne les mesure pas. Si la dernière carte a plus de 20 h, la page affiche « Vigilance indisponible » plutôt qu'une couleur périmée. Pour un danger, seul le site <a href="https://vigilance.meteofrance.fr/fr/haute-garonne">vigilance.meteofrance.fr</a> fait foi.</p>
+
+    </details>
+
+    <details class="partie"><summary><strong>Les mots techniques</strong><span>RMSE, ridge, quantile, CRPS…</span></summary>
+    <h2 id="methodes">Les mots techniques</h2>
+    <p>Les mots soulignés en pointillés, ici et dans les autres pages, mènent à ces explications.</p>
+    <h3>Pour prévoir</h3>
+    <details id="m-regression" class="version"><summary>Régression linéaire</summary>
+    <p><strong>En bref.</strong> Une somme : chaque relevé est multiplié par un poids, et on additionne.</p>
+    <p>Exemple inventé : température dans 6 h = 2 + 0,8 × température actuelle + 0,3 × évolution de la pression. Avec 10 °C et une pression en baisse de 2 hPa : 2 + 8 − 0,6 = 9,4 °C.</p>
+    <p>Les poids sont appris : on garde ceux qui se trompent le moins sur toutes les heures du passé.</p>
+    <p><strong>Force :</strong> simple, rapide, et on peut lire les poids. <strong>Faiblesse :</strong> l'effet est toujours proportionnel. Elle ne sait pas dire « seulement au-dessus de 85 % d'humidité ».</p>
+    <p>Utilisée par la V1.1.1 à la V1.1.6, avec la pénalité ridge.</p>
+    <p><a href="./cours.html#regression">Cours 3 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-ridge" class="version"><summary>Régression ridge</summary>
+    <p><strong>En bref.</strong> Une régression linéaire à qui on interdit les poids trop grands.</p>
+    <p>Plusieurs relevés disent presque la même chose, comme la température de la dernière heure et celle d'avant. Une régression ordinaire peut alors donner +50 à l'une et −49 à l'autre : ça marche sur le passé, et mal le lendemain. La ridge ajoute une pénalité quand les poids grandissent. Ils restent plus petits et plus stables.</p>
+    <p>Le calcul complet est dans <a href="#ridge">La régression ridge en détail</a>.</p>
+    <p><a href="./cours.html#ridge">Cours 4 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-logistique" class="version"><summary>Régression logistique</summary>
+    <p><strong>En bref.</strong> Elle répond à une question par oui ou non, avec une probabilité : « pleut-il dans 3 h ? » → 27 %.</p>
+    <p>Elle fait la même somme pondérée que la régression linéaire, puis une courbe ramène le résultat entre 0 et 100 %.</p>
+<figure><svg viewBox="0 0 396 184" role="img" aria-label="Courbe logistique : une somme devient une probabilité"><g stroke="#3b4652"><line x1="30" x2="380" y1="150" y2="150"/><line x1="30" x2="380" y1="90" y2="90"/><line x1="30" x2="380" y1="30" y2="30"/></g><polyline points="30.0,149.7 37.3,149.6 44.6,149.5 51.9,149.4 59.2,149.2 66.5,149.0 73.8,148.7 81.0,148.3 88.3,147.8 95.6,147.2 102.9,146.5 110.2,145.5 117.5,144.3 124.8,142.8 132.1,140.9 139.4,138.6 146.7,135.7 154.0,132.2 161.2,128.1 168.5,123.3 175.8,117.7 183.1,111.5 190.4,104.7 197.7,97.5 205.0,90.0 212.3,82.5 219.6,75.3 226.9,68.5 234.2,62.3 241.5,56.7 248.8,51.9 256.0,47.8 263.3,44.3 270.6,41.4 277.9,39.1 285.2,37.2 292.5,35.7 299.8,34.5 307.1,33.5 314.4,32.8 321.7,32.2 329.0,31.7 336.2,31.3 343.5,31.0 350.8,30.8 358.1,30.6 365.4,30.5 372.7,30.4 380.0,30.3" fill="none" stroke="#8ecbff" stroke-width="2.5"/><g stroke="#ffd54f" stroke-dasharray="4 3"><line x1="175.83333333333334" x2="175.83333333333334" y1="150" y2="117.7"/><line x1="30" x2="175.83333333333334" y1="117.7" y2="117.7"/></g><circle cx="175.83333333333334" cy="117.7" r="4" fill="#ffd54f"/><g font-size="11" fill="#b7c0ca"><text x="2" y="154">0 %</text><text x="2" y="94">50 %</text><text x="0" y="26">100 %</text><text x="167.83333333333334" y="109.7" fill="#ffd54f" text-anchor="end">somme −1 : 27 %</text><g text-anchor="middle"><text x="88.33333333333333" y="166">−4</text><text x="205.0" y="166">0</text><text x="321.6666666666667" y="166">+4</text><text x="205" y="180">somme pondérée des relevés</text></g></g></svg><figcaption>La somme peut prendre n'importe quelle valeur ; la courbe la ramène entre 0 et 100 %.</figcaption></figure>
+    <p>Utilisée par la V1.1.6 pour la probabilité de pluie et les risques sur 24 h.</p>
+    <p><a href="./cours.html#pluie">Cours 6 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-arbre" class="version"><summary>Arbre boosté</summary>
+    <p><strong>En bref.</strong> Une suite de questions par oui ou non, et 300 arbres qui se corrigent l'un l'autre.</p>
+    <p>Un arbre de décision pose une question, puis une autre selon la réponse. Au bout, il y a une correction à apporter.</p>
+<figure><svg viewBox="0 0 396 200" role="img" aria-label="Arbre de décision à deux questions"><g stroke="#8a96a3"><path d="M198 42 L100 78 M198 42 L296 78 M100 116 L52 152 M100 116 L148 152 M296 116 L248 152 M296 116 L344 152" fill="none"/></g><g font-size="11.5" fill="#e6e6e6" text-anchor="middle"><rect x="86" y="6" width="224" height="32" rx="6" fill="#2f3842" stroke="#56606e"/><text x="198.0" y="27">La pression baisse de plus de 2 hPa ?</text><rect x="20" y="78" width="160" height="32" rx="6" fill="#2f3842" stroke="#56606e"/><text x="100.0" y="99">L'humidité dépasse 85 % ?</text><rect x="221" y="78" width="150" height="32" rx="6" fill="#2f3842" stroke="#56606e"/><text x="296.0" y="99">Est-il plus de 14 h ?</text><rect x="12" y="152" width="80" height="32" rx="6" fill="#1d4d7a" stroke="#56606e"/><text x="52.0" y="173">−1,2 °C</text><rect x="108" y="152" width="80" height="32" rx="6" fill="#1d4d7a" stroke="#56606e"/><text x="148.0" y="173">−0,4 °C</text><rect x="208" y="152" width="80" height="32" rx="6" fill="#1d4d7a" stroke="#56606e"/><text x="248.0" y="173">−0,8 °C</text><rect x="304" y="152" width="80" height="32" rx="6" fill="#7a3b1d" stroke="#56606e"/><text x="344.0" y="173">+2,1 °C</text><g fill="#9fb0c0"><text x="130" y="60">oui</text><text x="266" y="60">non</text><text x="62" y="134">oui</text><text x="138" y="134">non</text><text x="258" y="134">oui</text><text x="334" y="134">non</text></g></g></svg><figcaption>Un petit arbre inventé. Les vrais ont jusqu'à 31 réponses au bout, et 300 arbres se suivent.</figcaption></figure>
+    <p>Un seul arbre est grossier. On en fait donc un deuxième qui apprend les erreurs du premier, puis un troisième, et ainsi de suite : c'est le « boosting ». La prévision est la somme de toutes les corrections, chacune appliquée à 5 % seulement pour avancer prudemment.</p>
+    <p><strong>Force :</strong> il voit les seuils et les combinaisons (« humide, et pression en baisse »). <strong>Faiblesse :</strong> il ne prévoit pas de changement plus fort que ceux qu'il a appris, donc il rate les records.</p>
+    <p>Utilisé par la V1.2.2, avec l'outil LightGBM.</p>
+    <p><a href="./cours.html#arbres">Cours 7 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-reseau" class="version"><summary>Réseau de neurones</summary>
+    <p><strong>En bref.</strong> Beaucoup de petites sommes pondérées, mises les unes derrière les autres.</p>
+    <p>Un neurone fait une somme pondérée, puis laisse passer le résultat s'il est assez grand. Une première couche de neurones lit les relevés, une deuxième lit la première, et la sortie donne la prévision.</p>
+<figure><svg viewBox="0 0 396 190" role="img" aria-label="Réseau de neurones : relevés, deux couches, prévisions"><g stroke="#56606e" stroke-width=".7"><line x1="40" y1="40" x2="150" y2="30"/><line x1="40" y1="40" x2="150" y2="57"/><line x1="40" y1="40" x2="150" y2="84"/><line x1="40" y1="40" x2="150" y2="111"/><line x1="40" y1="40" x2="150" y2="138"/><line x1="40" y1="70" x2="150" y2="30"/><line x1="40" y1="70" x2="150" y2="57"/><line x1="40" y1="70" x2="150" y2="84"/><line x1="40" y1="70" x2="150" y2="111"/><line x1="40" y1="70" x2="150" y2="138"/><line x1="40" y1="100" x2="150" y2="30"/><line x1="40" y1="100" x2="150" y2="57"/><line x1="40" y1="100" x2="150" y2="84"/><line x1="40" y1="100" x2="150" y2="111"/><line x1="40" y1="100" x2="150" y2="138"/><line x1="40" y1="130" x2="150" y2="30"/><line x1="40" y1="130" x2="150" y2="57"/><line x1="40" y1="130" x2="150" y2="84"/><line x1="40" y1="130" x2="150" y2="111"/><line x1="40" y1="130" x2="150" y2="138"/><line x1="150" y1="30" x2="250" y2="30"/><line x1="150" y1="30" x2="250" y2="57"/><line x1="150" y1="30" x2="250" y2="84"/><line x1="150" y1="30" x2="250" y2="111"/><line x1="150" y1="30" x2="250" y2="138"/><line x1="150" y1="57" x2="250" y2="30"/><line x1="150" y1="57" x2="250" y2="57"/><line x1="150" y1="57" x2="250" y2="84"/><line x1="150" y1="57" x2="250" y2="111"/><line x1="150" y1="57" x2="250" y2="138"/><line x1="150" y1="84" x2="250" y2="30"/><line x1="150" y1="84" x2="250" y2="57"/><line x1="150" y1="84" x2="250" y2="84"/><line x1="150" y1="84" x2="250" y2="111"/><line x1="150" y1="84" x2="250" y2="138"/><line x1="150" y1="111" x2="250" y2="30"/><line x1="150" y1="111" x2="250" y2="57"/><line x1="150" y1="111" x2="250" y2="84"/><line x1="150" y1="111" x2="250" y2="111"/><line x1="150" y1="111" x2="250" y2="138"/><line x1="150" y1="138" x2="250" y2="30"/><line x1="150" y1="138" x2="250" y2="57"/><line x1="150" y1="138" x2="250" y2="84"/><line x1="150" y1="138" x2="250" y2="111"/><line x1="150" y1="138" x2="250" y2="138"/><line x1="250" y1="30" x2="350" y2="55"/><line x1="250" y1="30" x2="350" y2="85"/><line x1="250" y1="30" x2="350" y2="115"/><line x1="250" y1="57" x2="350" y2="55"/><line x1="250" y1="57" x2="350" y2="85"/><line x1="250" y1="57" x2="350" y2="115"/><line x1="250" y1="84" x2="350" y2="55"/><line x1="250" y1="84" x2="350" y2="85"/><line x1="250" y1="84" x2="350" y2="115"/><line x1="250" y1="111" x2="350" y2="55"/><line x1="250" y1="111" x2="350" y2="85"/><line x1="250" y1="111" x2="350" y2="115"/><line x1="250" y1="138" x2="350" y2="55"/><line x1="250" y1="138" x2="350" y2="85"/><line x1="250" y1="138" x2="350" y2="115"/></g><g fill="#8ecbff"><circle cx="40" cy="40" r="7"/><circle cx="40" cy="70" r="7"/><circle cx="40" cy="100" r="7"/><circle cx="40" cy="130" r="7"/><circle cx="150" cy="30" r="7"/><circle cx="150" cy="57" r="7"/><circle cx="150" cy="84" r="7"/><circle cx="150" cy="111" r="7"/><circle cx="150" cy="138" r="7"/><circle cx="250" cy="30" r="7"/><circle cx="250" cy="57" r="7"/><circle cx="250" cy="84" r="7"/><circle cx="250" cy="111" r="7"/><circle cx="250" cy="138" r="7"/><circle cx="350" cy="55" r="7"/><circle cx="350" cy="85" r="7"/><circle cx="350" cy="115" r="7"/></g><g font-size="11" fill="#cbd5df" text-anchor="middle"><text x="45" y="166">relevés des</text><text x="45" y="180">72 dernières h</text><text x="150" y="166">couche 1</text><text x="150" y="180">256 neurones</text><text x="250" y="166">couche 2</text><text x="250" y="180">256 neurones</text><text x="348" y="166">25 échéances</text><text x="348" y="180">× 5 paramètres</text></g></svg><figcaption>Chaque trait est un poids. Schéma simplifié : un vrai réseau a environ 192 000 poids.</figcaption></figure>
+    <p>Au début, les poids sont pris au hasard. Le réseau prévoit, on mesure son erreur, on corrige un peu chaque poids, et on recommence des milliers de fois. Comme le hasard du début compte, on en apprend 8 et on prend leur moyenne.</p>
+    <p><strong>Force :</strong> il trouve seul les combinaisons utiles et lit toute l'évolution des 72 dernières heures. <strong>Faiblesse :</strong> ses poids ne se lisent pas un par un, et il peut apprendre par cœur s'il y a peu de données.</p>
+    <p>Utilisé par la V1.2.2, avec l'outil PyTorch.</p>
+    <p><a href="./cours.html#reseau">Cours 8 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-moyenne" class="version"><summary>Moyenne de plusieurs méthodes</summary>
+    <p><strong>En bref.</strong> Trois avis valent mieux qu'un, s'ils ne se trompent pas au même moment.</p>
+    <p>Exemple inventé : il fera 10 °C. La régression dit 12, l'arbre 9 et le réseau 10. Leur moyenne est 10,3 : elle se trompe de 0,3 °C, alors que les méthodes se trompent de 2, 1 et 0 °C. Dans la V1.2.2, chacune compte pour un tiers.</p>
+    <p>Si les trois se trompent du même côté, la moyenne n'y peut rien.</p>
+    <p><a href="./cours.html#melange">Cours 9 : comprendre et essayer</a></p>
+    </details>
+    <h3>Pour décrire les données</h3>
+    <details id="m-correlation" class="version"><summary>Corrélation</summary>
+    <p><strong>En bref.</strong> Un nombre entre −1 et 1 qui dit si deux grandeurs varient ensemble.</p>
+    <p>Proche de 1 : elles montent ensemble. Proche de −1 : l'une monte quand l'autre baisse. Proche de 0 : pas de lien en ligne droite.</p>
+<figure><svg viewBox="0 0 396 184" role="img" aria-label="Trois nuages de points : corrélation forte, négative et faible"><rect x="4" y="32" width="124" height="116" fill="none" stroke="#3b4652"/><g fill="#8ecbff" opacity=".75"><circle cx="35" cy="122" r="2.4"/><circle cx="46" cy="112" r="2.4"/><circle cx="98" cy="60" r="2.4"/><circle cx="47" cy="103" r="2.4"/><circle cx="44" cy="111" r="2.4"/><circle cx="66" cy="88" r="2.4"/><circle cx="65" cy="91" r="2.4"/><circle cx="43" cy="108" r="2.4"/><circle cx="59" cy="96" r="2.4"/><circle cx="111" cy="46" r="2.4"/><circle cx="49" cy="106" r="2.4"/><circle cx="34" cy="117" r="2.4"/><circle cx="51" cy="100" r="2.4"/><circle cx="37" cy="117" r="2.4"/><circle cx="69" cy="86" r="2.4"/><circle cx="56" cy="101" r="2.4"/><circle cx="97" cy="62" r="2.4"/><circle cx="83" cy="76" r="2.4"/><circle cx="36" cy="117" r="2.4"/><circle cx="57" cy="102" r="2.4"/><circle cx="68" cy="79" r="2.4"/><circle cx="50" cy="106" r="2.4"/><circle cx="50" cy="106" r="2.4"/><circle cx="75" cy="81" r="2.4"/><circle cx="23" cy="127" r="2.4"/><circle cx="84" cy="76" r="2.4"/><circle cx="107" cy="57" r="2.4"/><circle cx="27" cy="128" r="2.4"/><circle cx="80" cy="77" r="2.4"/><circle cx="57" cy="99" r="2.4"/><circle cx="51" cy="104" r="2.4"/><circle cx="69" cy="79" r="2.4"/><circle cx="67" cy="89" r="2.4"/><circle cx="120" cy="45" r="2.4"/><circle cx="52" cy="100" r="2.4"/><circle cx="54" cy="101" r="2.4"/><circle cx="64" cy="93" r="2.4"/><circle cx="48" cy="110" r="2.4"/><circle cx="52" cy="104" r="2.4"/><circle cx="119" cy="38" r="2.4"/><circle cx="104" cy="50" r="2.4"/><circle cx="113" cy="43" r="2.4"/><circle cx="43" cy="109" r="2.4"/><circle cx="58" cy="100" r="2.4"/><circle cx="27" cy="127" r="2.4"/><circle cx="37" cy="117" r="2.4"/><circle cx="52" cy="107" r="2.4"/><circle cx="43" cy="112" r="2.4"/><circle cx="104" cy="60" r="2.4"/><circle cx="73" cy="77" r="2.4"/><circle cx="101" cy="59" r="2.4"/><circle cx="33" cy="124" r="2.4"/><circle cx="43" cy="113" r="2.4"/><circle cx="65" cy="91" r="2.4"/><circle cx="36" cy="120" r="2.4"/><circle cx="58" cy="96" r="2.4"/><circle cx="44" cy="111" r="2.4"/><circle cx="31" cy="122" r="2.4"/><circle cx="85" cy="68" r="2.4"/><circle cx="86" cy="75" r="2.4"/><circle cx="41" cy="115" r="2.4"/><circle cx="45" cy="108" r="2.4"/><circle cx="30" cy="125" r="2.4"/><circle cx="58" cy="95" r="2.4"/><circle cx="68" cy="80" r="2.4"/><circle cx="47" cy="108" r="2.4"/><circle cx="40" cy="116" r="2.4"/><circle cx="32" cy="123" r="2.4"/><circle cx="105" cy="59" r="2.4"/><circle cx="69" cy="88" r="2.4"/><circle cx="75" cy="89" r="2.4"/><circle cx="85" cy="74" r="2.4"/><circle cx="75" cy="82" r="2.4"/><circle cx="77" cy="82" r="2.4"/><circle cx="43" cy="112" r="2.4"/><circle cx="84" cy="71" r="2.4"/><circle cx="48" cy="108" r="2.4"/><circle cx="102" cy="51" r="2.4"/><circle cx="51" cy="110" r="2.4"/><circle cx="45" cy="111" r="2.4"/><circle cx="79" cy="78" r="2.4"/><circle cx="50" cy="105" r="2.4"/><circle cx="105" cy="60" r="2.4"/><circle cx="35" cy="115" r="2.4"/><circle cx="53" cy="102" r="2.4"/><circle cx="95" cy="65" r="2.4"/><circle cx="93" cy="56" r="2.4"/><circle cx="66" cy="82" r="2.4"/><circle cx="44" cy="111" r="2.4"/><circle cx="34" cy="119" r="2.4"/><circle cx="62" cy="95" r="2.4"/><circle cx="34" cy="121" r="2.4"/><circle cx="45" cy="110" r="2.4"/><circle cx="69" cy="87" r="2.4"/><circle cx="67" cy="93" r="2.4"/><circle cx="101" cy="62" r="2.4"/><circle cx="53" cy="104" r="2.4"/><circle cx="86" cy="69" r="2.4"/><circle cx="27" cy="125" r="2.4"/><circle cx="65" cy="92" r="2.4"/><circle cx="72" cy="84" r="2.4"/><circle cx="45" cy="110" r="2.4"/><circle cx="67" cy="96" r="2.4"/><circle cx="82" cy="72" r="2.4"/><circle cx="23" cy="131" r="2.4"/><circle cx="109" cy="50" r="2.4"/><circle cx="92" cy="65" r="2.4"/><circle cx="78" cy="80" r="2.4"/><circle cx="80" cy="78" r="2.4"/><circle cx="63" cy="94" r="2.4"/></g><g font-size="11" fill="#cbd5df" text-anchor="middle"><text x="66" y="22" font-size="13" font-weight="600" fill="#e6e6e6">Forte : 0,99</text><text x="66" y="164">température, et</text><text x="66" y="178">1 h plus tard</text></g><rect x="136" y="32" width="124" height="116" fill="none" stroke="#3b4652"/><g fill="#8ecbff" opacity=".75"><circle cx="162" cy="48" r="2.4"/><circle cx="174" cy="48" r="2.4"/><circle cx="230" cy="108" r="2.4"/><circle cx="185" cy="48" r="2.4"/><circle cx="176" cy="46" r="2.4"/><circle cx="198" cy="62" r="2.4"/><circle cx="197" cy="44" r="2.4"/><circle cx="175" cy="53" r="2.4"/><circle cx="192" cy="54" r="2.4"/><circle cx="246" cy="107" r="2.4"/><circle cx="181" cy="53" r="2.4"/><circle cx="166" cy="50" r="2.4"/><circle cx="195" cy="51" r="2.4"/><circle cx="169" cy="47" r="2.4"/><circle cx="201" cy="56" r="2.4"/><circle cx="187" cy="62" r="2.4"/><circle cx="229" cy="129" r="2.4"/><circle cx="213" cy="107" r="2.4"/><circle cx="168" cy="47" r="2.4"/><circle cx="175" cy="54" r="2.4"/><circle cx="200" cy="78" r="2.4"/><circle cx="182" cy="40" r="2.4"/><circle cx="181" cy="63" r="2.4"/><circle cx="207" cy="54" r="2.4"/><circle cx="158" cy="40" r="2.4"/><circle cx="213" cy="82" r="2.4"/><circle cx="230" cy="90" r="2.4"/><circle cx="157" cy="48" r="2.4"/><circle cx="207" cy="110" r="2.4"/><circle cx="188" cy="80" r="2.4"/><circle cx="182" cy="43" r="2.4"/><circle cx="213" cy="78" r="2.4"/><circle cx="199" cy="56" r="2.4"/><circle cx="252" cy="142" r="2.4"/><circle cx="184" cy="64" r="2.4"/><circle cx="186" cy="59" r="2.4"/><circle cx="193" cy="55" r="2.4"/><circle cx="180" cy="80" r="2.4"/><circle cx="184" cy="55" r="2.4"/><circle cx="254" cy="127" r="2.4"/><circle cx="242" cy="110" r="2.4"/><circle cx="251" cy="129" r="2.4"/><circle cx="177" cy="54" r="2.4"/><circle cx="185" cy="47" r="2.4"/><circle cx="159" cy="38" r="2.4"/><circle cx="169" cy="39" r="2.4"/><circle cx="184" cy="77" r="2.4"/><circle cx="171" cy="64" r="2.4"/><circle cx="236" cy="107" r="2.4"/><circle cx="205" cy="83" r="2.4"/><circle cx="233" cy="115" r="2.4"/><circle cx="159" cy="52" r="2.4"/><circle cx="175" cy="47" r="2.4"/><circle cx="196" cy="67" r="2.4"/><circle cx="168" cy="53" r="2.4"/><circle cx="190" cy="54" r="2.4"/><circle cx="175" cy="46" r="2.4"/><circle cx="163" cy="49" r="2.4"/><circle cx="209" cy="68" r="2.4"/><circle cx="218" cy="81" r="2.4"/><circle cx="170" cy="50" r="2.4"/><circle cx="180" cy="44" r="2.4"/><circle cx="161" cy="46" r="2.4"/><circle cx="190" cy="49" r="2.4"/><circle cx="217" cy="100" r="2.4"/><circle cx="179" cy="46" r="2.4"/><circle cx="172" cy="46" r="2.4"/><circle cx="164" cy="46" r="2.4"/><circle cx="231" cy="118" r="2.4"/><circle cx="202" cy="65" r="2.4"/><circle cx="210" cy="96" r="2.4"/><circle cx="217" cy="78" r="2.4"/><circle cx="206" cy="50" r="2.4"/><circle cx="209" cy="73" r="2.4"/><circle cx="175" cy="43" r="2.4"/><circle cx="218" cy="122" r="2.4"/><circle cx="178" cy="46" r="2.4"/><circle cx="247" cy="126" r="2.4"/><circle cx="183" cy="86" r="2.4"/><circle cx="177" cy="65" r="2.4"/><circle cx="211" cy="63" r="2.4"/><circle cx="182" cy="48" r="2.4"/><circle cx="231" cy="116" r="2.4"/><circle cx="171" cy="39" r="2.4"/><circle cx="185" cy="61" r="2.4"/><circle cx="215" cy="74" r="2.4"/><circle cx="235" cy="100" r="2.4"/><circle cx="198" cy="75" r="2.4"/><circle cx="176" cy="47" r="2.4"/><circle cx="167" cy="66" r="2.4"/><circle cx="192" cy="44" r="2.4"/><circle cx="164" cy="78" r="2.4"/><circle cx="176" cy="53" r="2.4"/><circle cx="201" cy="59" r="2.4"/><circle cx="192" cy="53" r="2.4"/><circle cx="233" cy="108" r="2.4"/><circle cx="184" cy="48" r="2.4"/><circle cx="218" cy="70" r="2.4"/><circle cx="160" cy="40" r="2.4"/><circle cx="197" cy="90" r="2.4"/><circle cx="204" cy="69" r="2.4"/><circle cx="177" cy="52" r="2.4"/><circle cx="192" cy="69" r="2.4"/><circle cx="214" cy="83" r="2.4"/><circle cx="154" cy="46" r="2.4"/><circle cx="241" cy="117" r="2.4"/><circle cx="224" cy="95" r="2.4"/><circle cx="209" cy="57" r="2.4"/><circle cx="212" cy="76" r="2.4"/><circle cx="195" cy="60" r="2.4"/></g><g font-size="11" fill="#cbd5df" text-anchor="middle"><text x="198" y="22" font-size="13" font-weight="600" fill="#e6e6e6">Négative : −0,78</text><text x="198" y="164">température</text><text x="198" y="178">et humidité</text></g><rect x="268" y="32" width="124" height="116" fill="none" stroke="#3b4652"/><g fill="#8ecbff" opacity=".75"><circle cx="307" cy="96" r="2.4"/><circle cx="281" cy="61" r="2.4"/><circle cx="316" cy="75" r="2.4"/><circle cx="315" cy="76" r="2.4"/><circle cx="303" cy="79" r="2.4"/><circle cx="333" cy="85" r="2.4"/><circle cx="285" cy="76" r="2.4"/><circle cx="299" cy="61" r="2.4"/><circle cx="329" cy="93" r="2.4"/><circle cx="305" cy="81" r="2.4"/><circle cx="360" cy="75" r="2.4"/><circle cx="291" cy="70" r="2.4"/><circle cx="307" cy="75" r="2.4"/><circle cx="321" cy="74" r="2.4"/><circle cx="285" cy="77" r="2.4"/><circle cx="279" cy="81" r="2.4"/><circle cx="307" cy="80" r="2.4"/><circle cx="300" cy="86" r="2.4"/><circle cx="303" cy="85" r="2.4"/><circle cx="306" cy="78" r="2.4"/><circle cx="308" cy="76" r="2.4"/><circle cx="305" cy="92" r="2.4"/><circle cx="383" cy="107" r="2.4"/><circle cx="284" cy="92" r="2.4"/><circle cx="287" cy="50" r="2.4"/><circle cx="287" cy="73" r="2.4"/><circle cx="305" cy="82" r="2.4"/><circle cx="284" cy="69" r="2.4"/><circle cx="298" cy="78" r="2.4"/><circle cx="303" cy="83" r="2.4"/><circle cx="294" cy="74" r="2.4"/><circle cx="298" cy="101" r="2.4"/><circle cx="277" cy="95" r="2.4"/><circle cx="312" cy="100" r="2.4"/><circle cx="339" cy="79" r="2.4"/><circle cx="332" cy="85" r="2.4"/><circle cx="309" cy="92" r="2.4"/><circle cx="296" cy="77" r="2.4"/><circle cx="360" cy="81" r="2.4"/><circle cx="303" cy="78" r="2.4"/><circle cx="287" cy="74" r="2.4"/><circle cx="325" cy="88" r="2.4"/><circle cx="327" cy="74" r="2.4"/><circle cx="309" cy="74" r="2.4"/><circle cx="320" cy="68" r="2.4"/><circle cx="305" cy="53" r="2.4"/><circle cx="332" cy="77" r="2.4"/><circle cx="303" cy="117" r="2.4"/><circle cx="277" cy="92" r="2.4"/><circle cx="289" cy="87" r="2.4"/><circle cx="331" cy="90" r="2.4"/><circle cx="327" cy="100" r="2.4"/><circle cx="307" cy="71" r="2.4"/><circle cx="300" cy="93" r="2.4"/><circle cx="291" cy="110" r="2.4"/><circle cx="280" cy="69" r="2.4"/><circle cx="278" cy="82" r="2.4"/><circle cx="312" cy="82" r="2.4"/><circle cx="303" cy="98" r="2.4"/><circle cx="325" cy="90" r="2.4"/><circle cx="305" cy="91" r="2.4"/><circle cx="286" cy="81" r="2.4"/><circle cx="279" cy="57" r="2.4"/><circle cx="281" cy="84" r="2.4"/><circle cx="305" cy="82" r="2.4"/><circle cx="303" cy="71" r="2.4"/><circle cx="328" cy="42" r="2.4"/><circle cx="307" cy="67" r="2.4"/><circle cx="278" cy="83" r="2.4"/><circle cx="282" cy="63" r="2.4"/><circle cx="275" cy="76" r="2.4"/><circle cx="286" cy="88" r="2.4"/><circle cx="294" cy="81" r="2.4"/><circle cx="312" cy="78" r="2.4"/><circle cx="303" cy="40" r="2.4"/><circle cx="310" cy="70" r="2.4"/><circle cx="306" cy="58" r="2.4"/><circle cx="311" cy="75" r="2.4"/><circle cx="299" cy="75" r="2.4"/><circle cx="296" cy="75" r="2.4"/><circle cx="278" cy="81" r="2.4"/><circle cx="303" cy="99" r="2.4"/><circle cx="277" cy="85" r="2.4"/><circle cx="325" cy="95" r="2.4"/><circle cx="314" cy="58" r="2.4"/><circle cx="304" cy="66" r="2.4"/><circle cx="284" cy="76" r="2.4"/><circle cx="311" cy="96" r="2.4"/><circle cx="362" cy="95" r="2.4"/><circle cx="298" cy="93" r="2.4"/><circle cx="307" cy="85" r="2.4"/><circle cx="310" cy="66" r="2.4"/><circle cx="298" cy="47" r="2.4"/><circle cx="290" cy="72" r="2.4"/><circle cx="323" cy="79" r="2.4"/><circle cx="286" cy="94" r="2.4"/><circle cx="305" cy="94" r="2.4"/><circle cx="308" cy="94" r="2.4"/><circle cx="289" cy="55" r="2.4"/><circle cx="318" cy="101" r="2.4"/><circle cx="304" cy="64" r="2.4"/><circle cx="286" cy="44" r="2.4"/><circle cx="312" cy="68" r="2.4"/><circle cx="280" cy="78" r="2.4"/><circle cx="297" cy="50" r="2.4"/><circle cx="286" cy="74" r="2.4"/><circle cx="282" cy="78" r="2.4"/><circle cx="277" cy="82" r="2.4"/><circle cx="309" cy="70" r="2.4"/><circle cx="293" cy="72" r="2.4"/></g><g font-size="11" fill="#cbd5df" text-anchor="middle"><text x="330" y="22" font-size="13" font-weight="600" fill="#e6e6e6">Faible : −0,07</text><text x="330" y="164">vent</text><text x="330" y="178">et pression</text></g></svg><figcaption>Relevés de la station, 110 heures tirées au hasard. La corrélation est calculée sur toutes les heures depuis juin 2023.</figcaption></figure>
+    <p>Autre exemple, à la station : la température et celle du lendemain à la même heure ont une corrélation de 0,92. C'est surtout l'effet des saisons.</p>
+    <p><strong>Attention :</strong> une corrélation ne dit pas que l'une cause l'autre. Elle ne voit pas non plus un décalage constant : une station toujours 3 °C trop chaude garde une corrélation de 1.</p>
+    <p>Utilisée dans Capteurs, pour voir si la station suit toujours AROME, et dans Scores.</p>
+    </details>
+    <details id="m-ecart-type" class="version"><summary>Écart-type</summary>
+    <p><strong>En bref.</strong> L'écart habituel autour de la moyenne.</p>
+    <p>À la station, la température moyenne est de 15,5 °C et l'écart-type de 8,1 °C : environ deux heures sur trois sont entre 7 et 24 °C.</p>
+    <p>Il sert à mettre des hPa, des mm et des °C à la même échelle avant d'apprendre les poids.</p>
+    <p><a href="./cours.html#donnees">Cours 2 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-quantile" class="version"><summary>Quantile et médiane</summary>
+    <p><strong>En bref.</strong> On range les valeurs de la plus petite à la plus grande, et on regarde celle qui est à un certain rang.</p>
+    <p>La médiane est celle du milieu : la moitié des valeurs est en dessous. Le quantile à 10 % laisse 10 % des valeurs en dessous. Entre les quantiles à 10 et 90 %, il y a 8 cas sur 10.</p>
+    <p>Les 25 scénarios de mes versions sont des quantiles de leurs erreurs passées.</p>
+    <p><a href="./cours.html#scenarios">Cours 10 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-schaake" class="version"><summary>Schaake shuffle</summary>
+    <p><strong>En bref.</strong> Une façon de ranger les 25 scénarios pour que chacun ressemble à une vraie journée.</p>
+    <p>À chaque heure, on a 25 températures possibles. Les relier au hasard donnerait des courbes en dents de scie. On regarde donc 25 vraies prévisions passées : si l'une s'est trompée vers le froid à 9 h et encore à 10 h, le scénario qui la suit est froid à 9 h et à 10 h.</p>
+    <p><a href="./cours.html#scenarios">Cours 10 : comprendre et essayer</a></p>
+    </details>
+    <h3>Pour juger une prévision</h3>
+    <details id="m-erreurs" class="version"><summary>RMSE, MAE et biais</summary>
+    <p><strong>En bref.</strong> Trois façons de résumer les erreurs.</p>
+    <p>Exemple inventé, trois erreurs : +1, −1 et +3 °C.</p>
+    <p><strong>Biais</strong>, la moyenne avec les signes : +1 °C. La prévision est trop chaude en moyenne.<br><strong>MAE</strong>, la moyenne sans les signes : 1,7 °C.<br><strong>RMSE</strong> : on met les erreurs au carré, on fait la moyenne, puis la racine : 1,9 °C. Les grosses erreurs y comptent plus.</p>
+    <p><a href="./cours.html#scores">Cours 11 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-persistance" class="version"><summary>Persistance</summary>
+    <p><strong>En bref.</strong> La prévision la plus simple : « il fera comme maintenant », ou comme hier à la même heure.</p>
+    <p>Elle sert de point de comparaison. Une méthode qui ne fait pas mieux n'apporte rien.</p>
+    </details>
+    <details id="m-brier" class="version"><summary>Score de Brier</summary>
+    <p><strong>En bref.</strong> L'erreur d'une probabilité.</p>
+    <p>On annonce 70 % de pluie. S'il pleut, l'erreur est (0,7 − 1)² = 0,09. S'il ne pleut pas, (0,7 − 0)² = 0,49. On fait la moyenne sur toutes les prévisions. 0 serait parfait.</p>
+    <p><a href="./cours.html#pluie">Cours 6 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-crps" class="version"><summary>CRPS</summary>
+    <p><strong>En bref.</strong> L'erreur d'un ensemble de scénarios, dans l'unité du paramètre.</p>
+    <p>Il compare les 25 scénarios à ce qui a été observé. Il est petit si les scénarios sont proches de la réalité et pas inutilement dispersés. Avec un seul scénario, c'est simplement l'écart entre prévu et observé.</p>
+    <p><a href="./cours.html#scenarios">Cours 10 : comprendre et essayer</a></p>
+    </details>
+    <details id="m-bootstrap" class="version"><summary>Fourchette à 95 % (bootstrap)</summary>
+    <p><strong>En bref.</strong> Elle dit si un gain est réel ou peut venir du hasard.</p>
+    <p>On tire au sort des semaines de l'année, certaines plusieurs fois et d'autres jamais, et on refait le calcul du gain. Après 1 000 tirages, on garde la zone où tombent 95 % des résultats. Exemple : +3 % (+2 à +4) est un vrai gain ; +1 % (−1 à +2) ne prouve rien, car zéro est dans la fourchette.</p>
+    <p><a href="./cours.html#scores">Cours 11 : comprendre et essayer</a></p>
+    </details>
+
+    </details>
+
+    <details class="partie"><summary><strong>Mises à jour</strong><span>Ce qui a changé, jour par jour</span></summary>
+    <h2 id="maj">Mises à jour</h2>
+    <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
+    <h3>02/01/2027</h3>
+    <ul>
+
+      <li><strong>Cours</strong> : douze cours courts sur le code, les algorithmes, l'IA et la vérification, avec des essais à manipuler (<a href="./cours.html">page Cours</a>).</li>
+      <li><strong>Méthode</strong> : l'essentiel en haut, le détail en huit parties à ouvrir, et une recherche.</li>
+      <li><strong>V1.3.2</strong> : ses 25 scénarios sont un peu plus larges.</li>      <li>Données : 17 stations Météo-France à moins de 50 km sont enregistrées toutes les 6 minutes, pour de futurs essais ; aucune prévision ne les utilise encore</li>
+      <li>Scores : page <a href="./jours.html">Jour par jour</a>, le prévu et l'observé de chaque journée et de chaque mois, pour les trois versions, AROME et ARPEGE</li>
+      <li>Prévisions de 3, 9, 15 et 21 h supprimées, et scores recalculés sur les départs de 0, 6, 12 et 18 h. Les essais sur 2026 rejouée gardent leurs 8 départs par jour</li>
+      <li>Prévisions sur 24 h à 0, 6, 12 et 18 h, au lieu de toutes les 3 h ; entre deux départs, les prévisions immédiates prennent le relais</li>
+      <li>PI V1.1.6 et V1.2.2 : les deux chaînes en double font aussi une prévision immédiate, comparée à la PI V1.1.1 dans Double</li>
+      <li>PI V1.1.1 : ma prévision immédiate, avec la méthode de la V1.1.1. Un départ par heure, 6 h, toutes les 15 min ; dans Détail, partout où il y a AROME-PI</li>
+      <li>Version en oper et versions en double, affichées en haut des pages de prévision et de scores</li>
+    </ul>
+    <h3>01/01/2027</h3>
+    <ul>
+      <li>V1.2.2 en double à la place de la V1.2.1, avec sa quantité de pluie, dans Résumé, Détail et Double</li>
+      <li>Méthode : les poids de chaque méthode, et les mots techniques expliqués, avec un lien là où ils sont utilisés</li>
+      <li>V1.2.1 : 25 scénarios, dans Résumé et Détail, comparés à ceux de la V1.1.1 et de la V1.1.6 dans Essais et Double</li>
+      <li>V1.2.2 : quantité de pluie sur 24 h à partir des risques, dans Essais</li>
+      <li>Prévision : la V1.2.1 dans Résumé et Détail</li>
+      <li>Double : la V1.2.1 devient la 2e chaîne, jusqu'au 31 janvier à 21 h</li>
+      <li>V1.2.1 : moyenne de trois méthodes, dans Essais</li>
+      <li>Résumé : plus court, pluie de la V1.1.6 en mm, fourchettes sur les 25 membres ; vigilance en tête à partir de l'orange</li>
+      <li>Détail : bien moins de fichiers à charger</li>
+      <li>Capteurs à vérifier : bandeau d'une ligne</li>
+      <li>Records : journée en cours et cumul de pluie provisoire du mois et de l'année</li>
+      <li>V1.1.7 réunie avec la V1.1.6 : même calcul, un seul nom</li>
+      <li>Scores : trois onglets, Oper, Double et Essais</li>
+      <li>Détail : mêmes boutons de source que dans Résumé, et boîtes à moustaches toutes les 3 h</li>
+      <li>Résumé : une source de membres à la fois, fourchettes, un carré par membre pour la pluie, risques par période, accord entre les sources</li>
+      <li>V1.1.6 : 25 scénarios de toutes les variables, dans Résumé et Détail, comparés à ceux de la V1.1.1 sur 2026 et en janvier 2027</li>
+      <li>Méthode : explication détaillée de chaque version</li>
+      <li>Versions renommées : V1.1.1 à V1.1.6</li>
+      <li>V1.1.6 : risque de pluie sur 24 h dans le Résumé</li>
+      <li>Essais V1.1.2 à V1.1.6, puis V1.1.6 en parallèle de la V1.1.1 pendant un mois</li>
+      <li>Scores des essais par mois et par saison, taux d'occurrence</li>
+      <li>Prévisions en cours dans les scores (étoile *)</li>
+      <li>Rafales de PE-AROME</li>
+      <li>Scénarios dans l'évolution du Résumé, et observations sur la page Résumé</li>
+      <li>Vigilance de Météo-France et sa page</li>
+      <li>Page Records et alerte quand un record est battu</li>
+      <li>Piles et signal des capteurs</li>
+      <li>Graphiques agrandissables</li>
+    </ul>
+    <h3>31/12/2026</h3>
+    <ul>
+      <li>V1.1.1 : marge d'erreur et 25 scénarios</li>
+      <li>Année 2026 reconstituée</li>
+      <li>AROME, ARPEGE, PE-AROME, AROME-PI et nuages</li>
+      <li>Page Résumé</li>
+      <li>Scores par mois, saison, année et réseau</li>
+      <li>Matrices</li>
+      <li>Une prévision à 3 jours a été essayée, puis retirée le jour même</li>
+      <li>Contrôle des capteurs face à AROME</li>
+      <li>Alerte de données en retard</li>
+      <li>Heure de Paris partout</li>
+    </ul>
+    <h3>28/12/2026</h3>
+    <ul>
+      <li>Départs toutes les 3 h, de H à H+24 h</li>
+      <li>Rafales et direction du vent</li>
+      <li>Pages Scores et Méthode</li>
+    </ul>
+    <h3>27/12/2026</h3>
+    <ul>
+      <li>Première prévision (le lendemain), puis prévision heure par heure sur 24 h</li>
+      <li>Rose des vents, seuils, température ressentie, période au choix</li>
+    </ul>
+    <h3>16/12/2026</h3>
+    <ul>
+      <li>Archives remises au même format, menu du site, extrêmes avec leur heure</li>
+    </ul>
+    </details>
+
+    </details>
   </main>
-  <script>
-    // Un lien vers une version ouvre son explication
-    const openTarget = () => { const part = document.getElementById(location.hash.slice(1)); if (part && part.tagName === "DETAILS") { part.open = true; } for (let box = part && part.parentElement; box; box = box.parentElement) if (box.tagName === "DETAILS") box.open = true; if (part) part.scrollIntoView(); };
-    addEventListener("hashchange", openTarget);
-    openTarget();
-  </script>
+  <script src="./methode.js?v=1"></script>
   <script src="./poids.js?v=2"></script>
   <script src="./agrandir.js?v=1"></script>
   <script src="./lexique.js?v=1"></script>

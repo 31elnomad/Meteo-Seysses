@@ -24,7 +24,7 @@ jobs:
       - name: Pages (graphiques et heure de Paris)
         run: |
           for file in pages/*.js; do node --check "$file"; done
-          node --test tests/graphiques.test.js tests/essai-v1-3.test.js
+          node --test tests/graphiques.test.js tests/essai-v1-3.test.js tests/cours.test.js
       - name: Récupération Netatmo et contrôle des capteurs
         if: always()
         run: |
