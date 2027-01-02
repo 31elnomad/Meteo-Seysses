@@ -57,6 +57,8 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 | `metar.yml` | toutes les heures, à partir de H+8 | `scripts/metar.py` | METAR |
 | `pi-v131.yml` | toutes les heures, après `metar.yml` | `scripts/pi_v131.py` | PI V1.3.1 |
 | `apprendre-v131.yml` | le 1er du mois | `scripts/forecast_v131.py --apprendre` | poids de la V1.3.1 |
+| `stations.yml` | toutes les heures, à partir de H+6 | `scripts/stations.py` | stations Météo-France, toutes les 6 min |
+| `archive-stations.yml` | le 3 du mois | `scripts/archive_stations.py` | range les mois terminés depuis plus de 30 jours dans la release `archive-stations`, après avoir relu la copie |
 | `archive-metar.yml` | à la main | `scripts/archive_metar.py` | rien dans le dépôt : archive jointe à la release `archive-metar` |
 | `tests.yml` | à chaque pull request | les tests | rien |
 
@@ -93,6 +95,9 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `modeles/historique/` | AROME et ARPEGE heure par heure, de fin 2023 à novembre 2026, pour le contrôle des capteurs |
 | `metar/AAAA/MM/AAAA-MM-JJ.csv` | METAR des aérodromes à moins de 300 km, par journée UTC (`time`, « Z ») : `Pressure` est le QNH, `Visibility` est en mètres (10000 = 10 km ou plus), `raw` est le message d'origine. Utilisés par la V1.3.1, à l'essai |
 | release [`archive-metar`](https://github.com/31elnomad/Meteo-Seysses/releases/tag/archive-metar) | Hors du dépôt : METAR depuis juin 2023, un fichier compressé par an, mêmes colonnes ; `bilan.csv` donne la part des messages présents par terrain. Se refait avec `archive-metar.yml` |
+| `stations/AAAA/MM/AAAA-MM-JJ.csv` | Stations Météo-France à moins de 50 km, toutes les 6 min, par journée UTC (`time`, « Z »). `Rain` : mm en 6 min ; `GustStrength` : rafale sur 10 min ; `Sunshine` : minutes ; `Radiation` : kJ/m² en 6 min ; `Soil10` à `Soil100` : température du sol (cm) ; `Cloud` : octas, aux heures rondes seulement. Une case vide : non mesuré. Pas encore utilisés par les prévisions |
+| `stations/stations.csv` | Ces stations, avec distance (km), direction (degrés) et dernier relevé |
+| release `archive-stations` | Hors du dépôt : les mêmes relevés après 30 jours, un fichier compressé par mois |
 | `metar/stations.csv` | Aérodromes rencontrés, avec leur distance (km) et leur direction (degrés) depuis Seysses |
 | `controle.json` | État des capteurs, alertes, suivi mensuel et vent par direction |
 | `vigilance/` | Vigilance de la Haute-Garonne : `actuelle.json` (dernière carte), `historique.csv` (jaune ou plus depuis juin 2023) |
@@ -131,7 +136,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi tests.test_pi_doubles tests.test_metar tests.test_v131 tests.test_pi_v131 tests.test_membres_v131
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi tests.test_pi_doubles tests.test_stations tests.test_metar tests.test_v131 tests.test_pi_v131 tests.test_membres_v131
 node --test tests/graphiques.test.js tests/essai-v1-3.test.js
 ```
 
