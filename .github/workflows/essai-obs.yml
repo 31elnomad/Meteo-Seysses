@@ -1,0 +1,33 @@
+name: Essai historique
+on:
+  push:
+    branches: [essai-obs-temporaire]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q pandas
+      - run: |
+          cat > /tmp/h.py <<'P'
+          import json,urllib.request,re,pandas as pd,io,gzip
+          d=json.load(urllib.request.urlopen('https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-horaires/'))
+          u=[r['url'] for r in d['resources'] if re.search(r'H_(31|09|32|81|82|11)_',r['url'])]
+          print(len(d['resources']),*u,sep='\n')
+          s=pd.read_csv('data/stations/stations.csv',dtype=str); ids=set(s.iloc[:,0].str.zfill(8))
+          out=[]
+          for x in u:
+              m=re.search(r'(\d{4})-(\d{4})',x)
+              if not m or int(m[2])<2023: continue
+              t=pd.read_csv(x,sep=';',compression='gzip',dtype=str,usecols=lambda c:c.strip() in ['NUM_POSTE','NOM_USUEL','LAT','LON','ALTI','AAAAMMJJHH','RR1','FF','DD','FXI','FXY','T','TD','U','PMER','PSTAT','N'])
+              t['NUM_POSTE']=t.NUM_POSTE.str.strip().str.zfill(8); t=t[t.NUM_POSTE.isin(ids)&(t.AAAAMMJJHH>='2023061800')]; print(x.split('/')[-1],len(t),t.AAAAMMJJHH.max()); out.append(t)
+          t=pd.concat(out); print(t.groupby(['NUM_POSTE','NOM_USUEL']).agg(n=('T','size'),T=('T','count'),U=('U','count'),P=('PMER','count'),Ps=('PSTAT','count'),F=('FF','count'),R=('RR1','count'),deb=('AAAAMMJJHH','min'),fin=('AAAAMMJJHH','max')).to_string())
+          t.to_csv('historique.csv.gz',index=False)
+          P
+          python /tmp/h.py
+          ls -l historique.csv.gz
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f historique.csv.gz; git commit -qm "historique"; git push
