@@ -1,8 +1,8 @@
-// Onglet « Double » : l'oper (V1.1.1) et les chaînes en double, V1.1.6, V1.2.2 et V1.3.1, sur janvier 2027
-// (data/previsions/comparaison-2027-01.json, scripts/forecast_v15.py, forecast_v121.py et forecast_v131.py)
+// Onglet « Double » : l'oper (V1.1.1) et les chaînes en double, V1.1.6, V1.2.2, V1.3.1 et V1.3.3, sur janvier 2027
+// (data/previsions/comparaison-2027-01.json, scripts/forecast_v15.py, forecast_v121.py, forecast_v131.py et forecast_v133.py)
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg", byId = id => document.getElementById(id);
-    let OURS = [["v11", "V1.1.1", "#ff8c1a"], ["v15", "V1.1.6", "#ff5252"], ["v121", "V1.2.2", "#c6ff4a"], ["v131", "V1.3.1", "#00e5ff"]], ALL = [...OURS, ["arome", "AROME", "#4da3ff"], ["arpege", "ARPEGE", "#40e0b0"]];
+    let OURS = [["v11", "V1.1.1", "#ff8c1a"], ["v15", "V1.1.6", "#ff5252"], ["v121", "V1.2.2", "#c6ff4a"], ["v131", "V1.3.1", "#00e5ff"], ["v133", "V1.3.3", "#ff4fd8"]], ALL = [...OURS, ["arome", "AROME", "#4da3ff"], ["arpege", "ARPEGE", "#40e0b0"]];
     const VARIABLES = { Temperature: ["Température", "°C", 2], Humidity: ["Humidité", "%", 1], Pressure: ["Pression", "hPa", 2], WindStrength: ["Vent moyen", "km/h", 2], GustStrength: ["Rafales", "km/h", 1], WindAngle: ["Direction du vent", "°", 0], Rain: ["Pluie horaire", "mm", 3] };
     // Crée un élément HTML : balise, texte et classe CSS facultatifs
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
@@ -45,7 +45,7 @@
     function verdict(data) {
         const box = el("div", undefined, "verdict"), entries = Object.entries(VARIABLES).map(([key, [name]]) => [name.toLowerCase(), data.variables[key]]), ranged = entries.filter(([, entry]) => entry.fourchette);
         // Duels : titre, suffixe des résultats dans le fichier, les deux versions
-        const duels = [["V1.1.6 contre l'oper", "", "V1.1.6", "V1.1.1"], ["V1.2.2 contre l'oper", "_v121", "V1.2.2", "V1.1.1"], ["V1.2.2 contre V1.1.6", "_v121_v15", "V1.2.2", "V1.1.6"], ["V1.3.1 contre l'oper", "_v131", "V1.3.1", "V1.1.1"], ["V1.3.1 contre V1.1.6", "_v131_v15", "V1.3.1", "V1.1.6"], ["V1.3.1 contre V1.2.2", "_v131_v121", "V1.3.1", "V1.2.2"]].filter(([, key]) => ranged.some(([, entry]) => entry[`fourchette${key}`]));
+        const duels = [["V1.1.6 contre l'oper", "", "V1.1.6", "V1.1.1"], ["V1.2.2 contre l'oper", "_v121", "V1.2.2", "V1.1.1"], ["V1.2.2 contre V1.1.6", "_v121_v15", "V1.2.2", "V1.1.6"], ["V1.3.1 contre l'oper", "_v131", "V1.3.1", "V1.1.1"], ["V1.3.1 contre V1.1.6", "_v131_v15", "V1.3.1", "V1.1.6"], ["V1.3.1 contre V1.2.2", "_v131_v121", "V1.3.1", "V1.2.2"], ["V1.3.3 contre l'oper", "_v133", "V1.3.3", "V1.1.1"], ["V1.3.3 contre V1.2.2", "_v133_v121", "V1.3.3", "V1.2.2"], ["V1.3.3 contre V1.3.1", "_v133_v131", "V1.3.3", "V1.3.1"]].filter(([, key]) => ranged.some(([, entry]) => entry[`fourchette${key}`]));
         const say = (title, text) => { const line = el("p"); line.append(el("strong", title), text); box.append(line); };
         if (!ranged.length) { say("Trop tôt pour conclure. ", "Il faut au moins 7 jours de prévisions. Les chiffres ci-dessous sont provisoires."); return box; }
         duels.forEach(([title, key, first, second]) => {
@@ -74,9 +74,9 @@
         const answer = await fetch("../data/previsions/comparaison-2027-01.json", { cache: "no-cache" });
         if (!answer.ok) throw new Error("Comparaison indisponible.");
         const data = await answer.json(), [day, hour] = data.fait.split(" ");
-        [OURS, ALL] = [OURS, ALL].map(list => list.filter(([source]) => !["v121", "v131"].includes(source) || data.variables?.Temperature.scores[source])); // chaîne pas encore calculée
+        [OURS, ALL] = [OURS, ALL].map(list => list.filter(([source]) => !["v121", "v131", "v133"].includes(source) || data.variables?.Temperature.scores[source])); // chaîne pas encore calculée
         byId("progress").style.width = `${Math.max(1, 100 * data.terminees / data.prevues)}%`;
-        byId("status").textContent = `${plural(data.terminees, "prévision")} terminée${data.terminees > 1 ? "s" : ""} sur ${data.prevues}${data.en_cours ? `, et ${data.en_cours} en cours *` : ""}. Mis à jour le ${day.split("-").reverse().join("/")} à ${hour}.${data.reconstituees ? ` ${plural(data.reconstituees, "prévision")} V1.1.6 calculée${data.reconstituees > 1 ? "s" : ""} après coup, avec les seuls relevés connus à l'émission.` : ""}${data.v121?.reconstituees ? ` Même chose pour ${data.v121.reconstituees} de la V1.2.2.` : ""}${data.v131?.reconstituees ? ` Et pour ${data.v131.reconstituees} de la V1.3.1.` : ""}`;
+        byId("status").textContent = `${plural(data.terminees, "prévision")} terminée${data.terminees > 1 ? "s" : ""} sur ${data.prevues}${data.en_cours ? `, et ${data.en_cours} en cours *` : ""}. Mis à jour le ${day.split("-").reverse().join("/")} à ${hour}.${data.reconstituees ? ` ${plural(data.reconstituees, "prévision")} V1.1.6 calculée${data.reconstituees > 1 ? "s" : ""} après coup, avec les seuls relevés connus à l'émission.` : ""}${data.v121?.reconstituees ? ` Même chose pour ${data.v121.reconstituees} de la V1.2.2.` : ""}${data.v131?.reconstituees ? ` Et pour ${data.v131.reconstituees} de la V1.3.1.` : ""}${data.v133?.reconstituees ? ` Et pour ${data.v133.reconstituees} de la V1.3.3.` : ""}`;
         if (!data.variables) { byId("verdict").replaceChildren(el("p", "Aucune prévision n'a encore assez d'heures observées.", "note")); return; }
         const star = data.en_cours ? " *" : "", select = byId("variable"), { variables } = data;
         byId("verdict").replaceChildren(verdict(data));
@@ -84,7 +84,7 @@
             return [`${name} (${unit})`, ...cells(OURS.map(([source]) => variables[key].scores[source]?.[0]), digits)];
         }));
         // Gains : chaque chaîne face à l'oper, puis les chaînes entre elles ; en vert quand la fourchette est au-dessus de zéro
-        const duels = [["V1.1.6 / oper", ""], ["V1.2.2 / oper", "_v121"], ["V1.3.1 / oper", "_v131"], ["V1.2.2 / V1.1.6", "_v121_v15"], ["V1.3.1 / V1.2.2", "_v131_v121"]].filter(([, suffix]) => Number.isFinite(variables.Temperature[`gain${suffix}`]));
+        const duels = [["V1.1.6 / oper", ""], ["V1.2.2 / oper", "_v121"], ["V1.3.1 / oper", "_v131"], ["V1.3.3 / oper", "_v133"], ["V1.2.2 / V1.1.6", "_v121_v15"], ["V1.3.1 / V1.2.2", "_v131_v121"], ["V1.3.3 / V1.2.2", "_v133_v121"]].filter(([, suffix]) => Number.isFinite(variables.Temperature[`gain${suffix}`]));
         fill(byId("gains"), ["Gain", ...duels.map(([name]) => name)], Object.entries(VARIABLES).filter(([key]) => Number.isFinite(variables[key].gain)).map(([key, [name]]) => [name, ...duels.map(([, suffix]) => {
             const gain = variables[key][`gain${suffix}`], range = variables[key][`fourchette${suffix}`];
             return Number.isFinite(gain) ? { text: `${signed(gain, 0)} %${range ? ` (${signed(range[0], 0)} à ${signed(range[1], 0)})` : ""}`, best: Boolean(range) && range[0] > 0 } : "—";

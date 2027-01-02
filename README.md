@@ -17,6 +17,7 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 | Observations, records | Records de chaque paramètre, par mois et par année | `pages/records.html`, `records.js` |
 | Observations, capteurs | État des capteurs, alertes, écart avec AROME | `pages/capteurs.html`, `controle.js` |
 | Prévision, résumé | Prochaines 24 h, avec pictogrammes et risques | `pages/resume.html`, `resume.js` |
+| Prévision, par version | Un onglet par version, AROME et ARPEGE : une seule prévision à la fois | `pages/version.html`, `version.js`, `onglets.js` |
 | Prévision, détail | Tous les modèles, variable par variable | `pages/prevision.html`, `prevision-horaire.js`, `prevision.js` |
 | Scores | Erreurs des prévisions passées | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
 | Méthode | Tout ce qui est calculé, expliqué | `pages/methode.html`, `methode.js` |
@@ -33,14 +34,14 @@ Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soi
 | V1.1.6 | Nouvelle version à l'essai : soleil, saison, une régression par réseau, pluie en deux étapes, risque de dépasser 0,1, 1 et 5 mm sur 24 h et 25 scénarios | 24 h, heure par heure | avec chaque V1.1.1 |
 | V1.3.1 | En double : la V1.1.1, avec les METAR d'une trentaine d'aérodromes, les nuages, le risque de pluie, le temps de chaque heure et 25 scénarios ([page](https://31elnomad.github.io/Meteo-Seysses/pages/essai-v1-3.html)) | 24 h, heure par heure | avec chaque V1.1.1 |
 | V1.3.2 | À l'essai : la V1.2.2, corrigée par ce que les METAR apportent, avec 25 scénarios ([page](https://31elnomad.github.io/Meteo-Seysses/pages/essai-v1-3.html?version=v132)) | 24 h, heure par heure | avec chaque V1.1.1 |
-| V1.3.3 | À l'essai : les trois méthodes de la V1.2.2, réapprises avec les METAR et 17 stations Météo-France proches, avec 25 scénarios ([page](https://31elnomad.github.io/Meteo-Seysses/pages/essai-v1-3.html?version=v133)) | 24 h, heure par heure | avec chaque V1.1.1, vers H+15 |
+| V1.3.3 | En double : les trois méthodes de la V1.2.2, réapprises avec les METAR et 17 stations Météo-France proches, avec 25 scénarios ([page](https://31elnomad.github.io/Meteo-Seysses/pages/essai-v1-3.html?version=v133)) | 24 h, heure par heure | avec chaque V1.1.1, vers H+15 |
 | AROME, ARPEGE | Météo-France, via Open-Meteo | 24 h, heure par heure | avec chaque V1.1.1 |
 | PE-AROME | Météo-France (API) : 25 scénarios | toutes les 3 h | 4 réseaux par jour |
 | PI V1.1.1 | Ma prévision immédiate : même méthode que la V1.1.1, sur des relevés groupés par 15 min | 6 h, tous les quarts d'heure | toutes les heures |
 | PI V1.1.6, PI V1.2.2 | Les deux chaînes en double, en prévision immédiate | 6 h, tous les quarts d'heure | toutes les heures |
 | PI V1.3.1 | En double : la PI V1.1.1, avec les METAR de l'heure, les nuages et le temps | 6 h, tous les quarts d'heure | toutes les heures, vers H+10 |
 | PI V1.3.2 | À l'essai : la PI V1.2.2, corrigée par les METAR | 6 h, tous les quarts d'heure | toutes les heures, après les autres PI |
-| PI V1.3.3 | À l'essai : même méthode que la V1.3.3, avec les relevés de l'heure | 6 h, tous les quarts d'heure | toutes les heures, après les autres PI |
+| PI V1.3.3 | En double : même méthode que la V1.3.3, avec les relevés de l'heure | 6 h, tous les quarts d'heure | toutes les heures, après les autres PI |
 | AROME-PI | Météo-France, via Open-Meteo | 6 h, tous les quarts d'heure | toutes les heures |
 
 La V1.1.1 n'utilise que les relevés de la station : elle ne voit pas arriver les perturbations.
@@ -96,11 +97,11 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `previsions/v1-2-1/membres/AAAA/MM/` | Les 25 scénarios de la V1.2.2 (`scripts/membres_v121.py`), gardés 30 jours : ses propres erreurs passées, et les pluies de la V1.1.6. Scores par émission dans `previsions/v1-2-1/scores-membres.csv`, comparaison avec la V1.1.1 et la V1.1.6 dans `previsions/membres-v121.json` |
 | `previsions/v1-3-1/` | V1.3.1 (`scripts/forecast_v131.py`) : `AAAA/MM/` une prévision par départ, avec `RainChance` (%), `CloudOctas` (octas, à Blagnac), `ConvectionChance` (%, CB ou TCU à Blagnac) et `temps` ; `derniere.json` est la dernière, lue par `pages/essai-v1-3.js` ; `modele.npz` contient les poids. `membres/` : 25 scénarios (`scripts/membres_v131.py`), gardés 30 jours, nuages compris ; duels dans `previsions/membres-v131.json` ; `derniers-membres.json` est le dernier, `scores-membres.json` les compare aux autres versions, et `rejeu-2026.csv.gz` donne leurs erreurs passées. Rejeu de 2026 : `previsions/essai-v1-3-1.json` |
 | `previsions/v1-3-2/`, `previsions/pi/v1-3-2/` | V1.3.2 (`scripts/forecast_v132.py`, `membres_v132.py`, `pi_v132.py`) : mêmes fichiers que la V1.3.1. `dosages.json` : part de l'apport des METAR ajoutée à la V1.2.2, réglée sur 2026. Scores de juillet à décembre 2026 : `previsions/essai-v1-3-2.json` |
-| `previsions/v1-3-3/`, `previsions/pi/v1-3-3/` | V1.3.3 (`scripts/forecast_v133.py`, `membres_v133.py`, `pi_v133.py`, et `voisins.py` pour les stations et les METAR) : mêmes fichiers que la V1.3.2, avec `HumidityBrut` et `GustStrengthBrut`, les prévisions avant correction des erreurs récentes. `modeles/` : régression, arbres et réseaux. Scores : `previsions/essai-v1-3-3.json` |
+| `previsions/v1-3-3/`, `previsions/pi/v1-3-3/` | V1.3.3 (`scripts/forecast_v133.py`, `membres_v133.py`, `pi_v133.py`, et `voisins.py` pour les stations et les METAR) : mêmes fichiers que la V1.3.2, avec `HumidityBrut` et `GustStrengthBrut`, les prévisions avant correction des erreurs récentes. `modeles/` : régression, arbres et réseaux. Scores : `previsions/essai-v1-3-3.json` ; scénarios de janvier : `previsions/v1-3-3/scores-membres.csv` et `previsions/membres-v133.json` |
 | `cours.json` | Chiffres et courbes de la page Cours, calculés à la demande par `scripts/cours.py` (demande `lightgbm`) |
 | `previsions/poids.json` | Poids des régressions (V1.1.1 et V1.1.6), refaits une fois par jour, et influence des relevés sur l'arbre et les réseaux de la V1.2.2 (`scripts/poids.py`, avec `--methodes` quand ils sont réappris). Affichés par `pages/poids.js` |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1.1 (scénarios gardés 30 jours) |
-| `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période ; `matrices/` : prévu et observé de chaque départ, par mois et par source (`v116`, `v122`, `arome`, `arpege`), lus par `pages/matrices.js` et `pages/jours.js` |
+| `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période ; `matrices/` : prévu et observé de chaque départ, par mois et par source (`v116`, `v122`, `v131`, `v133`, `arome`, `arpege`), lus par `pages/matrices.js` et `pages/jours.js` |
 | `modeles/arome/`, `modeles/arpege/` | AROME et ARPEGE, aux mêmes heures et avec les mêmes colonnes que la V1.1.1 |
 | `modeles/passages/` | Réseaux complets d'AROME et d'ARPEGE, avec les niveaux d'altitude |
 | `modeles/pe-arome/`, `modeles/arome-pi/` | Un fichier par réseau, nommé par son heure de départ (UTC, « Z ») |

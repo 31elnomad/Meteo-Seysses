@@ -92,7 +92,7 @@
       <tr><th style="color:#c6ff4a"><a href="#v1-2-2">V1.2.2</a></th><td>En double. Moyenne de trois méthodes, dont un réseau de neurones</td></tr>
       <tr><th style="color:#00e5ff"><a href="#v1-3-1">V1.3.1</a></th><td>En double. La V1.1.1, qui voit aussi les aérodromes ; prévoit les nuages et le temps</td></tr>
       <tr><th><a href="#v1-3-2">V1.3.2</a></th><td>À l'essai. La V1.2.2, corrigée par les aérodromes</td></tr>
-      <tr><th><a href="#v1-3-3">V1.3.3</a></th><td>À l'essai. Les trois méthodes de la V1.2.2, qui voient aussi les aérodromes et 17 stations proches</td></tr>
+      <tr><th style="color:#ff4fd8"><a href="#v1-3-3">V1.3.3</a></th><td>En double. Les trois méthodes de la V1.2.2, qui voient aussi les aérodromes et 17 stations proches</td></tr>
     </table>
     <p>Les versions en double sont comparées à la V1.1.1 pendant tout janvier 2027 : <a href="./comparaison.html">résultats</a>. Elles existent aussi en <a href="#pi-station">prévision immédiate</a>, sur 6 h.</p>
     <p class="vers-cours"><a href="./cours.html"><strong>Comprendre de zéro</strong><span>Douze cours courts, avec des essais à manipuler et du code</span></a></p>
@@ -103,7 +103,7 @@
 
     <details class="partie"><summary><strong>Mes prévisions</strong><span>Ce que calcule chaque version, et ses 25 scénarios</span></summary>
     <h2 id="versions">Mes versions, une par une</h2>
-    <p>Jusqu'à la V1.2.2, mes versions n'utilisent que les relevés de la station ; la V1.3.1 y ajoute les METAR, et la V1.3.3 des stations proches. Chacune part de la précédente et change une seule chose. Le deuxième chiffre change quand la méthode change : V1.1 pour la régression, V1.2 pour la moyenne de trois méthodes, V1.3 pour l'ajout des METAR. <strong>La prévision du site est la V1.1.1</strong> ; les V1.1.2 à V1.2.2 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais</a>). Depuis le 1er janvier 2027 à 0 h, <strong>la V1.1.6, la V1.2.2 et la V1.3.1 tournent en parallèle</strong> de la V1.1.1, et les quatre sont comparées sur tout le mois de janvier (page <a href="./comparaison.html">Double</a>).</p>
+    <p>Jusqu'à la V1.2.2, mes versions n'utilisent que les relevés de la station ; la V1.3.1 y ajoute les METAR, et la V1.3.3 des stations proches. Chacune part de la précédente et change une seule chose. Le deuxième chiffre change quand la méthode change : V1.1 pour la régression, V1.2 pour la moyenne de trois méthodes, V1.3 pour l'ajout des METAR. <strong>La prévision du site est la V1.1.1</strong> ; les V1.1.2 à V1.2.2 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais</a>). Depuis le 1er janvier 2027 à 0 h, <strong>la V1.1.6, la V1.2.2, la V1.3.1 et la V1.3.3 tournent en parallèle</strong> de la V1.1.1, et les cinq sont comparées sur tout le mois de janvier (page <a href="./comparaison.html">Double</a>).</p>
     <table class="fiche">
       <tr><th>Version</th><th>Ce qui change</th><th>Gain sur la V1.1.1</th></tr>
       <tr><th>Lendemain<br><small>27/12/2026</small></th><td>Tn, Tx et pluie du lendemain, à partir de résumés journaliers. Gardée en bas de la page Détail</td><td>Pas comparable</td></tr>
@@ -117,7 +117,7 @@
       <tr><th style="color:#c6ff4a"><a href="#v1-2-2">V1.2.2</a><br><small>01/01/2027</small></th><td>Autre méthode : moyenne de la V1.1.6, d'un arbre boosté et d'un réseau de neurones ; <a href="#v1-2-2-pluie">quantité de pluie</a> à partir des risques ; 25 scénarios. En double</td><td>Température +18 %, humidité +18 %, vent +13 %, pression et direction +7 %, rafales +5 %. Pluie sur 24 h : pas de gain prouvé, mais 6 % d'erreur en moins que la V1.1.6</td></tr>
       <tr><th style="color:#00e5ff"><a href="#v1-3-1">V1.3.1</a><br><small>02/01/2027</small></th><td>La V1.1.1, avec les METAR d'une trentaine d'aérodromes à moins de 300 km ; nuages, risque de pluie, temps de chaque heure et 25 scénarios. En double</td><td>Pression +14 %, température +13 %, humidité +10 %, rafales +3 %. Scénarios de pluie sur 24 h : 15 % d'erreur en moins</td></tr>
       <tr><th><a href="#v1-3-2">V1.3.2</a><br><small>02/01/2027</small></th><td>La V1.2.2, corrigée par les METAR pour la température, l'humidité et la pression ; pluie, nuages et temps de la V1.3.1. À l'essai</td><td>Juillet à décembre 2026 : température +26 %, humidité +26 %, vent +16 %, pression +14 %, rafales +7 %</td></tr>
-      <tr><th><a href="#v1-3-3">V1.3.3</a><br><small>02/01/2027</small></th><td>Les trois méthodes de la V1.2.2, réapprises avec les METAR et 17 stations Météo-France proches, pour la température, l'humidité, la pression et les rafales. À l'essai</td><td>Juillet à décembre 2026 : température +33 %, humidité +29 %, pression +18 %, vent +16 %, rafales +9 %</td></tr>
+      <tr><th style="color:#ff4fd8"><a href="#v1-3-3">V1.3.3</a><br><small>02/01/2027</small></th><td>Les trois méthodes de la V1.2.2, réapprises avec les METAR et 17 stations Météo-France proches, pour la température, l'humidité, la pression et les rafales. En double</td><td>Juillet à décembre 2026 : température +33 %, humidité +29 %, pression +18 %, vent +16 %, rafales +9 %</td></tr>
     </table>
     <p>Les versions ont changé de nom le 1er janvier 2027. Anciens noms, dans l'ordre : V1.1, V1.2, V1.2 soleil, V1.3, V1.4, V1.5 et V1.6. Ils sont devenus V1.1.1, V1.1.2, V1.1.3, V1.1.4, V1.1.5, V1.1.6 et V1.1.7. Le même jour, la V1.1.7 a été réunie avec la V1.1.6, et son nom n'est plus utilisé. Les fichiers gardent les anciens noms : <code>v1-5</code> contient les prévisions heure par heure de la V1.1.6, et <code>v1-6</code> ses risques sur 24 h et ses scénarios. La V1.2.1 est aussi devenue, le même jour, la V1.2.2 : ses fichiers restent dans <code>v1-2-1</code>.</p>
     <p>Un gain de + 10 % veut dire que l'erreur (RMSE) baisse de 10 %.</p>
@@ -397,7 +397,7 @@
     <p><strong>Ce qui vient d'ailleurs.</strong> Le vent et la direction sont ceux de la V1.2.2, et ceux de la V1.3.1 quand elle s'arrêtera. La pluie, les risques, les nuages et le temps sont ceux de la V1.3.1 : les stations n'y apportent rien de plus.</p>
     <p><strong>Résultat.</strong> De juillet à décembre 2026, face à la V1.3.2 : 9 % d'erreur en moins pour la température, 4 % pour l'humidité et la pression. Le gain est surtout net sur les 6 premières heures (13, 9 et 12 %). Pour les rafales, il n'est prouvé que sur ces 6 heures (5 %).</p>
     <p><strong>La prévision immédiate.</strong> Même méthode, toutes les heures, avec le METAR et les stations de l'heure. D'octobre à décembre 2026, entre 4 et 6 h : 14 % d'erreur en moins que la PI V1.3.2 pour la température, 8 % pour l'humidité, 17 % pour la pression et 7 % pour les rafales.</p>
-    <p><strong>Les limites.</strong> Une seule année rejouée. Le passé des stations est contrôlé par Météo-France, le direct ne l'est pas encore. Une station absente est remplacée par sa valeur habituelle. Les modèles sont réappris tous les 3 mois.</p>
+    <p><strong>Les limites.</strong> Une seule année rejouée. Le passé des stations est contrôlé par Météo-France, le direct ne l'est pas encore. Une station absente est remplacée par sa valeur habituelle. Les modèles sont réappris tous les 3 mois ; ceux de janvier 2027 n'ont vu que des relevés d'avant le 1er janvier.</p>
     <p>Détail : <a href="./essai-v1-3.html?version=v133">page de la V1.3.3</a>. Scripts : <code>scripts/forecast_v133.py</code>, <code>membres_v133.py</code>, <code>pi_v133.py</code> et <code>voisins.py</code>. Données des stations : Météo-France.</p>
     </details>
     <h2 id="v11">V1.1.1 : les détails du calcul</h2>
@@ -935,7 +935,8 @@
     <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
     <h3>02/01/2027</h3>
     <ul>
-      <li>V1.3.3, à l'essai : les trois méthodes de la V1.2.2, réapprises avec les METAR et 17 stations Météo-France, avec prévision immédiate et 25 scénarios (<a href="./essai-v1-3.html?version=v133">page</a>)</li>
+      <li>Prévision : un onglet par version, plus AROME et ARPEGE (<a href="./version.html?v=v133">exemple</a>)</li>
+      <li>V1.3.3, 4e chaîne en double : les trois méthodes de la V1.2.2, réapprises avec les METAR et 17 stations Météo-France, avec prévision immédiate et 25 scénarios (<a href="./essai-v1-3.html?version=v133">page</a>)</li>
 
       <li><strong>Réglages</strong> : une page avec la taille des réseaux, les arbres, les pénalités et les dosages, et pour quels paramètres (<a href="./reglages.html">page Réglages</a>). Des schémas dans les cours.</li>
       <li><strong>Cours</strong> : douze cours courts sur le code, les algorithmes, l'IA et la vérification, avec des essais à manipuler (<a href="./cours.html">page Cours</a>).</li>

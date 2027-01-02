@@ -15,9 +15,11 @@ const V15 = { key: "v15", label: "V1.1.6", color: "#ff5252", dash: "" };
 const V121 = { key: "v121", label: "V1.2.2", color: "#c6ff4a", dash: "" };
 // V1.3.1, 3e chaîne en double : la V1.1.1 avec les METAR (scripts/forecast_v131.py et membres_v131.py)
 const V131 = { key: "v131", label: "V1.3.1", color: "#00e5ff", dash: "" };
+// V1.3.3, 4e chaîne en double : METAR et stations proches (scripts/forecast_v133.py et membres_v133.py)
+const V133 = { key: "v133", label: "V1.3.3", color: "#ff4fd8", dash: "" };
 // Nos versions ne prévoient pas les nuages, à la différence d'AROME et d'ARPEGE
-const LIGHT = { [V15.key]: "#ffb3b3", [V121.key]: "#eaffb8", [V131.key]: "#b8f7ff" }; // teinte claire, pour la prévision au-dessus de ses scénarios
-const ownVersion = model => [V15.key, V121.key, V131.key].includes(model.key);
+const LIGHT = { [V15.key]: "#ffb3b3", [V121.key]: "#eaffb8", [V131.key]: "#b8f7ff", [V133.key]: "#ffc4f2" }; // teinte claire, pour la prévision au-dessus de ses scénarios
+const ownVersion = model => [V15.key, V121.key, V131.key, V133.key].includes(model.key);
 // Prévision immédiate de Météo-France (scripts/arome_pi.py) : 6 h, toutes les 15 min, un réseau par heure
 const PI = { key: "pi", label: "AROME-PI", color: "#ff6fae", step: 900000 };
 // Nos prévisions immédiates, avec la méthode de chaque version : 6 h, toutes les 15 min, un départ par heure.
@@ -26,7 +28,8 @@ const OWN_PIS = [
     { key: "pi11", label: "PI V1.1.1", color: "#ffc53d", folder: "pi" },
     { key: "pi116", label: "PI V1.1.6", color: "#ff5252", folder: "pi/v1-1-6" },
     { key: "pi122", label: "PI V1.2.2", color: "#c6ff4a", folder: "pi/v1-2-2" },
-    { key: "pi131", label: "PI V1.3.1", color: "#00e5ff", folder: "pi/v1-3-1" } // avec les METAR
+    { key: "pi131", label: "PI V1.3.1", color: "#00e5ff", folder: "pi/v1-3-1" }, // avec les METAR
+    { key: "pi133", label: "PI V1.3.3", color: "#ff4fd8", folder: "pi/v1-3-3" } // avec les METAR et les stations proches
 ];
 const OWN_PI_SINCE = Date.UTC(2027, 0, 1);
 const isNowcast = key => key === PI.key || OWN_PIS.some(own => own.key === key);
@@ -839,7 +842,7 @@ function scenarioSources(variable, rows) {
     const mine = (label, members, main, color, light, rain) => members ? [{ name: `la ${label}`, label, title: `Prévi ${label}`, others: [], color, light, note: `Traits fins : les scénarios, ${variable.end ? rain : "tirés de ses erreurs passées"}.`,
         points: variable.end ? [{ x: -0.5, members: members[0].map(() => 0) }, ...members.map((list, i) => ({ x: i + 0.5, members: list }))] : members.map((list, x) => ({ x, members: list })), main: placed(variable, main, row => row[variable.key]) }] : [];
     return [...mine("V1.1.1", own, rows, FORECAST_COLOR, "#ffc38a", "soit la pluie tombée lors de 25 journées passées où la V1.1.1 prévoyait une pluie semblable"),
-        ...(variable.bars ? [] : doubleMembers(rows, variable.key)).flatMap(model => mine(model.label, model.members, model.rows, model.color, LIGHT[model.key], `soit la pluie tombée lors de 25 journées passées ; leur nombre au-dessus de 0,1, 1 et 5 mm suit le risque annoncé${model.key === V121.key ? ". Ce sont les mêmes que pour la V1.1.6" : ""}`)),
+        ...(variable.bars ? [] : doubleMembers(rows, variable.key)).flatMap(model => mine(model.label, model.members, model.rows, model.color, LIGHT[model.key], `soit la pluie tombée lors de 25 journées passées ; leur nombre au-dessus de 0,1, 1 et 5 mm suit le risque annoncé${model.key === V121.key ? ". Ce sont les mêmes que pour la V1.1.6" : model.key === V133.key ? ". Ce sont les mêmes que pour la V1.3.1" : ""}`)),
         ...(band.length ? [{ name: "PE-AROME", label: "PE-AROME", title: "Médiane PE-AROME", others: rows.models.filter(model => !hiddenModels.has(model.key)), note: `Traits fins : les scénarios, un point toutes les 3 h.${variable.end ? ensembleSpan(rows, band) : ""}${variable.key === "GustStrength" ? " Rafales : la plus forte de l'heure qui précède chaque point ; un pic entre deux points n'apparaît pas." : ""}${["WindStrength", "GustStrength"].includes(variable.key) ? " Les modèles prévoient le vent à 10 m, en terrain dégagé : il est plus fort que celui de la station." : ""}`, color: ENSEMBLE.color, light: "#e6d0ff", points: band, main: band.map(point => [point.x, point.median]) }] : [])];
 }
 
@@ -885,7 +888,7 @@ function rainScenarioCharts(rows) {
     const theirs = rows.ensemble && !hiddenModels.has(ENSEMBLE.key) ? (rows.ensemble.bands.Rain || []).filter(({ x }) => x >= 2.5) : []; // tranche entière
     const top = Math.max(0, ...[...mine, ...doubles.flatMap(({ band }) => band), ...theirs].flatMap(p => p.members)); // même échelle, pour comparer
     return [mine.length && { label: "V1.1.1", color: FORECAST_COLOR, chart: () => rainEnsembleChart(rows, mine, { name: "V1.1.1", color: FORECAST_COLOR, top, note: " Scénarios : la pluie réellement tombée lors de 25 journées passées où la V1.1.1 prévoyait une pluie semblable." }) },
-        ...doubles.map(({ key, label, color, band }) => ({ label, color, chart: () => rainEnsembleChart(rows, band, { name: label, color, top, note: ` Scénarios : la pluie réellement tombée lors de 25 journées passées ; leur nombre au-dessus de 0,1, 1 et 5 mm sur 24 h suit le risque annoncé.${key === V121.key ? " Ce sont les mêmes que pour la V1.1.6." : ""}` }) })),
+        ...doubles.map(({ key, label, color, band }) => ({ label, color, chart: () => rainEnsembleChart(rows, band, { name: label, color, top, note: ` Scénarios : la pluie réellement tombée lors de 25 journées passées ; leur nombre au-dessus de 0,1, 1 et 5 mm sur 24 h suit le risque annoncé.${key === V121.key ? " Ce sont les mêmes que pour la V1.1.6." : key === V133.key ? " Ce sont les mêmes que pour la V1.3.1." : ""}` }) })),
         theirs.length && { label: "PE-AROME", color: ENSEMBLE.color, chart: () => rainEnsembleChart(rows, theirs, { name: "PE-AROME", color: ENSEMBLE.color, top, note: "" }) }].filter(Boolean);
 }
 // Boîtes à moustaches de pluie par tranches de 3 h, avec la part des scénarios où il pleut
@@ -984,9 +987,9 @@ async function loadMargins(path, rows) {
     } catch { return null; }
 }
 
-// Scénarios de la V1.1.6, de la V1.2.2 et de la V1.3.1, même format ; absents avant 2027 et après 30 jours
+// Scénarios de la V1.1.6, de la V1.2.2, de la V1.3.1 et de la V1.3.3, même format ; absents avant 2027 et après 30 jours
 async function loadDoubleMembers(path, rows) {
-    const found = await Promise.all([[V15.key, "v1-6"], [V121.key, "v1-2-1"], [V131.key, "v1-3-1"]].map(async ([key, folder]) => [key, await loadMembers(folder, path, rows)]));
+    const found = await Promise.all([[V15.key, "v1-6"], [V121.key, "v1-2-1"], [V131.key, "v1-3-1"], [V133.key, "v1-3-3"]].map(async ([key, folder]) => [key, await loadMembers(folder, path, rows)]));
     return Object.fromEntries(found.filter(([, table]) => table));
 }
 async function loadMembers(folder, path, rows) {
@@ -998,9 +1001,9 @@ async function loadMembers(folder, path, rows) {
     } catch { return null; }
 }
 
-// Prévisions V1.1.6, V1.2.2, V1.3.1, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
+// Prévisions V1.1.6, V1.2.2, V1.3.1, V1.3.3, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
 async function loadModels(path, rows) {
-    const found = await Promise.all([{ ...V15, root: `${FORECAST_ROOT}/v1-5` }, { ...V121, root: `${FORECAST_ROOT}/v1-2-1` }, { ...V131, root: `${FORECAST_ROOT}/v1-3-1` }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))].map(async model => {
+    const found = await Promise.all([{ ...V15, root: `${FORECAST_ROOT}/v1-5` }, { ...V121, root: `${FORECAST_ROOT}/v1-2-1` }, { ...V131, root: `${FORECAST_ROOT}/v1-3-1` }, { ...V133, root: `${FORECAST_ROOT}/v1-3-3` }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))].map(async model => {
         try {
             const text = await once(`${model.root}/${path}`);
             if (text === null) return null;
@@ -1012,7 +1015,7 @@ async function loadModels(path, rows) {
 }
 
 // Source des 25 membres affichée, commune avec la page Résumé
-const MEMBER_KEYS = { "V1.1.6": "v117", "V1.2.2": "v121", "V1.3.1": "v131", "V1.1.1": "v11", "PE-AROME": "pe" };
+const MEMBER_KEYS = { "V1.1.6": "v117", "V1.2.2": "v121", "V1.3.1": "v131", "V1.3.3": "v133", "V1.1.1": "v11", "PE-AROME": "pe" };
 let memberKey = null;
 try { memberKey = localStorage.getItem("membres"); } catch { /* stockage refusé : V1.1.6 */ }
 // Graphiques de chaque source : tranches de 3 h pour la pluie, puis les membres heure par heure

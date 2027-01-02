@@ -1,4 +1,4 @@
-"""Prévision V1.3.3, à l'essai : les trois méthodes de la V1.2.2, avec les METAR et les stations proches.
+"""Prévision V1.3.3, 4e chaîne en double : les trois méthodes de la V1.2.2, avec les METAR et les stations proches.
 
   température, humidité, pression, rafales   moyenne d'une régression ridge, d'un arbre boosté et de 8 réseaux de neurones, qui reçoivent
                                              nos relevés, 17 stations Météo-France à moins de 50 km et une trentaine d'aérodromes à moins de
@@ -10,6 +10,8 @@ Une station ou un aérodrome absent est remplacé par sa valeur habituelle ; san
 
 Usage : python scripts/forecast_v133.py                      (départs des dernières 24 h qui manquent ; demande lightgbm)
         python scripts/forecast_v133.py --apprendre ARCHIVE  (ARCHIVE : metar-AAAA.csv.gz et stations-historique.csv.gz ; demande aussi torch)
+                                                    --avant DATE : seulement les relevés d'avant cette date (heure de Paris)
+        python scripts/forecast_v133.py --depuis DATE        (départs qui manquent depuis cette date)
         python scripts/forecast_v133.py --noter              (scores de 2026 rejouée)
 """
 import gzip
@@ -273,9 +275,9 @@ def write(out, issue, now):
         LATEST.write_text(json.dumps({"emission": f"{issue:%Y-%m-%d %H:%M}", "lignes": json.loads(out.drop(columns=["emission", *RAW.values()]).to_json(orient="records"))}, separators=(",", ":")))
 
 
-def run(now):
-    """Calcule les départs des dernières 24 h qui manquent, une fois la V1.3.1 faite."""
-    issues = [issue for issue in fc.departures((now - pd.Timedelta(hours=24)).ceil("h"), now) if v131.path_of(issue).exists() and not path_of(issue).exists()]
+def run(now, since=None):
+    """Calcule les départs qui manquent, des dernières 24 h ou depuis une date (4 jours au plus), une fois la V1.3.1 faite."""
+    issues = [issue for issue in fc.departures(since or (now - pd.Timedelta(hours=24)).ceil("h"), now) if v131.path_of(issue).exists() and not path_of(issue).exists()]
     if not issues:
         return
     models, hourly, tables, messages = load(MODELS), fc.load_hourly(), voisins.live(), v131.messages(v131.read_files(days=5))
@@ -299,6 +301,12 @@ def run(now):
         metar = pd.read_csv(v131.path_of(issue))
         wind = pd.read_csv(second) if second.exists() else metar
         write(assemble(corrected(raw, history(issue), known, issue), raw, wind, metar), issue, now)
+    fc.write_chain_matrices("v133", FOLDER, REPLAY)  # page Jour par jour
+
+
+def option(name):
+    """Date qui suit une option, ou None."""
+    return pd.Timestamp(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else None
 
 
 def main():
@@ -307,11 +315,11 @@ def main():
     if "--apprendre" in sys.argv:
         hourly = fc.load_hourly()
         with ProcessPoolExecutor() as pool:
-            save(learn(hourly[hourly.index < now.floor("h")], sys.argv[2], pool), MODELS)
+            save(learn(hourly[hourly.index < (option("--avant") or now.floor("h"))], sys.argv[2], pool), MODELS)
     elif "--noter" in sys.argv:
         print(json.dumps(note(fc.load_hourly())))
     else:
-        run(now)
+        run(now, option("--depuis"))
 
 
 if __name__ == "__main__":

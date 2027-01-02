@@ -7,6 +7,7 @@
         { key: "v116", label: "V1.1.6", color: "#ff5252", folder: "v116/" },
         { key: "v122", label: "V1.2.2", color: "#c6ff4a", folder: "v122/" },
         { key: "v131", label: "V1.3.1", color: "#00e5ff", folder: "v131/" },
+        { key: "v133", label: "V1.3.3", color: "#ff4fd8", folder: "v133/" },
         { key: "arome", label: "AROME", color: "#4da3ff", folder: "arome/", dash: "7 3" },
         { key: "arpege", label: "ARPEGE", color: "#40e0b0", folder: "arpege/", dash: "2 3" }
     ];

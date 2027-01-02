@@ -1,4 +1,4 @@
-"""PI V1.3.3, à l'essai : la prévision immédiate avec les METAR et les stations proches. Un départ par heure, 6 h, un pas de 15 min.
+"""PI V1.3.3, en double : la prévision immédiate avec les METAR et les stations proches. Un départ par heure, 6 h, un pas de 15 min.
 
 Même partage que la V1.3.3 (scripts/forecast_v133.py) :
   température, humidité, pression, rafales   moyenne d'une régression, d'un arbre boosté et de 8 réseaux de neurones, qui reçoivent les
@@ -8,7 +8,7 @@ Même partage que la V1.3.3 (scripts/forecast_v133.py) :
 Le METAR et le relevé des stations de l'heure du départ servent : la PI part donc après leur arrivée, vers H+10 à H+15.
 
 Usage : python scripts/pi_v133.py                      (départs des dernières 24 h qui manquent ; demande lightgbm)
-        python scripts/pi_v133.py --apprendre ARCHIVE  (demande aussi torch)
+        python scripts/pi_v133.py --apprendre ARCHIVE  (demande aussi torch ; --avant DATE comme la V1.3.3)
         python scripts/pi_v133.py --rejeu ARCHIVE N    (trimestre N de 2026, 1 à 4 : data/previsions/pi/v1-3-3/rejeu-N.npz)
         python scripts/pi_v133.py --noter              (note le 4e trimestre, comme la PI V1.3.2)
 """
@@ -223,7 +223,8 @@ def main():
             if option == "--rejeu":
                 replay(sys.argv[2], int(sys.argv[3]), pool)
             else:
-                table = pi.load()
+                table, before = pi.load(), v133.option("--avant")
+                table = table if before is None else table[table.index < v133.moments([before])[0]]
                 d, other, medians, places, airports = prepare(table, sys.argv[2])
                 v133.save(learn(d, other, medians, places, airports, len(d.index) - 1, pool), MODELS)
     else:

@@ -88,17 +88,17 @@ def content_of(issue, members):
     return {"emission": f"{issue:%Y-%m-%d %H:%M}", "scenarios": values}
 
 
-def score_row(issue, ensembles, seen):
-    """Une ligne de scores : les quatre ensembles côte à côte."""
+def score_row(issue, ensembles, seen, names=NAMES):
+    """Une ligne de scores : les ensembles côte à côte."""
     return {"emission": f"{issue:%Y-%m-%d %H:%M}"} | {key if key.startswith("vu_") else f"{key}_{name}": value
-                                                      for name, members in zip(NAMES, ensembles) for key, value in base.score(members, seen).items()}
+                                                      for name, members in zip(names, ensembles) for key, value in base.score(members, seen).items()}
 
 
-def duels(table, days):
-    """La V1.3.1 face à chaque version, au format de membres_v117.summary : « v11 » y est la référence, « v117 » la V1.3.1."""
+def duels(table, days, new="v131", pairs=None):
+    """Une version (par défaut la V1.3.1) face aux autres, au format de membres_v117.summary : « v11 » y est la référence, « v117 » la nouvelle."""
     common = {key: table[key] for key in table.columns if key == "emission" or key.startswith("vu_")}
-    return {duel: base.summary(pd.DataFrame({**common, **{f"{key[:-len(name) - 1]}_{place}": table[key] for name, place in zip((reference, "v131"), base.VERSIONS)
-                                                        for key in table.columns if key.endswith(f"_{name}")}}), days) for duel, reference in DUELS.items()}
+    return {duel: base.summary(pd.DataFrame({**common, **{f"{key[:-len(name) - 1]}_{place}": table[key] for name, place in zip((reference, new), base.VERSIONS)
+                                                        for key in table.columns if key.endswith(f"_{name}")}}), days) for duel, reference in (pairs or DUELS).items()}
 
 
 def update_duels(part, table, days):

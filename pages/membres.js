@@ -1,9 +1,9 @@
-// Les 25 scénarios de nos versions, comparés deux à deux (data/previsions/membres-v117.json, membres-v121.json et membres-v131.json, écrits par les scripts du même nom) :
+// Les 25 scénarios de nos versions, comparés deux à deux (data/previsions/membres-v117.json, membres-v121.json, membres-v131.json et membres-v133.json, écrits par les scripts du même nom) :
 // 2026 rejouée dans la page Essais, et test en vrai de janvier 2027 dans la page Double
 (() => {
     const byId = id => document.getElementById(id);
     // Duels : référence, nouvelle version ; dans les fichiers, « v11 » est toujours la référence et « v117 » la nouvelle
-    const DUELS = { v117_v11: ["V1.1.1", "V1.1.6"], v121_v11: ["V1.1.1", "V1.2.2"], v121_v116: ["V1.1.6", "V1.2.2"], v131_v11: ["V1.1.1", "V1.3.1"], v131_v116: ["V1.1.6", "V1.3.1"], v131_v121: ["V1.2.2", "V1.3.1"] };
+    const DUELS = { v117_v11: ["V1.1.1", "V1.1.6"], v121_v11: ["V1.1.1", "V1.2.2"], v121_v116: ["V1.1.6", "V1.2.2"], v131_v11: ["V1.1.1", "V1.3.1"], v131_v116: ["V1.1.6", "V1.3.1"], v131_v121: ["V1.2.2", "V1.3.1"], v133_v11: ["V1.1.1", "V1.3.3"], v133_v116: ["V1.1.6", "V1.3.3"], v133_v121: ["V1.2.2", "V1.3.3"], v133_v131: ["V1.3.1", "V1.3.3"] };
     let NAMES = DUELS.v117_v11;
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
     const num = (value, digits = 0) => value.toFixed(digits).replace(".", ",").replace(/^-(0(?:,0+)?)$/, "$1").replace("-", "−"), signed = value => `${value >= 0.5 ? "+" : ""}${num(value)}`;
@@ -32,12 +32,13 @@
         const better = named(([low]) => low > 0), worse = named(([, high]) => high < 0), even = named(([low, high]) => low <= 0 && high >= 0);
         byId("members-verdict").textContent = better.length + worse.length + even.length ? [better.length && `La ${NAMES[1]} est meilleure pour : ${list(better)}.`, worse.length && `La ${NAMES[0]} est meilleure pour : ${list(worse)}.`, even.length && `On ne peut pas les départager pour : ${list(even)}.`].filter(Boolean).join(" ") : "Trop tôt pour conclure.";
         if (NAMES === DUELS.v121_v116) byId("members-verdict").textContent += " Pluie : les deux ont les mêmes scénarios.";
+        if (NAMES === DUELS.v133_v131) byId("members-verdict").textContent += " Pluie : la V1.3.3 reprend les 25 pluies de la V1.3.1.";
         byId("members-note").textContent = `${result.emissions.toLocaleString("fr-FR")} prévision${result.emissions > 1 ? "s" : ""}, du ${result.debut.split("-").reverse().join("/")} au ${result.fin.split("-").reverse().join("/")}. Erreur (CRPS) : elle juge les 25 scénarios ensemble, dans l'unité de la variable ; 0 serait parfait. Fourchette : l'idéal est 80 %. En dessous, les scénarios sont trop serrés ; pour la pluie, les nombreuses heures sèches font monter le chiffre. Entre parenthèses : la marge du gain, avec 95 % de confiance.`;
     }
     async function init() {
         // un fichier absent est ignoré ; sans prévision terminée, rien n'est affiché
         const read = name => fetch(`../data/previsions/${name}.json`, { cache: "no-cache" }).then(answer => answer.ok ? answer.json() : {}).then(data => (byId("risk-live") ? data.direct : data.rejeu) || null).catch(() => null);
-        const [first, others, last] = await Promise.all([read("membres-v117"), read("membres-v121"), read("membres-v131")]), results = { v117_v11: first, ...others, ...last }, list = Object.keys(DUELS).filter(key => results[key]);
+        const [first, others, last, newest] = await Promise.all([read("membres-v117"), read("membres-v121"), read("membres-v131"), read("membres-v133")]), results = { v117_v11: first, ...others, ...last, ...newest }, list = Object.keys(DUELS).filter(key => results[key]);
         if (!list.length) return;
         const show = key => {
             NAMES = DUELS[key];
