@@ -59,7 +59,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/previsions/v1-3-3 data/previsions/pi/v1-3-3
+          git add data/previsions/v1-3-3 data/previsions/pi/v1-3-3 data/previsions/matrices/v133 data/previsions/membres-v133.json
           git diff --cached --quiet && echo "rien de nouveau" && exit 0
           git commit -m "V1.3.3 du $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M') (heure de Paris)"
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done

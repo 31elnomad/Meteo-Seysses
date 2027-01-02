@@ -70,6 +70,16 @@ class V133(unittest.TestCase):
         self.assertEqual((out["Temperature"][0], out["Temperature"][1], out["Humidity"][1], out["GustStrength"][1]), (12, 7, 90, 30))
         self.assertEqual((out["WindStrength"][1], out["Rain"][1]), (20, 12))
 
+    def test_every_double_has_its_tab(self):
+        pages = Path(__file__).resolve().parents[1] / "pages"
+        doubles = json.loads((v133.fc.ROOT / "data" / "oper.json").read_text())["double"]
+        for name in ("onglets.js", "version.js", "comparaison.js", "jours.js"):
+            self.assertTrue(all(f'"{version}"' in (pages / name).read_text() for version in doubles), name)
+
+    def test_models_learned_before_the_january_test(self):
+        made = json.loads((v133.MODELS / "infos.json").read_text())["jusqu_a"]
+        self.assertTrue(made < "2027-01-01" or made > "2027-01-31")
+
     def test_scores_have_every_version(self):
         scores = json.loads(v133.RESULT.read_text())["variables"]["Temperature"]["0-24"]
         self.assertEqual(sorted(scores), ["v111", "v116", "v122", "v131", "v132", "v133"])

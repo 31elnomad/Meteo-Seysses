@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prévision par version | Météo Seysses</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
+    nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
+    nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .tabs a { padding: 8px 18px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    .tabs a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
+    main { max-width: 1000px; margin: 16px auto 40px; padding: 0 16px; text-align: center; }
+    h1 { font-size: 24px; margin: 8px 0; }
+    h2 { margin: 26px 0 10px; font-size: 19px; }
+    .note { font-size: 13px; color: #b7c0ca; }
+    .hours { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+    .hour { flex: 0 0 66px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; background: #2b333d; border: 1px solid #3b4652; border-radius: 8px; font-size: 13px; }
+    .hour.night { background: #1f252c; }
+    .hour > svg { width: 46px; height: 46px; }
+    .hour .day { font-size: 11px; color: #8ecbff; white-space: nowrap; }
+    .hour .state { min-height: 28px; font-size: 11px; line-height: 14px; color: #cbd5df; }
+    .hour strong { font-size: 18px; }
+    .hour .wet { color: #4da3ff; font-weight: 600; }
+    .hour .dry { color: #7f8b99; }
+    .hour .wind { display: flex; align-items: center; gap: 3px; color: #cbd5df; }
+    .mine { display: flex; flex-direction: column; align-items: center; gap: 2px; width: calc(100% - 8px); padding-top: 6px; border-top: 1px solid #3b4652; color: #ff8c1a; }
+    .hour .mine .wind { color: inherit; }
+    .mine.seen { color: #fff; }
+    .mine.seen > span:first-child { font-size: 11px; }
+    .hour.past { border-style: dashed; }
+    [hidden] { display: none !important; }
+    .legend { align-items: center; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .card { background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 10px 8px; }
+    .card .label { display: block; font-size: 13px; color: #b7c0ca; }
+    .card strong { font-size: 23px; color: #8ecbff; }
+    .chart { min-width: 0; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; padding: 8px; }
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 6px; font-size: 13px; color: #cbd5df; }
+    .legend span::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+    .more { color: #8ecbff; }
+    h3 { margin: 20px 0 8px; font-size: 16px; }
+    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 10px; } }
+      .hour .risk { font-size: 12px; color: #b7c0ca; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; margin-top: 10px; }
+    figure.chart { margin: 0; } .chart h3 { margin: 2px 0 6px; font-size: 15px; } .chart svg { width: 100%; height: auto; touch-action: pan-y; }
+    .reading { min-height: 18px; margin: 4px 0 0; font-size: 13px; color: #cbd5df; }
+  </style>
+</head>
+<body>
+  <nav aria-label="Navigation principale">
+    <a href="../index.html">Accueil</a>
+    <a href="./graphiques.html">Observations</a>
+    <a href="./resume.html" aria-current="page">Prévision</a>
+    <a href="./scores-v1-1.html">Scores</a>
+    <a href="./methode.html">Méthode</a>
+  </nav>
+  <main>
+    <p class="tabs"><a href="./resume.html">Résumé</a><a href="./prevision.html">Détail</a></p>
+    <h1 id="title">Prévision par version</h1>
+    <p id="state" class="note" role="status">Chargement…</p>
+    <p id="about" class="note"></p>
+    <section id="content" hidden>
+      <div id="cards" class="cards"></div>
+      <h2>Heure par heure</h2>
+      <div id="hours" class="hours" tabindex="0" aria-label="Prévision heure par heure"></div>
+      <p class="note" style="margin:4px 0 0">De haut en bas : température, pluie dans l'heure, risque de pluie s'il existe, direction et rafales (km/h). À gauche, les dernières heures, avec l'observé en blanc.</p>
+      <h2>Évolution</h2>
+      <div id="legend" class="legend"></div>
+      <p id="fan-note" class="note">Dégradé : les 25 scénarios, plus foncé vers le centre.</p>
+      <div id="charts" class="charts"></div>
+    </section>
+    <p><a id="more" class="more" href="./methode.html"></a> · <a class="more" href="./comparaison.html">Scores des versions</a></p>
+  </main>
+  <script src="./onglets.js?v=1"></script>
+  <script src="./heure.js?v=1"></script>
+  <script src="./resume.js?v=30"></script>
+  <script src="./version.js?v=1"></script>
+  <script src="./agrandir.js?v=1"></script>
+</body>
+</html>

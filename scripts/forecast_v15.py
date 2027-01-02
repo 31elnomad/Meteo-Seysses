@@ -25,9 +25,9 @@ import forecast as fc  # noqa: E402
 
 FOLDER = fc.OUT / "v1-5"
 START, END = pd.Timestamp("2027-01-01 00:00"), pd.Timestamp("2027-01-31 21:00")  # émissions comparées
-CHAINS = {"v15": fc.OUT / "v1-5", "v121": fc.OUT / "v1-2-1", "v131": fc.OUT / "v1-3-1"}  # les chaînes en double : V1.1.6, V1.2.2 et V1.3.1
+CHAINS = {"v15": fc.OUT / "v1-5", "v121": fc.OUT / "v1-2-1", "v131": fc.OUT / "v1-3-1", "v133": fc.OUT / "v1-3-3"}  # les chaînes en double : V1.1.6, V1.2.2, V1.3.1 et V1.3.3
 # Duels des chaînes calculées ailleurs : chacune face à l'oper, puis aux chaînes qui la précèdent
-DUELS = [("v121", "v11"), ("v121", "v15"), ("v131", "v11"), ("v131", "v15"), ("v131", "v121")]
+DUELS = [("v121", "v11"), ("v121", "v15"), ("v131", "v11"), ("v131", "v15"), ("v131", "v121"), ("v133", "v11"), ("v133", "v15"), ("v133", "v121"), ("v133", "v131")]
 RESULT = fc.OUT / "comparaison-2027-01.json"
 LATE = pd.Timedelta(hours=2)  # calculée plus tard que cela après l'émission : prévision reconstituée
 MIN_DAYS = 7  # jours nécessaires avant de donner une fourchette
@@ -173,8 +173,8 @@ def write_comparison(hourly, issues, now):
     if used:
         keys = ["emission", "echeance"]
         tables = {"v11": own[own["emission"].isin(used)].reset_index(drop=True), "v15": other[other["emission"].isin(used)].reset_index(drop=True)}
-        # autres chaînes (scripts/forecast_v121.py et forecast_v131.py) ; une émission qu'elles n'ont pas encore reste vide
-        for chain in ("v121", "v131"):
+        # autres chaînes (scripts/forecast_v121.py, forecast_v131.py et forecast_v133.py) ; une émission qu'elles n'ont pas encore reste vide
+        for chain in ("v121", "v131", "v133"):
             paths = [path for path in (CHAINS[chain] / fc.forecast_path(issue).relative_to(fc.OUT) for issue in issues) if path.exists()]
             if not paths:
                 continue
