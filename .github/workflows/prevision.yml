@@ -117,6 +117,13 @@ jobs:
         timeout-minutes: 5
         run: python scripts/membres_v121.py
 
+      # V1.3.1, à l'essai : station et METAR, avec les nuages et le temps
+      - name: Calculer la V1.3.1
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python scripts/forecast_v131.py
+
       # une fois par jour : poids affichés dans la page Méthode
       - name: Mettre à jour les poids
         if: steps.hour.outputs.run == 'true'
