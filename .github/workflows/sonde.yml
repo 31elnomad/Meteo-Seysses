@@ -1,13 +1,15 @@
 name: Sonde
 on: { push: { branches: [essai-ci] } }
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 jobs:
   calcul:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { quoi: [0, 1, 2, 3, 4, 5] } }
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
-      - run: pip install -q rasterio pandas && mkdir -p sortie && python -u radar.py ${{ matrix.quoi }}
-      - uses: actions/upload-artifact@v4
-        with: { name: "radar-${{ matrix.quoi }}", path: sortie, retention-days: 30 }
+      - run: pip install -q -r requirements.txt lightgbm
+      - uses: actions/download-artifact@v4
+        with: { run-id: 53312391241, github-token: "${{ github.token }}", path: rr }
+      - run: gh release download archive-metar --dir archive --pattern "metar-*.csv.gz" && python scripts/voisins.py archive
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: python -u test_radar.py

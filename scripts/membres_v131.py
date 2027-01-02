@@ -43,7 +43,7 @@ def path_of(issue):
 def past_forecasts(replay=v131.REPLAY, folder=v131.FOLDER):
     """Prévisions d'une version (par défaut la V1.3.1) : 2026 rejouée, puis celles faites en direct."""
     frames = [pd.read_csv(replay)] + [pd.read_csv(path) for path in sorted(folder.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))]
-    table = pd.concat([frame[["emission", "echeance", *fc.SCORED, CLOUD]] for frame in frames], ignore_index=True)
+    table = pd.concat([frame[["emission", "echeance", *fc.SCORED, CLOUD, "RainChance"]] for frame in frames], ignore_index=True)
     table["emission"] = pd.to_datetime(table["emission"])
     table["heure"] = table["emission"] + pd.to_timedelta(table["echeance"], unit="h")
     return table.drop_duplicates(["emission", "echeance"]).sort_values(["emission", "echeance"]).reset_index(drop=True)
