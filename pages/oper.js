@@ -12,7 +12,7 @@
         line.append(name, ` depuis le ${data.depuis.split("-").reverse().join("/")}`);
         if (data.double.length) {
             link.href = scores;
-            link.textContent = `En double : ${data.double.join(" et ")}`;
+            link.textContent = `En double : ${data.double.join(", ").replace(/, ([^,]*)$/, " et $1")}`;
             link.style.color = "inherit";
             line.append(document.createElement("br"), link);
         }

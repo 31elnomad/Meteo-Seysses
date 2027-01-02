@@ -66,7 +66,7 @@
     };
     // âge à partir duquel le retard n'est plus normal (h) : délai de publication + intervalle + marge
     const SOURCES = [["Station", station, 1, "dernier relevé"], ["V1.1.1", own, 7.5, "dernière prévision"], ["AROME", model("arome"), 13, "dernier réseau"],
-        ["ARPEGE", model("arpege"), 18, "dernier réseau"], ["PE-AROME", ensemble, 17, "dernier réseau"], ["AROME-PI", nowcast, 5, "dernier réseau"], ["PI V1.1.1", ownNowcast(""), 4, "dernier départ"], ["PI V1.1.6", ownNowcast("v1-1-6/"), 4, "dernier départ"], ["PI V1.2.2", ownNowcast("v1-2-2/"), 4, "dernier départ"], ["Stations Météo-France", neighbours, 5, "dernier relevé"]];
+        ["ARPEGE", model("arpege"), 18, "dernier réseau"], ["PE-AROME", ensemble, 17, "dernier réseau"], ["AROME-PI", nowcast, 5, "dernier réseau"], ["PI V1.1.1", ownNowcast(""), 4, "dernier départ"], ["PI V1.1.6", ownNowcast("v1-1-6/"), 4, "dernier départ"], ["PI V1.2.2", ownNowcast("v1-2-2/"), 4, "dernier départ"], ["PI V1.3.1", ownNowcast("v1-3-1/"), 4, "dernier départ"], ["Stations Météo-France", neighbours, 5, "dernier relevé"]];
 
     // Âge d'une donnée en clair : « il y a 1 h 35 » ou « il y a 3 jours »
     const age = time => { const hours = (Date.now() - time) / HOUR; return hours < 48 ? `il y a ${Math.floor(hours)} h${hours < 5 ? ` ${String(Math.floor(hours % 1 * 60)).padStart(2, "0")}` : ""}` : `il y a ${Math.floor(hours / 24)} jours`; };

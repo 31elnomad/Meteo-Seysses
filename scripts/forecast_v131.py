@@ -1,4 +1,4 @@
-"""Prévision V1.3.1, à l'essai : la V1.1.1, avec les METAR à moins de 300 km, les nuages et le temps qu'il fera.
+"""Prévision V1.3.1, 3e chaîne en double : la V1.1.1, avec les METAR à moins de 300 km, les nuages et le temps qu'il fera.
 
 Même calcul que la V1.1.1 (scripts/forecast.py) : une régression ridge par paramètre et par échéance, de H à H+24 h. Ce qui change :
   - aux relevés de la station s'ajoutent, pour une trentaine d'aérodromes, le dernier METAR et son évolution. Leurs poids sont bien
@@ -12,6 +12,7 @@ Les METAR utilisés ont 30 min ou plus à l'heure d'émission : ils sont donc to
 mois (apprendre-v131.yml) et enregistrés dans data/previsions/v1-3-1/modele.npz.
 
 Usage : python scripts/forecast_v131.py                       (départs des dernières 24 h qui manquent)
+        python scripts/forecast_v131.py --depuis 2027-01-01   (idem depuis une date ; les METAR doivent être dans le dépôt)
         python scripts/forecast_v131.py --apprendre ARCHIVE   (ARCHIVE : dossier des metar-AAAA.csv.gz de la release archive-metar)
         python scripts/forecast_v131.py --rejeu ARCHIVE       (rejoue 2026 : data/previsions/essai-v1-3-1.json)
 """
@@ -281,9 +282,9 @@ def load(path):
         return dict(file)
 
 
-def recent():
+def recent(days=5):
     """METAR des derniers jours : ceux du dépôt, puis les plus récents, qui n'y sont pas encore."""
-    tables = read_files(days=5)
+    tables = read_files(days=days)
     try:
         tables.append(pd.DataFrame([metar.parse(item) for item in metar.fetch(pd.Timestamp.now("UTC")) if item.get("rawOb")]).astype(str).replace("", np.nan))
     except (OSError, ValueError) as error:
@@ -291,12 +292,12 @@ def recent():
     return messages(tables)
 
 
-def run(now):
-    """Calcule les départs des dernières 24 h qui manquent et met à jour le fichier lu par la page."""
-    issues = [issue for issue in fc.departures((now - pd.Timedelta(hours=24)).ceil("h"), now) if not path_of(issue).exists()]
+def run(now, since=None):
+    """Calcule les départs qui manquent, des dernières 24 h ou depuis une date, et met à jour les fichiers lus par les pages."""
+    issues = [issue for issue in fc.departures(since or (now - pd.Timedelta(hours=24)).ceil("h"), now) if not path_of(issue).exists()]
     if not issues:
         return
-    model, hourly, table = load(MODEL), fc.load_hourly(), recent()
+    model, hourly, table = load(MODEL), fc.load_hourly(), recent((now - (since or now)).days + 5)
     for issue in issues:
         out = forecast(model, hourly, table, issue)
         print(f"{issue:%d/%m %H} h : {'données absentes' if out is None else 'calculé'}")
@@ -305,7 +306,8 @@ def run(now):
         out["calcul"] = f"{now:%Y-%m-%d %H:%M}"
         path_of(issue).parent.mkdir(parents=True, exist_ok=True)
         out.to_csv(path_of(issue), index=False)
-        LATEST.write_text(json.dumps({"emission": f"{issue:%Y-%m-%d %H:%M}", "lignes": json.loads(out.drop(columns=["emission", "calcul"]).to_json(orient="records"))}, separators=(",", ":")))
+        if issue == fc.departures((now - pd.Timedelta(hours=6)).ceil("h"), now)[-1]:
+            LATEST.write_text(json.dumps({"emission": f"{issue:%Y-%m-%d %H:%M}", "lignes": json.loads(out.drop(columns=["emission", "calcul"]).to_json(orient="records"))}, separators=(",", ":")))
 
 
 # --- rejeu de 2026 ---
@@ -414,8 +416,9 @@ def truth_at_issue(replayed, issues):
 
 def main():
     """Prévision, apprentissage ou rejeu, selon l'option."""
-    if len(sys.argv) < 3:
-        run(pd.Timestamp.now("Europe/Paris").tz_localize(None))
+    if len(sys.argv) < 3 or sys.argv[1] == "--depuis":
+        run(pd.Timestamp.now("Europe/Paris").tz_localize(None), pd.Timestamp(sys.argv[2]) if len(sys.argv) > 2 else None)
+        fc.write_chain_matrices("v131", FOLDER, REPLAY)
         return
     hourly, table = fc.load_hourly(), messages(read_files(archive=sys.argv[2]))
     if sys.argv[1] == "--apprendre":
