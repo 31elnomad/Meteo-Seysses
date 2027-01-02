@@ -1,0 +1,31 @@
+name: Archive METAR
+
+# À lancer à la main : télécharge les METAR depuis juin 2023 et les joint à la release « archive-metar » (rien dans le dépôt).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive-metar
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -u scripts/archive_metar.py archive
+      - name: Joindre à la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l archive; cat archive/bilan.csv
+          gh release view archive-metar > /dev/null 2>&1 || gh release create archive-metar --latest=false --title "Archive METAR" \
+            --notes "METAR des aérodromes à moins de 300 km de Seysses depuis juin 2023, pour l'entraînement de la PI. Source : Iowa Environmental Mesonet. Se refait avec l'automatisme « Archive METAR »."
+          gh release upload archive-metar archive/* --clobber
