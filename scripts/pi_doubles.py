@@ -433,14 +433,16 @@ def main():
         wanted = sorted(set().union(*lists.values()), reverse=True)[:None if args.depuis else MOST]
         if not wanted:
             return
-        table, models = pi.load(), stored()
+        table, models, done = pi.load(), stored(), 0
         for issue in wanted:
             found = forecast(table, issue, models, now, pool)
             for name in FOLDERS if found else ():
                 if issue in lists[name]:
                     pi.save(found[name], issue, FOLDERS[name])
+            done += bool(found)
             print(f"{issue:%d/%m %H} UTC : {'calculé' if found else 'relevés absents'}", flush=True)
-    update("direct", live_scores(table, pi.inputs(table)))
+    if done:  # sinon, rien de nouveau à enregistrer
+        update("direct", live_scores(table, pi.inputs(table)))
 
 
 if __name__ == "__main__":
