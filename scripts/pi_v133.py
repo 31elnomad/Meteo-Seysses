@@ -91,7 +91,7 @@ def learn_one(job):
 
 def learn(d, other, medians, places, airports, last, pool):
     """Apprend tout sur ce qui était observé au départ numéro `last`."""
-    center, width = other.mean().to_numpy(), other.std(ddof=0).to_numpy()
+    center, width = other.mean().to_numpy(), np.array(other.std(ddof=0))
     width[~(width > 1e-9)] = 1
     scaled = (other.to_numpy(dtype=float) - center) / width
     networks = [pool.submit(learn_one, ("reseau", d, last, seed, *net)) for net in v121.NETS for seed in range(4)]

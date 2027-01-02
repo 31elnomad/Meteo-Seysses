@@ -135,7 +135,7 @@ def learn(hourly, archive, pool):
     tables, messages = voisins.history(archive), v131.messages(v131.read_files(archive=archive))
     places, airports = voisins.nearby(tables), voisins.complete(messages, v131.moments(hourly.index + HOUR))
     other, medians = ready(neighbours(hourly, tables, messages, places, airports))
-    center, width = other.mean().to_numpy(), other.std(ddof=0).to_numpy()
+    center, width = other.mean().to_numpy(), np.array(other.std(ddof=0))
     width[~(width > 1e-9)] = 1
     scaled = (other.to_numpy(dtype=float) - center) / width
     networks = [pool.submit(learn_one, ("reseau", hourly, other, seed, *net)) for net in v121.NETS for seed in range(4)]
