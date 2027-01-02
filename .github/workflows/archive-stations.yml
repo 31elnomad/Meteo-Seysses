@@ -1,0 +1,44 @@
+name: Archive stations
+
+# Le 3 du mois : range les mois terminés depuis plus de 30 jours dans la release « archive-stations », relit la copie,
+# puis seulement les retire du dépôt. Une copie absente ou différente arrête tout.
+on:
+  schedule:
+    - cron: "41 4 3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stations
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Copier, relire, puis retirer
+        run: |
+          python scripts/archive_stations.py preparer /tmp/archive
+          [ -n "$(ls /tmp/archive)" ] || { echo "rien à ranger"; exit 0; }
+          gh release view archive-stations > /dev/null 2>&1 || gh release create archive-stations --latest=false --title "Archive stations" \
+            --notes "Relevés toutes les 6 min des stations Météo-France à moins de 50 km de Seysses, un fichier par mois (heures UTC). Source : Météo-France."
+          for file in /tmp/archive/*; do gh release upload archive-stations "$file" || echo "$file : déjà présent"; done
+          gh release download archive-stations --dir /tmp/controle
+          python scripts/archive_stations.py retirer /tmp/archive /tmp/controle
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data/stations
+          git commit -m "Stations : mois terminés rangés dans la release archive-stations"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
