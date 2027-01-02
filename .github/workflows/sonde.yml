@@ -1,0 +1,11 @@
+name: Sonde
+on: { push: { branches: [essai-ci] } }
+permissions: { contents: read }
+jobs:
+  calcul:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: python sonde.py
+        env: { MF_OBS: "${{ secrets.MF_OBS }}", METEOFRANCE_API_KEY: "${{ secrets.METEOFRANCE_API_KEY }}" }
