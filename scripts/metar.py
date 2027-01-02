@@ -1,9 +1,9 @@
-"""METAR des aérodromes à moins de 300 km de Seysses, pour la future prévision immédiate (PI).
+"""METAR des aérodromes à moins de 300 km de Seysses, pour la V1.3.1 et la future prévision immédiate (PI).
 
 Un METAR part toutes les 30 min environ et arrive 2 à 6 min plus tard. Chaque lancement redemande au moins les
 3 dernières heures, et davantage après une panne. Les messages sont enregistrés par journée UTC dans
 data/metar/AAAA/MM/AAAA-MM-JJ.csv, et les aérodromes, avec leur distance, dans data/metar/stations.csv.
-Aucune liste fixe : tout aérodrome du rayon qui émet est gardé. Aucune prévision ne lit encore ces fichiers.
+Aucune liste fixe : tout aérodrome du rayon qui émet est gardé. La V1.3.1, à l'essai, lit ces fichiers.
 
 Source : aviationweather.gov (NOAA), sans clé, 30 jours d'historique au plus.
 
