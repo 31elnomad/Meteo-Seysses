@@ -52,6 +52,7 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 | `arome-pi.yml` | toutes les heures | `scripts/arome_pi.py` | AROME-PI |
 | `pi-station.yml` | toutes les heures | `scripts/pi_station.py` | PI V1.1.1 |
 | `metar.yml` | toutes les heures, à partir de H+8 | `scripts/metar.py` | METAR |
+| `archive-metar.yml` | à la main | `scripts/archive_metar.py` | rien dans le dépôt : archive jointe à la release `archive-metar` |
 | `tests.yml` | à chaque pull request | les tests | rien |
 
 L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc `cron.yml` et `prevision.yml` toutes les 5 min, et PE-AROME, AROME-PI, la PI V1.1.1 et les METAR suivent `cron.yml`. Une étape déjà faite n'est pas refaite.
@@ -82,6 +83,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `modeles/pe-arome/`, `modeles/arome-pi/` | Un fichier par réseau, nommé par son heure de départ (UTC, « Z ») |
 | `modeles/historique/` | AROME et ARPEGE heure par heure, de fin 2023 à novembre 2026, pour le contrôle des capteurs |
 | `metar/AAAA/MM/AAAA-MM-JJ.csv` | METAR des aérodromes à moins de 300 km, par journée UTC (`time`, « Z ») : `Pressure` est le QNH, `Visibility` est en mètres (10000 = 10 km ou plus), `raw` est le message d'origine. Pas encore utilisés par les prévisions |
+| release [`archive-metar`](https://github.com/31elnomad/Meteo-Seysses/releases/tag/archive-metar) | Hors du dépôt : METAR depuis juin 2023, un fichier compressé par an, mêmes colonnes ; `bilan.csv` donne la part des messages présents par terrain. Se refait avec `archive-metar.yml` |
 | `metar/stations.csv` | Aérodromes rencontrés, avec leur distance (km) et leur direction (degrés) depuis Seysses |
 | `controle.json` | État des capteurs, alertes, suivi mensuel et vent par direction |
 | `vigilance/` | Vigilance de la Haute-Garonne : `actuelle.json` (dernière carte), `historique.csv` (jaune ou plus depuis juin 2023) |
@@ -140,6 +142,6 @@ Les clés sont dans les secrets du dépôt (Settings → Secrets and variables �
 
 ## Sources et licence
 
-Relevés : station Netatmo personnelle. AROME, ARPEGE, PE-AROME et AROME-PI : Météo-France, en direct ou par [Open-Meteo](https://open-meteo.com/). METAR : [aviationweather.gov](https://aviationweather.gov/) (NOAA).
+Relevés : station Netatmo personnelle. AROME, ARPEGE, PE-AROME et AROME-PI : Météo-France, en direct ou par [Open-Meteo](https://open-meteo.com/). METAR : [aviationweather.gov](https://aviationweather.gov/) (NOAA), archive : [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/).
 
 Code sous licence [GNU GPL v3](LICENSE).

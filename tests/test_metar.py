@@ -1,4 +1,5 @@
 """METAR. Lancer : python -m unittest tests.test_metar"""
+import gzip
 import sys
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import archive_metar  # noqa: E402
 import metar  # noqa: E402
 
 TIME = datetime(2026, 12, 29, 11, 30, tzinfo=timezone.utc)
@@ -36,6 +38,7 @@ class Metar(unittest.TestCase):
         row = metar.parse(message(raw, temp=-2, wgst=35, wxString="+TSRA"))
         self.assertEqual((row["Temperature"], row["GustStrength"], row["Visibility"], row["Weather"]), ("-2", "64.8", 1500, "+TSRA"))
         self.assertEqual(row["Clouds"], "BKN018CB OVC030")  # sans la tendance
+        self.assertEqual(metar.decode("LFBO 291130Z AUTO 28010KT 9999 -RADZ BKN015/// //////CB ///TCU 09/M00 Q1004")["Clouds"], "BKN015 ///CB ///TCU")
 
     def test_parse_missing(self):
         row = metar.parse(message("METAR LFBO 291130Z AUTO VRB02KT CAVOK ///// Q////", temp=None, dewp=None, altim=None, wdir="VRB"))
@@ -51,7 +54,7 @@ class Metar(unittest.TestCase):
         far = message(icaoId="LFLL", lat=45.726, lon=5.081)
         midnight = message(time=TIME + timedelta(hours=12, minutes=30))
         self.assertEqual(metar.save([message(), far, midnight]), 2)
-        self.assertEqual(metar.save([message(temp=13, receiptTime="2026-12-29T11:50:00.000Z"), message()]), 0)
+        self.assertEqual(metar.save([message("METAR COR LFBO 291130Z AUTO 32006KT CAVOK 13/07 Q1029", receiptTime="2026-12-29T11:50:00.000Z"), message()]), 0)
         rows = metar.read(metar.OUT / "2026/12/2026-12-29.csv")
         self.assertEqual([(r["station"], r["Temperature"]) for r in rows], [("LFBO", "13")])  # la correction est gardée, même listée avant
         self.assertEqual(len(metar.read(metar.OUT / "2026/12/2026-12-30.csv")), 1)
@@ -72,6 +75,20 @@ class Metar(unittest.TestCase):
             fetch.return_value = []
             with self.assertRaises(SystemExit):
                 metar.main()
+
+    def test_archive(self):
+        raw = "LFBO 291130Z AUTO 32006KT 290V350 9999 FEW018 SCT023 BKN030 12/07 Q1029"
+        direct, old = metar.parse(message()), metar.parse(archive_metar.item("LFBO", "2026-12-29 11:30", raw))
+        self.assertEqual({**direct, "raw": ""}, {**old, "raw": ""})  # même décodage en direct et dans l'archive
+        rows = {2025: [{"valid": "2025-12-31 23:30", "metar": raw}], 2026: [{"valid": "2026-01-01 00:00", "metar": raw}] * 2}
+        with mock.patch.object(archive_metar.time, "sleep"), \
+                mock.patch.object(archive_metar, "fetch", side_effect=lambda station, start, end: rows[start.year]) as fetch, \
+                mock.patch.object(sys, "argv", ["x", str(metar.OUT), "--debut", "2025-12-31", "--fin", "2026-01-02", "--stations", "LFBO"]):
+            archive_metar.main()
+        self.assertEqual([[str(d) for d in call.args[1:]] for call in fetch.call_args_list], [["2025-12-31", "2026-01-01"], ["2026-01-01", "2026-01-02"]])
+        with gzip.open(metar.OUT / "metar-2026.csv.gz", "rt") as file:
+            self.assertEqual(len(file.readlines()), 2)
+        self.assertEqual([r["complet"] for r in metar.read(metar.OUT / "bilan.csv")], ["2.1", "2.1"])
 
 
 if __name__ == "__main__":

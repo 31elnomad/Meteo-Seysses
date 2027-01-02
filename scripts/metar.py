@@ -29,6 +29,7 @@ MAX_HOURS = 720  # l'API garde 30 jours
 KNOT = 1.852  # km/h
 COLUMNS = ["time", "station", "Temperature", "DewPoint", "WindAngle", "WindStrength", "GustStrength", "Pressure", "Visibility",
            "Weather", "Clouds", "raw"]
+WEATHER = re.compile(r"(?:[-+]|VC)?(?:MI|BC|PR|DR|BL|SH|TS|FZ)?(?:DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)*")
 STATION_COLUMNS = ["station", "nom", "lat", "lon", "altitude", "distance", "direction"]
 
 
@@ -60,27 +61,42 @@ def fetch(end):
 
 def number(value, factor=1, digits=0):
     """Nombre arrondi et converti, ou vide s'il manque."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return ""
-    return f"{value * factor:.{digits}f}"
+    return "" if value is None else f"{float(value) * factor:.{digits}f}"
+
+
+def decode(raw):
+    """Grandeurs lues dans un message, sans la tendance, qui annonce les 2 h suivantes : °C, degrés, km/h, hPa (QNH) et mètres."""
+    words = re.split(r" (?:NOSIG|TEMPO|BECMG|RMK)\b", f"{raw} ")[0].split()
+    found, weather, clouds, clear = dict.fromkeys(COLUMNS[2:-1], ""), [], [], ""
+    for word in words[2:]:
+        if match := re.fullmatch(r"(\d{3}|VRB|///)P?(\d{2,3}|//)(?:GP?(\d{2,3}))?(KT|MPS)", word):
+            unit = KNOT if match[4] == "KT" else 3.6
+            found["WindAngle"] = match[1] if match[1] == "VRB" else "" if match[1] == "///" else number(match[1])
+            found["WindStrength"] = "" if match[2] == "//" else number(match[2], unit, 1)
+            found["GustStrength"] = number(match[3], unit, 1)
+        elif match := re.fullmatch(r"(M?\d{2}|//)/(M?\d{2}|//)?", word):
+            found["Temperature"], found["DewPoint"] = ("" if v in (None, "//") else str(int(v.replace("M", "-"))) for v in match.groups())
+        elif match := re.fullmatch(r"Q(\d{4})", word):
+            found["Pressure"] = number(match[1])
+        elif (match := re.fullmatch(r"(\d{4})(?:NDV)?", word)) and found["Visibility"] == "":
+            found["Visibility"] = 10000 if match[1] == "9999" else int(match[1])
+        elif re.fullmatch(r"(FEW|SCT|BKN|OVC|VV)(\d{3}|///)(CB|TCU|///)?", word):
+            clouds.append(re.sub(r"^(\D+(?:\d{3}|///))///$", r"\1", word))
+        elif match := re.fullmatch(r"/{3,6}(CB|TCU)", word):  # nuage d'orage vu par le radar ou la foudre, sans couverture
+            clouds.append("///" + match[1])
+        elif word in ("CAVOK", "NSC", "NCD", "SKC", "CLR"):
+            clear = word
+            found["Visibility"] = 10000 if word == "CAVOK" else found["Visibility"]  # 10 km ou plus et aucun nuage gênant
+        elif word != "VC" and WEATHER.fullmatch(word):
+            weather.append(word)
+    return {**found, "Weather": " ".join(weather), "Clouds": " ".join(clouds) or clear}
 
 
 def parse(item):
-    """Ligne du CSV pour un message : °C, degrés, km/h, hPa (QNH) et mètres."""
-    raw = " ".join(item["rawOb"].split())
-    now = re.split(r" (?:NOSIG|TEMPO|BECMG|RMK)\b", raw)[0]  # sans la tendance, qui annonce les 2 h suivantes
-    cavok = " CAVOK" in now  # visibilité de 10 km ou plus et aucun nuage gênant
-    visibility = re.search(r" (\d{4})(?:NDV)?(?= |$)", now)
-    meters = 10000 if cavok or (visibility and visibility[1] == "9999") else int(visibility[1]) if visibility else ""
-    clouds = ["".join(c) for c in re.findall(r" (FEW|SCT|BKN|OVC|VV)(\d{3}|///)(CB|TCU)?", now)]
-    clear = re.search(r" (CAVOK|NSC|NCD|SKC|CLR)\b", now)
-    wind = item.get("wdir")
-    return {
-        "time": datetime.fromtimestamp(item["obsTime"], timezone.utc).strftime("%Y-%m-%d %H:%MZ"), "station": item["icaoId"],
-        "Temperature": number(item.get("temp")), "DewPoint": number(item.get("dewp")),
-        "WindAngle": "VRB" if wind == "VRB" else number(wind), "WindStrength": number(item.get("wspd"), KNOT, 1),
-        "GustStrength": number(item.get("wgst"), KNOT, 1), "Pressure": number(item.get("altim")), "Visibility": meters,
-        "Weather": item.get("wxString") or "", "Clouds": " ".join(clouds) or (clear[1] if clear else ""), "raw": raw}
+    """Ligne du CSV pour un message : tout est lu dans le message d'origine, comme pour l'archive."""
+    raw = re.sub(r"^(?:METAR|SPECI) (?:COR )?", "", " ".join(item["rawOb"].split()))
+    when = datetime.fromtimestamp(item["obsTime"], timezone.utc).strftime("%Y-%m-%d %H:%MZ")
+    return {"time": when, "station": item["icaoId"], **decode(raw), "raw": " ".join(item["rawOb"].split())}
 
 
 def read(path):
