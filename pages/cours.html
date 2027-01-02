@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cours | Météo Seysses</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
+    nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
+    nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    main { max-width: 820px; margin: 40px auto; padding: 0 20px; line-height: 1.65; }
+    h1 { text-align: center; }
+    p, li { color: #cbd5df; }
+    code { background: #252b33; padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
+    pre { background: #252b33; padding: 12px 16px; border-radius: 8px; overflow-x: auto; }
+    table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+    th, td { border: 1px solid #3b4652; padding: 6px 10px; text-align: left; }
+    th { background: #252b33; }
+    a { color: #8ecbff; }
+    main { margin-top: 20px; }
+    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } }
+    main { margin-top: 20px; }
+    h2 { margin-top: 30px; font-size: 20px; color: #8ecbff; }
+    h3 { margin-top: 28px; font-size: 18px; color: #e6e6e6; }
+    article h1 { margin: 4px 0 0; }
+    pre code { background: none; padding: 0; font-size: 13px; line-height: 1.5; }
+    pre { position: relative; line-height: 1.5; white-space: pre-wrap; }
+    pre:has(code) { white-space: pre; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .tabs a { padding: 8px 14px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; font-size: 15px; }
+    .tabs a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    .rang, .sous { text-align: center; margin: 0; font-size: 15px; color: #9fb0c0; }
+    .sous { margin: 4px 0 24px; font-size: 16px; color: #cbd5df; }
+    .menu { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .menu a { display: block; padding: 12px 14px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; text-decoration: none; }
+    .menu a:hover, .menu a:focus-visible { border-color: #8ecbff; }
+    .menu strong { display: block; color: #e6e6e6; }
+    .menu span { font-size: 14px; color: #9fb0c0; }
+    .menu a.lu strong::after { content: "  lu"; font-size: 13px; font-weight: 400; color: #81c784; }
+    .chaine li { margin: 8px 0; }
+    .demo { margin: 18px 0; padding: 14px; background: #20262d; border: 1px solid #3b4652; border-radius: 8px; }
+    .demo svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+    .demo label { display: block; margin-top: 10px; font-size: 15px; }
+    .demo input[type="range"] { display: block; width: 100%; height: 32px; accent-color: #8ecbff; }
+    .demo output { display: block; min-height: 3em; margin-top: 8px; font-size: 15px; color: #e6e6e6; font-variant-numeric: tabular-nums; }
+    .demo button { min-height: 40px; padding: 8px 12px; margin: 0 6px 6px 0; background: #252b33; color: #cbd5df; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; }
+    .demo button[aria-pressed="true"] { background: #3a434d; color: #fff; border-color: #8ecbff; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+    .legend span::before { content: ""; display: inline-block; width: 16px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+    .pont { margin: 20px 0; padding: 12px 16px; background: #22303a; border-radius: 8px; color: #cbd5df; }
+    .retenir { padding: 12px 16px; background: #2a3324; border-radius: 8px; color: #dfe8d6; }
+    .retenir strong::first-letter { text-transform: uppercase; }
+    .exo { margin-top: 24px; padding: 2px 16px 12px; border: 1px solid #3b4652; border-radius: 8px; }
+    .exo h3 { margin-top: 12px; }
+    summary { cursor: pointer; padding: 8px 0; color: #8ecbff; }
+    .suite { display: flex; justify-content: space-between; gap: 8px; margin: 28px 0; }
+    .suite a { padding: 12px 14px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; text-decoration: none; }
+    .copier { position: absolute; top: 6px; right: 6px; padding: 4px 8px; background: #3a434d; color: #cbd5df; border: 0; border-radius: 4px; font: inherit; font-size: 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <nav aria-label="Navigation principale">
+    <a href="../index.html">Accueil</a>
+    <a href="./graphiques.html">Observations</a>
+    <a href="./resume.html">Prévision</a>
+    <a href="./scores-v1-1.html">Scores</a>
+    <a href="./methode.html" aria-current="page">Méthode</a>
+  </nav>
+  <main>
+  <p class="tabs"><a href="./methode.html">Méthode</a><a href="./cours.html" aria-current="page">Cours</a></p>
+  <section id="sommaire">
+    <h1>Cours</h1>
+    <p>Douze cours courts pour comprendre ce qui fait tourner ce site : le code, les algorithmes, l'IA et la vérification. Les exemples et les courbes sont calculés avec les relevés de la station. Chaque cours finit par un exercice corrigé.</p>
+    <p>Ils se suivent, mais chacun se lit seul. Pour l'essentiel : les cours 3, 5 et 8.</p>
+    <h2>Les données et le code</h2>
+    <ol class="menu" start="1"><li><a href="#chaine"><strong>1. Du capteur à la page</strong><span>Comment l'appli tourne toute seule, sans serveur</span></a></li><li><a href="#donnees"><strong>2. Préparer les données</strong><span>Transformer des relevés bruts en nombres qu'un algorithme comprend</span></a></li></ol>
+    <h2>Les algorithmes</h2>
+    <ol class="menu" start="3"><li><a href="#regression"><strong>3. La régression linéaire</strong><span>Le cœur de la V1.1.1 : une somme pondérée</span></a></li><li><a href="#ridge"><strong>4. La pénalité ridge</strong><span>Empêcher un modèle d'apprendre par cœur</span></a></li><li><a href="#honnete"><strong>5. Juger honnêtement</strong><span>Le piège le plus fréquent de l'IA : la fuite</span></a></li><li><a href="#pluie"><strong>6. Prévoir un oui ou un non</strong><span>La régression logistique, et le choix d'un seuil</span></a></li><li><a href="#arbres"><strong>7. Les arbres boostés</strong><span>300 petites corrections à la suite</span></a></li><li><a href="#reseau"><strong>8. Les réseaux de neurones</strong><span>Apprendre ses propres variables</span></a></li><li><a href="#melange"><strong>9. Combiner des méthodes</strong><span>Pourquoi deux avis valent mieux qu'un</span></a></li></ol>
+    <h2>L'incertitude et la vérification</h2>
+    <ol class="menu" start="10"><li><a href="#scenarios"><strong>10. Prévoir l'incertitude</strong><span>Fabriquer 25 scénarios qui tiennent debout</span></a></li><li><a href="#scores"><strong>11. Un gain est-il réel ?</strong><span>Choisir un score, puis écarter la chance</span></a></li><li><a href="#suite"><strong>12. Vers les grands modèles d'IA</strong><span>Ce que cette petite appli a en commun avec eux</span></a></li></ol>
+    <p>Courbes calculées le 02/01/2027 par <code>scripts/cours.py</code>. Sauf indication contraire, elles portent sur la température 6 h plus tard, avec un apprentissage avant 2026 et une vérification sur 2026. Ce sont des exemples simplifiés : les scores des versions du site sont dans <a href="./scores-v1-1.html">Scores</a>.</p>
+  </section>
+  <article id="chaine" data-title="Du capteur à la page">
+<p class="rang">Cours 1 sur 12 · Les données et le code</p>
+<h1>Du capteur à la page</h1>
+<p class="sous">Comment l'appli tourne toute seule, sans serveur</p>
+<p>Une appli de prévision, c'est d'abord une chaîne. L'algorithme n'en est qu'un maillon.</p>
+<ol class="chaine"><li><strong>Récupérer.</strong> La station Netatmo et les METAR, par internet</li><li><strong>Ranger.</strong> Un fichier CSV par jour, dans <code>data/</code></li><li><strong>Calculer.</strong> Des scripts Python lisent ces fichiers et écrivent la prévision</li><li><strong>Afficher.</strong> Les pages lisent les fichiers et dessinent les courbes</li></ol>
+<h3>Qui appuie sur le bouton ?</h3>
+<p>GitHub Actions. On lui donne un fichier qui dit quand démarrer et quoi lancer. Il prête un ordinateur neuf, exécute les étapes, puis l'efface. Version simplifiée de <code>metar.yml</code> :</p>
+<pre class="extrait"><code>on:
+  # quand ? après les relevés
+  workflow_run: {workflows: ["Netatmo"], types: [completed]}
+jobs:
+  metar:
+    runs-on: ubuntu-latest
+    steps:
+      # copie le dépôt
+      - uses: actions/checkout@v5
+      # installe les outils
+      - run: pip install -r requirements.txt
+      # fait le travail
+      - run: python scripts/metar.py
+      # garde le résultat
+      - run: git add data &amp;&amp; git commit -m "METAR" &amp;&amp; git push</code></pre>
+<p>L'ordinateur étant effacé à la fin, <strong>tout ce qui doit rester doit être enregistré dans le dépôt</strong>. C'est lui qui sert de base de données.</p>
+<h3>Trois règles qui évitent les ennuis</h3>
+<ul>
+<li><strong>Relancer ne doit rien casser.</strong> Le script regarde d'abord ce qui existe. Deux lancements de suite donnent le même résultat : c'est l'<em>idempotence</em>.</li>
+<li><strong>Ce qui a manqué se rattrape.</strong> L'horloge de GitHub saute des heures. Chaque lancement rattrape donc les précédents.</li>
+<li><strong>Un secret ne va jamais dans le code.</strong> Les clés d'accès sont dans les « secrets » du dépôt. Ici, il est public.</li>
+</ul>
+<h3>Préparer ton ordinateur</h3>
+<p>Les exercices en Python se font dans une copie du dépôt :</p>
+<pre class="extrait"><code>git clone --depth 1 https://github.com/31elnomad/Meteo-Seysses.git
+cd Meteo-Seysses
+pip install -r requirements.txt
+python</code></pre>
+<pre class="python"><code>import sys
+sys.path.insert(0, "scripts")
+import numpy as np, pandas as pd
+import forecast as fc
+
+# une ligne par heure
+h = fc.load_hourly()
+
+print(h.tail(3))
+print(len(h), "heures,", round(h["T"].mean(), 1), "°C en moyenne")</code></pre>
+<p class="retenir"><strong>À retenir.</strong> Les scripts et les pages ne se parlent que par des fichiers. On peut donc changer un maillon sans toucher aux autres.</p>
+<div class="exo"><h3>À toi</h3><p>Un lancement s'arrête au milieu, et le suivant repart de zéro une heure après. Que doit vérifier le script pour ne perdre aucune donnée et n'en écrire aucune en double ?</p><details><summary>Voir la réponse</summary><p>Il lit les heures déjà enregistrées, demande toutes celles de la journée, et n'ajoute que les nouvelles. C'est ce que fait <code>scripts/metar.py</code> : la clé d'un message est le couple aérodrome et heure.</p></details></div>
+</article>
+  <article id="donnees" data-title="Préparer les données">
+<p class="rang">Cours 2 sur 12 · Les données et le code</p>
+<h1>Préparer les données</h1>
+<p class="sous">Transformer des relevés bruts en nombres qu'un algorithme comprend</p>
+<p>Un algorithme ne sait pas ce qu'est une heure, une direction ou une pression. Il ne voit que des nombres. Les bien choisir compte souvent plus que l'algorithme.</p>
+<h3>1. Les grandeurs qui tournent</h3>
+<p>Pour un ordinateur, 23 h et 0 h sont très éloignés. Or ce sont des heures voisines. On place donc l'heure sur un cercle, et on donne ses deux coordonnées : le sinus et le cosinus.</p>
+<div class="demo" data-demo="cercle"></div>
+<pre class="extrait"><code>hour = 2 * np.pi * index.hour / 24
+# fonction calendar() de forecast.py
+np.sin(hour), np.cos(hour)</code></pre>
+<p>Même idée pour la date. Et pour le vent : la moyenne de 350° et de 10° n'est pas 180°. On moyenne donc deux vitesses, vers l'est et vers le nord.</p>
+<h3>2. Donner de la mémoire</h3>
+<p>La température seule ne dit pas si elle monte. On ajoute le passé : il y a 1, 3, 6 et 24 h, et l'évolution de la pression. <code>shift</code> décale une colonne dans le temps :</p>
+<pre class="python"><code>import sys
+sys.path.insert(0, "scripts")
+import numpy as np, pandas as pd
+import forecast as fc
+
+# une ligne par heure
+h = fc.load_hourly()
+
+t_il_y_a_3h = h["T"].shift(3)
+# évolution de la pression en 6 h
+dp6 = h["P"] - h["P"].shift(6)
+# ce qu'on veut prévoir : dans 6 h
+cible = h["T"].shift(-6)
+print(pd.DataFrame({"T": h["T"], "T-3": t_il_y_a_3h, "dP6": dp6, "cible": cible}).tail(8).round(1))</code></pre>
+<p>Un signe moins suffit à regarder le futur. C'est voulu pour la cible. <strong>Dans une variable d'entrée, c'est la pire erreur possible</strong> (<a href="#honnete">cours 5</a>).</p>
+<h3>3. Mettre à la même échelle</h3>
+<p>Une pression vaut 1 015, une pluie 0,2. On retire la moyenne et on divise par l'écart-type : chaque variable varie alors autour de 0, d'environ 1. Ainsi, les poids se comparent.</p>
+<p class="retenir"><strong>À retenir.</strong> Une bonne variable dit à l'algorithme quelque chose qu'il ne peut pas deviner seul. Exemple ici : ajouter la course du soleil et la saison a réduit l'erreur en température de 9 %, sans changer d'algorithme.</p>
+<div class="exo"><h3>À toi</h3><p>Écris le code de la moyenne des vents de 350° et de 10°, de même force.</p><details><summary>Voir la réponse</summary><pre class="python"><code>import numpy as np
+angle = np.radians([350, 10])
+u, v = np.sin(angle).mean(), np.cos(angle).mean()
+# 0 : le nord
+print(round(np.degrees(np.arctan2(u, v)) % 360) % 360)</code></pre></details></div>
+</article>
+  <article id="regression" data-title="La régression linéaire">
+<p class="rang">Cours 3 sur 12 · Les algorithmes</p>
+<h1>La régression linéaire</h1>
+<p class="sous">Le cœur de la V1.1.1 : une somme pondérée</p>
+<p>Il fait 8 °C à 6 h. Combien à midi ? Chaque point est un jour réel de la station. Cherche la meilleure droite :</p>
+<div class="demo" data-demo="droite"></div>
+<p>Tu viens de faire de l'<strong>apprentissage</strong> : régler des nombres pour réduire une erreur mesurée sur des exemples. Une droite a deux réglages. Un grand modèle d'IA en a des millions, mais le principe est le même.</p>
+<h3>Avec plusieurs variables</h3>
+<pre>prévision = b0 + b1·température + b2·pression + b3·humidité + …</pre>
+<p>La V1.1.1 en a 22. On ne peut plus chercher à la main, mais il existe une solution exacte. On range les exemples dans un tableau <em>X</em>, une ligne par heure, et les valeurs à prévoir dans <em>y</em>. Les meilleurs poids vérifient :</p>
+<pre>(XᵀX) b = Xᵀy</pre>
+<h3>En Python</h3>
+<pre class="python"><code>import sys
+sys.path.insert(0, "scripts")
+import numpy as np, pandas as pd
+import forecast as fc
+
+# une ligne par heure
+h = fc.load_hourly()
+
+x = np.column_stack([np.ones(len(h)), h["T"], h["H"], h["P"] - h["P"].shift(6)])
+y = h["T"].shift(-6).to_numpy()
+ok = ~(np.isnan(x).any(axis=1) | np.isnan(y))
+passe = ok &amp; (h.index &lt; "2026")
+neuf = ok &amp; (h.index &gt;= "2026") &amp; (h.index &lt; "2027")
+
+# apprendre
+b = np.linalg.solve(x[passe].T @ x[passe], x[passe].T @ y[passe])
+# prévoir 2026
+erreur = x[neuf] @ b - y[neuf]
+print("poids :", b.round(2))
+print("RMSE :", round(np.sqrt((erreur ** 2).mean()), 2), "°C")</code></pre>
+<p>Deux lignes suffisent pour apprendre et prévoir. Le reste prépare les données.</p>
+<h3>Est-ce bien ?</h3>
+<p>On ne juge jamais une erreur seule. En 2026, pour la température dans 6 h :</p>
+<table><tr><th>Méthode</th><th>Erreur (RMSE)</th></tr><tr><td>« Rien ne change » (persistance)</td><td data-value="persistance"></td></tr><tr><td>Régression, 22 variables</td><td data-value="arbres.ridge"></td></tr></table>
+<aside class="pont"><strong>Le lien avec l'assimilation.</strong> Avec des erreurs gaussiennes, indépendantes et de même variance, les moindres carrés donnent le maximum de vraisemblance. <em>X</em> joue le rôle de l'opérateur d'observation <em>H</em>, et les poids <em>b</em> celui de l'état à retrouver.</aside>
+<p class="retenir"><strong>À retenir.</strong> Apprendre, c'est choisir une forme (ici une somme), une erreur à réduire, et une façon de la réduire.</p>
+<div class="exo"><h3>À toi</h3><p>Le code ci-dessus ne connaît pas l'heure : il prévoit la même évolution à 6 h et à 18 h. Ajoute-la, et regarde l'erreur baisser.</p><details><summary>Voir la réponse</summary><p>On ajoute deux colonnes, le sinus et le cosinus de l'heure :</p><pre class="python"><code>angle = 2 * np.pi * h.index.hour.to_numpy() / 24
+x2 = np.column_stack([x, np.sin(angle), np.cos(angle)])
+b2 = np.linalg.solve(x2[passe].T @ x2[passe], x2[passe].T @ y[passe])
+print(round(np.sqrt(((x2[neuf] @ b2 - y[neuf]) ** 2).mean()), 2), "°C")</code></pre></details></div>
+</article>
+  <article id="ridge" data-title="La pénalité ridge">
+<p class="rang">Cours 4 sur 12 · Les algorithmes</p>
+<h1>La pénalité ridge</h1>
+<p class="sous">Empêcher un modèle d'apprendre par cœur</p>
+<p>La température d'il y a 1 h et celle d'il y a 3 h se ressemblent. La régression peut donner +9 à l'une et −8 à l'autre : bon sur le passé, fragile sur le futur. La ridge ajoute un prix à payer pour chaque grand poids :</p>
+<pre>à réduire = Σ (y − prévision)² + λ · Σ b²</pre>
+<p>λ (lambda) règle la sévérité. Essaie, avec peu d'exemples puis avec tous :</p>
+<div class="demo" data-demo="ridge"></div>
+<p>Avec 30 exemples, 22 poids libres collent trop au passé : l'erreur sur les exemples appris est bien plus basse que celle sur 2026. C'est le <strong>surapprentissage</strong>. Avec λ = 10, l'erreur sur 2026 est presque divisée par deux. Avec 22 000 exemples, l'écart se réduit, et λ = 10 ne change presque plus rien.</p>
+<p>Trop de pénalité est pire : les poids tombent à zéro et le modèle prévoit toujours la moyenne. C'est le <strong>sous-apprentissage</strong>.</p>
+<h3>Le code réel</h3>
+<pre class="extrait"><code># λ sur la diagonale
+penalty = RIDGE * np.eye(design.shape[1])
+# la constante n'est pas pénalisée
+penalty[0, 0] = 0
+weights = np.linalg.solve(design.T @ design + penalty, design.T @ y)</code></pre>
+<p>Par rapport au cours 3, on a seulement ajouté λ sur la diagonale.</p>
+<h3>Où ça sert vraiment ici</h3>
+<p>Dans la V1.3.1. Trente aérodromes et plusieurs mesures chacun donnent des centaines de variables très semblables. Leur λ vaut 10 000, celui de la station 10. On dit ainsi au modèle : « fie-toi d'abord à la station, et n'écoute les aérodromes que s'ils ont de bonnes raisons. »</p>
+<aside class="pont"><strong>Le lien avec l'assimilation.</strong> C'est une fonction coût variationnelle. <em>J(b) = (b − b<sub>f</sub>)ᵀB⁻¹(b − b<sub>f</sub>) + (y − Xb)ᵀR⁻¹(y − Xb)</em>, avec une ébauche <em>b<sub>f</sub></em> nulle, <em>B = σ<sub>b</sub>²I</em> et <em>R = σ<sub>o</sub>²I</em>, redonne exactement la ridge, et λ = σ<sub>o</sub>²/σ<sub>b</sub>². Une grande pénalité dit : je fais confiance à l'ébauche. Mettre 10 pour la station et 10 000 pour les METAR revient à donner deux variances d'ébauche différentes.</aside>
+<p class="retenir"><strong>À retenir.</strong> La pénalité n'améliore pas le passé, elle le dégrade un peu. Elle protège le futur.</p>
+<div class="exo"><h3>À toi</h3><p>Pourquoi faut-il mettre les variables à la même échelle avant d'appliquer la pénalité ?</p><details><summary>Voir la réponse</summary><p>Un poids dépend de l'unité. En pascals au lieu d'hectopascals, celui de la pression serait 100 fois plus petit, donc presque gratuit. La pénalité punirait alors certaines variables à cause de leur unité, et pas de leur utilité.</p></details></div>
+</article>
+  <article id="honnete" data-title="Juger honnêtement">
+<p class="rang">Cours 5 sur 12 · Les algorithmes</p>
+<h1>Juger honnêtement</h1>
+<p class="sous">Le piège le plus fréquent de l'IA : la fuite</p>
+<p>Un modèle qui a vu les réponses a toujours l'air bon. Toute la difficulté est de le juger sur ce qu'il n'a jamais vu.</p>
+<h3>Une expérience avec la station</h3>
+<p>Le même arbre, les mêmes données, la température dans 6 h. Seule change la façon de mettre des exemples de côté pour vérifier :</p>
+<table><tr><th>Vérification</th><th>Erreur sur l'appris</th><th>Erreur annoncée</th></tr><tr><td>Heures tirées au hasard</td><td data-value="fuite.hasard.appris"></td><td data-value="fuite.hasard.verifie"></td></tr><tr><td>Toute l'année 2026</td><td data-value="fuite.annee.appris"></td><td data-value="fuite.annee.verifie"></td></tr></table>
+<p>L'erreur réelle est presque deux fois celle annoncée au hasard. Pourquoi ? Si 14 h a servi à apprendre et que 15 h sert à vérifier, le modèle connaît déjà presque la réponse. C'est une <strong>fuite</strong> : une information du futur entre dans l'apprentissage.</p>
+<p>La règle : <strong>on coupe dans le temps</strong>. On apprend avant une date, on vérifie après.</p>
+<h3>Trois jeux, trois rôles</h3>
+<table><tr><th>Jeu</th><th>Rôle</th><th>Exemple : V1.3.2</th></tr><tr><td>Apprentissage</td><td>fixer les poids</td><td>avant chaque mois prévu</td></tr><tr><td>Réglage (validation)</td><td>choisir λ, un dosage, un seuil</td><td>janvier à juin 2026</td></tr><tr><td>Vérification (test)</td><td>annoncer le résultat</td><td>juillet à décembre 2026</td></tr></table>
+<p>Pourquoi séparer réglage et vérification ? Si on essaie 50 réglages et qu'on garde le meilleur, il est en partie meilleur par chance. L'élargissement des scénarios de la V1.3.2 l'a montré : sur janvier à juin, il fallait aussi élargir l'humidité. Sur juillet à décembre, c'était une erreur. Elle n'a donc pas été élargie.</p>
+<h3>Le rejeu</h3>
+<p>Pour tester une version sans attendre un an, on rejoue le passé : chaque prévision de 2026 est refaite avec les seules données connues à son heure de départ.</p>
+<pre class="extrait"><code># rien après la dernière heure observée
+history = hourly.loc[:last]</code></pre>
+<aside class="pont"><strong>Le lien avec l'assimilation.</strong> Vérifier une analyse contre les observations qu'elle a assimilées donne le même piège. C'est pour ça qu'on garde des observations indépendantes.</aside>
+<p class="retenir"><strong>À retenir.</strong> Si un résultat paraît trop beau, cherche d'abord une fuite.</p>
+<div class="exo"><h3>À toi</h3><p>Pour combler un trou dans les relevés, on relie en ligne droite la valeur d'avant et celle d'après. Est-ce une fuite ?</p><details><summary>Voir la réponse</summary><p>Oui, si la valeur sert d'entrée : en direct, on ne connaît pas encore celle d'après. Le script utilise donc la dernière valeur connue (<code>ffill</code>).</p></details></div>
+</article>
+  <article id="pluie" data-title="Prévoir un oui ou un non">
+<p class="rang">Cours 6 sur 12 · Les algorithmes</p>
+<h1>Prévoir un oui ou un non</h1>
+<p class="sous">La régression logistique, et le choix d'un seuil</p>
+<p>« Pleuvra-t-il dans 3 h ? » La réponse utile n'est ni oui ni non, mais une probabilité. La régression logistique fait la même somme pondérée que la régression linéaire, puis la ramène entre 0 et 100 % :</p>
+<pre>p = 1 / (1 + e^(−somme))</pre>
+<p>Elle n'a pas de solution directe. On part de poids nuls et on les améliore pas à pas, avec la pente et la courbure de l'erreur : c'est la méthode de Newton, dans la fonction <code>logistic</code> de <code>essai_v12.py</code>.</p>
+<h3>Où mettre le seuil ?</h3>
+<p>Voici les <span data-value="pluie.heures"></span> heures de 2026, avec <span data-value="pluie.pluie"></span> heures de pluie. Au-dessus de quelle probabilité annonces-tu la pluie ?</p>
+<div class="demo" data-demo="pluie"></div>
+<p>Il n'y a pas de bon seuil dans l'absolu. Pour rentrer le linge, rater une averse coûte cher : seuil bas. Pour annuler une sortie, une fausse alerte coûte cher : seuil haut.</p>
+<h3>Le piège de l'exactitude</h3>
+<p>Annoncer « jamais de pluie » donne raison plus de 9 fois sur 10, et ne sert à rien. Quand un événement est rare, on regarde les détections et les fausses alertes.</p>
+<h3>La probabilité est-elle juste ?</h3>
+<p>Quand on annonce 30 %, il doit pleuvoir 3 fois sur 10. C'est la <strong>fiabilité</strong> :</p>
+<div data-table="fiabilite"></div>
+<p>Le score de Brier résume tout : <span data-value="pluie.brier"></span> ici, contre <span data-value="pluie.brier_moyenne"></span> si on annonce toujours la fréquence habituelle. Plus c'est bas, mieux c'est.</p>
+<aside class="pont"><strong>Le lien avec l'assimilation.</strong> Une observation nuageuse ou « pluie, pas de pluie » n'a pas d'erreur gaussienne. La fonction logistique correspond à un terme d'observation adapté à une réponse binaire, à la place du carré de l'écart.</aside>
+<p class="retenir"><strong>À retenir.</strong> Prévoir la probabilité et décider sont deux étapes différentes. Le modèle fait la première ; la seconde dépend de ce que coûte une erreur.</p>
+<div class="exo"><h3>À toi</h3><p>Rater une averse te coûte 4 fois plus qu'une fausse alerte. À partir de quelle probabilité faut-il annoncer la pluie ?</p><details><summary>Voir la réponse</summary><p>On annonce si le coût attendu d'une averse ratée dépasse celui d'une fausse alerte : 4·p &gt; 1·(1 − p), donc p &gt; 1/5, soit <strong>20 %</strong>.</p></details></div>
+</article>
+  <article id="arbres" data-title="Les arbres boostés">
+<p class="rang">Cours 7 sur 12 · Les algorithmes</p>
+<h1>Les arbres boostés</h1>
+<p class="sous">300 petites corrections à la suite</p>
+<p>Une somme pondérée ne sait pas dire « seulement si l'humidité dépasse 85 % ». Un arbre de décision, si. Il pose des questions, et chaque réponse finale donne une valeur.</p>
+<h3>Le boosting</h3>
+<p>Un seul arbre est grossier. On en construit donc beaucoup, chacun apprenant <strong>ce que les précédents n'ont pas su prévoir</strong> :</p>
+<pre class="python"><code>import sys
+sys.path.insert(0, "scripts")
+import numpy as np, pandas as pd
+import forecast as fc
+
+# une ligne par heure
+h = fc.load_hourly()
+
+# pip install scikit-learn
+from sklearn.tree import DecisionTreeRegressor
+
+x = np.column_stack([fc.base_features(h), fc.calendar(h.index + pd.Timedelta(hours=6))])
+y = h["T"].shift(-6).to_numpy()
+ok = ~(np.isnan(x).any(axis=1) | np.isnan(y))
+passe, neuf = ok &amp; (h.index &lt; "2026"), ok &amp; (h.index &gt;= "2026") &amp; (h.index &lt; "2027")
+
+# départ : la moyenne
+prevu = np.full(len(y), y[passe].mean())
+for tour in range(60):
+    # ce qui n'est pas encore expliqué
+    reste = y - prevu
+    arbre = DecisionTreeRegressor(max_leaf_nodes=31, min_samples_leaf=40)
+    arbre.fit(x[passe], reste[passe])
+    # un petit pas seulement
+    prevu[ok] += 0.1 * arbre.predict(x[ok])
+    if tour % 10 == 9:
+        print(tour + 1, "arbres :", round(np.sqrt(((prevu - y)[neuf] ** 2).mean()), 2), "°C")</code></pre>
+<p>C'est tout l'algorithme. LightGBM, utilisé par la V1.2.2, fait pareil, beaucoup plus vite.</p>
+<h3>Combien d'arbres, et de quels pas ?</h3>
+<div class="demo" data-demo="arbres"></div>
+<p>Avec de grands pas, l'erreur sur le passé tombe presque à zéro, mais celle sur 2026 ne descend plus, et remonte même un peu. Avec de petits pas, il faut plus d'arbres, et le résultat est meilleur.</p>
+<h3>Ses limites</h3>
+<p>Une réponse finale est une moyenne d'exemples vus. L'arbre ne peut donc presque pas dépasser ce qu'il a connu : il rate les records.</p>
+<aside class="pont"><strong>Le lien avec l'assimilation.</strong> Chaque arbre apprend le résidu, comme une analyse qui corrige l'écart entre l'observation et l'ébauche. Le petit pas empêche de trop croire une seule correction.</aside>
+<p class="retenir"><strong>À retenir.</strong> Sur des données en tableau, les arbres boostés sont souvent la première méthode à essayer : rapides, peu de réglages, et difficiles à battre.</p>
+<div class="exo"><h3>À toi</h3><p>En été, il fait 42 °C pour la première fois à la station. Entre la régression et l'arbre, lequel a une chance de prévoir 42 °C ?</p><details><summary>Voir la réponse</summary><p>La régression : elle prolonge ses droites au-delà du connu, parfois mal. L'arbre fait des moyennes d'exemples passés, donc reste près du maximum déjà vu. C'est une raison de les mélanger (<a href="#melange">cours 9</a>).</p></details></div>
+</article>
+  <article id="reseau" data-title="Les réseaux de neurones">
+<p class="rang">Cours 8 sur 12 · Les algorithmes</p>
+<h1>Les réseaux de neurones</h1>
+<p class="sous">Apprendre ses propres variables</p>
+<p>Dans la régression, c'est toi qui choisis les variables. Un réseau fabrique les siennes. Avec une couche cachée :</p>
+<pre>caché     = max(0, A·x + b)     32 neurones
+prévision = c·caché + d</pre>
+<p>Chaque neurone est une somme pondérée, coupée à zéro. Cette coupure est essentielle : sans elle, une somme de sommes resterait une simple somme, donc une régression.</p>
+<h3>Comment il apprend</h3>
+<ol><li>Les poids sont tirés au hasard.</li><li>Le réseau prévoit un paquet de 256 exemples.</li><li>On calcule dans quel sens bouger chaque poids pour réduire l'erreur : c'est le <strong>gradient</strong>.</li><li>On fait un petit pas dans ce sens, et on recommence.</li></ol>
+<p>Un passage sur toutes les données s'appelle une <strong>époque</strong>. Ce réseau a été écrit avec NumPy, sans outil d'IA :</p>
+<div class="demo" data-demo="reseau"></div>
+<p>Avec seulement <span data-value="reseau.poids"></span> poids, il fait mieux que la régression (<span data-value="arbres.ridge"></span>) et que l'arbre (<span data-value="arbres.meilleur"></span>) sur cet exemple.</p>
+<h3>Le gradient, en entier</h3>
+<p>Extrait de <code>scripts/cours.py</code>. On remonte de l'erreur vers les poids : c'est la <strong>rétropropagation</strong>.</p>
+<pre class="extrait"><code># à l'aller : les neurones
+hidden = np.maximum(0, x @ A + b)
+# la prévision
+guess  = hidden @ c + d
+# au retour : pente de l'erreur
+gap  = 2 * (guess - target) / len(x)
+# ramenée à chaque neurone actif
+back = np.outer(gap, c) * (hidden &gt; 0)
+slope_A, slope_b = x.T @ back, back.sum(axis=0)
+slope_c, slope_d = hidden.T @ gap, gap.sum()
+# un petit pas, et ainsi de suite
+A -= rate * slope_A</code></pre>
+<p>PyTorch calcule ces lignes de retour tout seul, quel que soit le réseau. C'est sa principale utilité :</p>
+<pre class="extrait"><code>model = torch.nn.Sequential(torch.nn.Linear(22, 32), torch.nn.ReLU(), torch.nn.Linear(32, 1))
+loss = ((model(x) - target) ** 2).mean()
+# tous les gradients, d'un coup
+loss.backward()
+# un pas
+optimizer.step()</code></pre>
+<aside class="pont"><strong>Le lien avec l'assimilation.</strong> <code>loss.backward()</code>, c'est l'<strong>adjoint</strong> du réseau. La rétropropagation et le 4D-Var font le même calcul : remonter le gradient d'une fonction coût à travers une suite d'opérations. Le 4D-Var s'en sert pour corriger l'état initial, l'apprentissage pour corriger les poids du modèle.</aside>
+<p class="retenir"><strong>À retenir.</strong> Un réseau est une fonction très souple, réglée par descente de gradient. Sa force est de trouver seul les combinaisons ; son coût, d'avoir besoin de données et de surveillance.</p>
+<div class="exo"><h3>À toi</h3><p>Regarde la courbe après 50 époques : l'erreur sur 2026 monte et descend par à-coups. Comment choisir quand s'arrêter, sans tricher ?</p><details><summary>Voir la réponse</summary><p>On garde quelques mois de côté, avant 2026, et on s'arrête quand leur erreur ne baisse plus : c'est l'arrêt anticipé (<em>early stopping</em>). Choisir la meilleure époque sur 2026 serait une fuite. Apprendre plusieurs réseaux et faire leur moyenne lisse aussi ces à-coups : la V1.2.2 en utilise 8.</p></details></div>
+</article>
+  <article id="melange" data-title="Combiner des méthodes">
+<p class="rang">Cours 9 sur 12 · Les algorithmes</p>
+<h1>Combiner des méthodes</h1>
+<p class="sous">Pourquoi deux avis valent mieux qu'un</p>
+<p>La V1.2.2 n'utilise que la station, mais avec de bons algorithmes. La V1.3.1 voit les aérodromes, avec un algorithme simple. Mélange-les :</p>
+<div class="demo" data-demo="melange"></div>
+<p>Le mélange bat les deux, même la meilleure. Leurs erreurs sont liées (corrélation de <span data-value="melange.correlation"></span>), mais pas identiques : une partie s'annule.</p>
+<h3>Le meilleur dosage se calcule</h3>
+<p>Avec les erreurs σ<sub>a</sub> et σ<sub>b</sub>, et leur corrélation ρ, la part idéale de la seconde est :</p>
+<pre>part = (σa² − ρ·σa·σb) / (σa² + σb² − 2·ρ·σa·σb)</pre>
+<pre class="python"><code>a, b, r = 2.166, 2.356, 0.75
+# 0.33
+print(round((a**2 - r*a*b) / (a**2 + b**2 - 2*r*a*b), 2))</code></pre>
+<p>C'est bien le creux de la courbe, vers 30 %.</p>
+<h3>Ce que fait la V1.3.2</h3>
+<p>Elle est un peu plus fine. Elle ajoute à la V1.2.2 <strong>ce que les METAR ont apporté</strong>, et non une autre prévision :</p>
+<pre>V1.3.2 = V1.2.2 + dosage × (V1.3.1 − V1.1.1)</pre>
+<p>La V1.3.1 est la V1.1.1 plus les METAR : leur différence est donc l'effet des METAR seuls. Le dosage dépend du paramètre et de l'échéance, par exemple 0,55 pour la température des premières heures et 0,91 pour la pression entre 7 et 12 h.</p>
+<aside class="pont"><strong>Le lien avec l'assimilation.</strong> C'est le BLUE, avec des erreurs corrélées. Le dosage joue le rôle du gain <em>K</em>, et la différence V1.3.1 − V1.1.1 celui d'un incrément.</aside>
+<p class="retenir"><strong>À retenir.</strong> Pour combiner, cherche des méthodes qui se trompent différemment, pas seulement des méthodes bonnes.</p>
+<div class="exo"><h3>À toi</h3><p>Deux méthodes ont la même erreur de 2 °C et des erreurs sans aucun lien (ρ = 0). Que vaut l'erreur de leur moyenne ? Et si ρ = 1 ?</p><details><summary>Voir la réponse</summary><p>Si ρ = 0 : 2/√2 = 1,4 °C. Si ρ = 1 : 2 °C, aucun gain. Dans la réalité, on est entre les deux.</p></details></div>
+</article>
+  <article id="scenarios" data-title="Prévoir l&#x27;incertitude">
+<p class="rang">Cours 10 sur 12 · L'incertitude et la vérification</p>
+<h1>Prévoir l'incertitude</h1>
+<p class="sous">Fabriquer 25 scénarios qui tiennent debout</p>
+<p>« 12 °C » ne dit pas si 9 °C est possible. Un ensemble, si. PE-AROME relance le modèle physique avec des départs un peu différents. Mes versions font plus simple : elles ajoutent à la prévision des <strong>erreurs déjà commises</strong>.</p>
+<h3>Étape 1 : tirer dans les erreurs passées</h3>
+<p>On prend les erreurs des 60 derniers jours, on les range, et on en garde 25, bien réparties : les quantiles.</p>
+<pre class="python"><code>import numpy as np
+
+rng = np.random.default_rng(0)
+# exemple inventé
+erreurs = rng.normal(0, 2, 240)
+ecarts = np.quantile(erreurs, (np.arange(25) + 0.5) / 25)
+# 25 températures possibles
+scenarios = 12 + ecarts
+print(scenarios.round(1))</code></pre>
+<h3>Étape 2 : garder des courbes réalistes</h3>
+<p>Relier au hasard ces valeurs d'heure en heure donnerait des dents de scie. Le <em>Schaake shuffle</em> les range dans l'ordre de 25 vraies prévisions passées. Ainsi, un scénario froid à 9 h le reste souvent à 10 h.</p>
+<h3>Étape 3 : régler la largeur</h3>
+<p>La fourchette « 8 cas sur 10 » doit contenir l'observation 80 % du temps. Pas moins, mais pas plus non plus. Essaie, sur <span data-value="largeur.departs"></span> départs de 2026 :</p>
+<div class="demo" data-demo="largeur"></div>
+<p>Trop serré, l'ensemble est trop sûr de lui. Trop large, il a toujours raison mais n'apprend rien. Le CRPS, qui punit les deux, est au plus bas près de la bonne largeur. Le creux est très plat : élargir de 10 % ne coûte presque rien et rend la fourchette juste. C'est le réglage retenu pour la température dans la V1.3.2.</p>
+<h3>Une idée qui n'a pas marché</h3>
+<p>On pouvait penser que le désaccord entre stations voisines annonce une journée incertaine. Testé avec 19 stations : presque aucun lien avec l'erreur. Les écarts entre stations viennent de la géographie, l'erreur de ce qui arrive de plus loin. Un essai négatif, bien fait, évite de compliquer le code pour rien.</p>
+<aside class="pont"><strong>Le lien avec l'assimilation.</strong> Même question que pour les erreurs d'ébauche d'un ensemble : la dispersion est-elle égale à l'erreur réelle ? Le facteur d'élargissement est une inflation multiplicative, comme dans un filtre de Kalman d'ensemble.</aside>
+<p class="retenir"><strong>À retenir.</strong> Un bon ensemble est fiable (il contient la réalité aussi souvent qu'il le dit) et aussi resserré que possible.</p>
+<div class="exo"><h3>À toi</h3><p>Un ensemble donne chaque jour les 25 températures habituelles de la saison. Est-il fiable ? Est-il utile ?</p><details><summary>Voir la réponse</summary><p>Il est fiable : sa fourchette contient bien la réalité 8 fois sur 10. Mais il est peu utile, car il dit la même chose tous les jours. Il lui manque la <strong>finesse</strong>, et le CRPS le voit.</p></details></div>
+</article>
+  <article id="scores" data-title="Un gain est-il réel ?">
+<p class="rang">Cours 11 sur 12 · L'incertitude et la vérification</p>
+<h1>Un gain est-il réel ?</h1>
+<p class="sous">Choisir un score, puis écarter la chance</p>
+<h3>Chaque score répond à une question</h3>
+<table><tr><th>Score</th><th>Question</th></tr><tr><td>Biais</td><td>Suis-je trop chaud ou trop froid en moyenne ?</td></tr><tr><td>MAE</td><td>De combien est-ce que je me trompe d'habitude ?</td></tr><tr><td>RMSE</td><td>Pareil, mais les grosses erreurs comptent plus</td></tr><tr><td>Brier</td><td>Mes probabilités sont-elles bonnes ?</td></tr><tr><td>CRPS</td><td>Mes 25 scénarios sont-ils bien placés ?</td></tr></table>
+<pre class="python"><code>import numpy as np
+
+erreur = np.array([1.0, -1.0, 3.0])
+print("biais", erreur.mean(), "| MAE", np.abs(erreur).mean().round(2), "| RMSE", np.sqrt((erreur**2).mean()).round(2))
+
+# un ensemble, une observation
+def crps(membres, observe):
+    a = np.abs(membres - observe).mean()
+    b = np.abs(membres[:, None] - membres[None, :]).mean()
+    return a - b / 2
+print("CRPS", crps(np.array([10.0, 12.0, 14.0]), 12.5).round(2))</code></pre>
+<h3>Le score fait le modèle</h3>
+<p>Un modèle qui réduit la RMSE apprend à prévoir la <strong>moyenne</strong> des possibles. Si une averse de 5 mm a une chance sur dix de tomber, il annonce 0,5 mm : une valeur qui n'arrivera pas. C'est pour ça que la pluie est traitée en deux étapes.</p>
+<h3>Et la chance ?</h3>
+<p>La V1.3.2 fait mieux que la V1.2.2 sur six mois. Vrai progrès, ou semaines favorables ? On tire des semaines au sort, avec remise, et on recalcule le gain 1 000 fois : c'est le <strong>bootstrap</strong>.</p>
+<div class="demo" data-demo="hasard"></div>
+<p>Si presque tous les tirages sont au-dessus de zéro, le gain est solide. Pourquoi des semaines, et pas des heures ? Parce que les erreurs de 14 h et de 15 h se ressemblent : les compter comme deux preuves rendrait trop sûr de soi.</p>
+<pre class="python"><code>import numpy as np
+
+rng = np.random.default_rng(0)
+# exemple inventé : le gain de 26 semaines
+gain = rng.normal(3, 10, 26)
+tirages = rng.choice(gain, (1000, 26)).mean(axis=1)
+print(np.percentile(tirages, [2.5, 97.5]).round(1))</code></pre>
+<aside class="pont"><strong>Le lien avec l'assimilation.</strong> Dans un essai d'impact, c'est le test de significativité de la différence de scores. La même prudence vaut pour la corrélation dans le temps.</aside>
+<p class="retenir"><strong>À retenir.</strong> Avant de dire « c'est mieux » : mieux que quoi, sur quelle période jamais vue, et avec quelle marge ?</p>
+<div class="exo"><h3>À toi</h3><p>La fourchette à 95 % d'un gain va de −1 à +9 %. Que conclure ?</p><details><summary>Voir la réponse</summary><p>Le gain le plus probable est vers +4 %, mais zéro reste possible : il n'est pas prouvé. Ça ne veut pas dire qu'il n'existe pas. Il faut plus de données.</p></details></div>
+</article>
+  <article id="suite" data-title="Vers les grands modèles d&#x27;IA">
+<p class="rang">Cours 12 sur 12 · L'incertitude et la vérification</p>
+<h1>Vers les grands modèles d'IA</h1>
+<p class="sous">Ce que cette petite appli a en commun avec eux</p>
+<p>Les modèles d'IA qui prévoient le temps sur toute la Terre reprennent les idées de ces cours, à une autre échelle.</p>
+<table><tr><th>Ici</th><th>Dans un grand modèle</th><th>Cours</th></tr>
+<tr><td>22 variables d'un point</td><td>des dizaines de champs, sur toute une grille</td><td><a href="#donnees">2</a></td></tr>
+<tr><td>Moyenne et écart-type de chaque variable</td><td>la même normalisation, par champ et par niveau</td><td><a href="#donnees">2</a></td></tr>
+<tr><td>Erreur au carré</td><td>la même, pondérée par la surface et la variable</td><td><a href="#scores">11</a></td></tr>
+<tr><td>Un réseau de 769 poids</td><td>des millions de poids, même gradient</td><td><a href="#reseau">8</a></td></tr>
+<tr><td>Apprendre avant 2026, vérifier après</td><td>la même coupure dans le temps</td><td><a href="#honnete">5</a></td></tr>
+<tr><td>25 scénarios, CRPS</td><td>ensembles, parfois appris directement avec le CRPS</td><td><a href="#scenarios">10</a></td></tr></table>
+<h3>Ce qui est nouveau : l'espace</h3>
+<p>Ici, chaque aérodrome est une colonne, et le modèle ignore lequel est voisin duquel. Un <strong>réseau de graphes</strong> le sait : chaque point échange des messages avec ses voisins. Trois étapes :</p>
+<ol><li><strong>Encoder</strong> : passer de la grille à un maillage plus léger.</li><li><strong>Traiter</strong> : faire circuler l'information entre voisins, plusieurs fois.</li><li><strong>Décoder</strong> : revenir à la grille.</li></ol>
+<pre class="python"><code>import numpy as np
+# 4 stations en ligne : chacune écoute ses voisines
+voisines = np.array([[1,1,0,0],[1,1,1,0],[0,1,1,1],[0,0,1,1]], float)
+voisines /= voisines.sum(axis=1, keepdims=True)
+# il pleut à l'ouest
+pluie = np.array([5.0, 0, 0, 0])
+for tour in range(3):
+    # un échange de messages
+    pluie = voisines @ pluie
+    # l'information avance d'une station
+    print(tour + 1, pluie.round(2))</code></pre>
+<h3>Une autre façon d'avancer</h3>
+<p>Mes versions ont un modèle par échéance. Les grands modèles apprennent en général un seul pas, souvent 6 h, puis réutilisent leur propre sortie : 6 h, 12 h, 18 h… C'est l'<strong>autorégression</strong>. Un seul modèle suffit, mais ses erreurs s'accumulent, et il a tendance à lisser les champs.</p>
+<h3>Anemoi, en deux mots</h3>
+<p>Anemoi est un ensemble d'outils libres, en Python, développé par l'ECMWF et des services météo européens, pour construire ces modèles : préparer les données, décrire le graphe, apprendre, puis prévoir. Il s'appuie notamment sur PyTorch. Ses paquets suivent la chaîne du <a href="#chaine">cours 1</a> : <code>anemoi-datasets</code>, <code>anemoi-graphs</code>, <code>anemoi-models</code>, <code>anemoi-training</code> et <code>anemoi-inference</code>. Pour commencer : <a href="https://anemoi.readthedocs.io/">la documentation</a>.</p>
+<h3>Apprendre des observations seules</h3>
+<p>La plupart de ces modèles apprennent sur des réanalyses, donc sur le résultat d'une assimilation. La prévision directe des observations (<em>Direct Observation Prediction</em>) s'en passe : elle prévoit les observations futures à partir des observations passées. À toute petite échelle, c'est ce que font la V1.1.1 et la V1.3.1.</p>
+<p class="retenir"><strong>À retenir.</strong> Les grands modèles changent d'échelle et ajoutent l'espace. L'apprentissage, la vérification et les pièges restent les mêmes.</p>
+<div class="exo"><h3>À toi</h3><p>Dans le code ci-dessus, combien de tours faut-il pour que la station la plus à l'est sache qu'il pleut à l'ouest ? Quel lien avec le maillage d'un grand modèle ?</p><details><summary>Voir la réponse</summary><p>Trois tours : l'information avance d'un voisin à chaque fois. Sur une grille fine, il en faudrait énormément pour traverser l'Atlantique. D'où les maillages à plusieurs échelles, avec des liens courts et des liens longs.</p></details></div>
+</article>
+  </main>
+  <script src="./cours.js?v=1"></script>
+</body>
+</html>

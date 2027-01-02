@@ -19,7 +19,8 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 | Prévision, résumé | Prochaines 24 h, avec pictogrammes et risques | `pages/resume.html`, `resume.js` |
 | Prévision, détail | Tous les modèles, variable par variable | `pages/prevision.html`, `prevision-horaire.js`, `prevision.js` |
 | Scores | Erreurs des prévisions passées | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
-| Méthode | Tout ce qui est calculé, expliqué | `pages/methode.html` |
+| Méthode | Tout ce qui est calculé, expliqué | `pages/methode.html`, `methode.js` |
+| Méthode, cours | Douze cours sur le code, les algorithmes, l'IA et la vérification, avec des essais à manipuler | `pages/cours.html`, `cours.js`, `scripts/cours.py` |
 
 Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soit l'appareil) et `pages/alerte.js` (bandeaux « Données en retard », « Capteur à vérifier » et « Record battu »). `pages/agrandir.js` ajoute le bouton qui met un graphique en plein écran.
 
@@ -90,6 +91,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `previsions/v1-2-1/membres/AAAA/MM/` | Les 25 scénarios de la V1.2.2 (`scripts/membres_v121.py`), gardés 30 jours : ses propres erreurs passées, et les pluies de la V1.1.6. Scores par émission dans `previsions/v1-2-1/scores-membres.csv`, comparaison avec la V1.1.1 et la V1.1.6 dans `previsions/membres-v121.json` |
 | `previsions/v1-3-1/` | V1.3.1 (`scripts/forecast_v131.py`) : `AAAA/MM/` une prévision par départ, avec `RainChance` (%), `CloudOctas` (octas, à Blagnac), `ConvectionChance` (%, CB ou TCU à Blagnac) et `temps` ; `derniere.json` est la dernière, lue par `pages/essai-v1-3.js` ; `modele.npz` contient les poids. `membres/` : 25 scénarios (`scripts/membres_v131.py`), gardés 30 jours, nuages compris ; duels dans `previsions/membres-v131.json` ; `derniers-membres.json` est le dernier, `scores-membres.json` les compare aux autres versions, et `rejeu-2026.csv.gz` donne leurs erreurs passées. Rejeu de 2026 : `previsions/essai-v1-3-1.json` |
 | `previsions/v1-3-2/`, `previsions/pi/v1-3-2/` | V1.3.2 (`scripts/forecast_v132.py`, `membres_v132.py`, `pi_v132.py`) : mêmes fichiers que la V1.3.1. `dosages.json` : part de l'apport des METAR ajoutée à la V1.2.2, réglée sur 2026. Scores de juillet à décembre 2026 : `previsions/essai-v1-3-2.json` |
+| `cours.json` | Chiffres et courbes de la page Cours, calculés à la demande par `scripts/cours.py` (demande `lightgbm`) |
 | `previsions/poids.json` | Poids des régressions (V1.1.1 et V1.1.6), refaits une fois par jour, et influence des relevés sur l'arbre et les réseaux de la V1.2.2 (`scripts/poids.py`, avec `--methodes` quand ils sont réappris). Affichés par `pages/poids.js` |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1.1 (scénarios gardés 30 jours) |
 | `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période ; `matrices/` : prévu et observé de chaque départ, par mois et par source (`v116`, `v122`, `arome`, `arpege`), lus par `pages/matrices.js` et `pages/jours.js` |
@@ -141,7 +143,7 @@ python -m http.server
 
 # lancer les tests
 python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi tests.test_pi_doubles tests.test_stations tests.test_metar tests.test_v131 tests.test_pi_v131 tests.test_membres_v131 tests.test_v132
-node --test tests/graphiques.test.js tests/essai-v1-3.test.js
+node --test tests/graphiques.test.js tests/essai-v1-3.test.js tests/cours.test.js
 ```
 
 Le site, `scripts/forecast.py` et `scripts/controle.py` marchent sans compte ni clé. `scripts/ensembles.py` demande en plus le paquet `eccodes`.
