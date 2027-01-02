@@ -64,7 +64,7 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 | `metar.yml` | toutes les heures, à partir de H+8 | `scripts/metar.py` | METAR |
 | `pi-v131.yml` | toutes les heures, après `metar.yml` | `scripts/pi_v131.py` | PI V1.3.1 |
 | `pi-v132.yml` | toutes les heures, après les autres PI | `scripts/pi_v132.py` | PI V1.3.2 |
-| `v133.yml` | toutes les heures, après les stations et les autres PI | `scripts/forecast_v133.py`, `membres_v133.py`, `pi_v133.py` | V1.3.3, ses scénarios et sa PI |
+| `v133.yml` | toutes les heures, après les stations et les autres PI | `scripts/forecast_v133.py`, `membres_v133.py` (largeur : `dispersion.py`), `pi_v133.py` | V1.3.3, ses scénarios et sa PI |
 | `apprendre-v133.yml` | le 2 janvier, avril, juillet et octobre | les mêmes, avec `--apprendre` | modèles de la V1.3.3 |
 | `apprendre-v131.yml` | le 1er du mois | `scripts/forecast_v131.py --apprendre` | poids de la V1.3.1 |
 | `stations.yml` | toutes les heures, à partir de H+6 | `scripts/stations.py` | stations Météo-France, toutes les 6 min |

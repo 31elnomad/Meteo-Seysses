@@ -2,7 +2,7 @@
 
 Même méthode que la V1.3.1 (membres_v131.py), avec les erreurs passées de la V1.3.3. Les 25 pluies sont celles de la V1.3.1 : les deux
 versions ont les mêmes risques. Seul change le membre auquel chacune est associée.
-Largeur : comme pour la V1.3.2, les scénarios sont écartés de leur moyenne (STRETCH). Facteurs réglés sur janvier à juin 2026, pour que la
+Largeur : elle dépend de la situation du jour pour l'humidité, la pression, le vent et les rafales (dispersion.py). Puis, comme pour la V1.3.2, les scénarios sont écartés de leur moyenne (STRETCH). Facteurs réglés sur janvier à juin 2026, pour que la
 fourchette « 8 cas sur 10 » contienne 80 % des observations. Humidité : pas d'élargissement, les deux semestres se contredisent.
   sans option       écrit les membres des prévisions des dernières 24 h qui n'en ont pas ;
   --rejeu ARCHIVE   compare les ensembles des six versions sur juillet à décembre 2026 (ARCHIVE : dossier des metar-AAAA.csv.gz).
@@ -15,6 +15,7 @@ import sys
 import numpy as np
 import pandas as pd
 
+import dispersion
 import forecast as fc
 import forecast_v121 as v121
 import forecast_v131 as v131
@@ -69,14 +70,15 @@ def run(now, since=None):
     hourly = fc.load_hourly()
     hourly = hourly[hourly.index < now.floor("h")]  # l'heure en cours est incomplète
     clouds = pd.Series(v131.sky(v131.messages(v131.read_files(days=90)), hourly.index)[0], index=hourly.index)
-    past = m131.past_data(hourly, clouds, m131.past_forecasts(v133.REPLAY, v133.FOLDER))
+    table = m131.past_forecasts(v133.REPLAY, v133.FOLDER)
+    sizes = dispersion.Sizes(table, hourly, m131.past_data(hourly, clouds, table))
     for issue in issues:
         rain = third.sorted_rain(json.loads(m131.path_of(issue).read_text())["scenarios"]["Rain"])
-        members = m132.stretch(m131.members_of(pd.read_csv(v133.path_of(issue)), issue, past, rain), STRETCH)
+        members = m132.stretch(m131.members_of(pd.read_csv(v133.path_of(issue)), issue, sizes.scaled(issue), rain), STRETCH)
         print(f"{issue:%d/%m %H} h : {'25 membres' if members else 'pas de membres'}")
         if not members:
             continue
-        text = json.dumps(m131.content_of(issue, members), separators=(",", ":"))
+        text = json.dumps(m131.content_of(issue, members) | {"largeur": sizes.width(issue)}, separators=(",", ":"))
         path_of(issue).parent.mkdir(parents=True, exist_ok=True)
         path_of(issue).write_text(text)
         LATEST.write_text(text)
@@ -89,7 +91,7 @@ def replay(hourly, table):
     clouds = pd.Series(v131.sky(table, hourly.index)[0], index=hourly.index)
     forecasts = pd.read_csv(v133.REPLAY, parse_dates=["emission"])
     forecasts["heure"] = forecasts["emission"] + pd.to_timedelta(forecasts["echeance"], unit="h")
-    past, groups, risks, added = m131.past_data(hourly, clouds, forecasts), dict(tuple(forecasts.groupby("emission"))), v131.rebuild_chances(hourly, table), []
+    sizes, groups, risks, added = dispersion.Sizes(forecasts, hourly, m131.past_data(hourly, clouds, forecasts)), dict(tuple(forecasts.groupby("emission"))), v131.rebuild_chances(hourly, table), []
     first, (rains, total) = hourly.index + m131.HOUR, base.rain_past(hourly)
     for text in rows["emission"]:
         issue = pd.Timestamp(text)
@@ -97,7 +99,7 @@ def replay(hourly, table):
         allowed = base.near(first.hour, issue.hour) & (first <= issue.normalize().replace(day=1) - fc.POINTS * m131.HOUR)
         rain = base.rain_members(risks[issue.month][row], risks[issue.month], rains, total, allowed, first.normalize().to_numpy())
         if issue in groups and rain is not None:
-            members = m132.stretch(m131.members_of(groups[issue], issue, past, rain), STRETCH)
+            members = m132.stretch(m131.members_of(groups[issue], issue, sizes.scaled(issue), rain), STRETCH)
         added.append({f"{key}_v133": value for key, value in base.score(members, base.observations(hourly, issue)).items()} if members else {})
     return pd.concat([rows, pd.DataFrame(added)], axis=1).dropna(subset=["crps_Temperature_v133"])
 

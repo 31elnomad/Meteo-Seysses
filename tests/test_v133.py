@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dispersion  # noqa: E402
 import forecast as fc  # noqa: E402
 import forecast_v133 as v133  # noqa: E402
 import membres_v132 as m132  # noqa: E402
@@ -64,6 +65,21 @@ class V133(unittest.TestCase):
         out = m132.stretch({"Temperature": values.copy()}, m133.STRETCH)["Temperature"]
         self.assertTrue(np.allclose(out.mean(axis=1), values.mean(axis=1)))
         self.assertTrue((out.std(axis=1) > 1.09 * values.std(axis=1)).all())
+
+    def test_width_follows_the_situation(self):
+        issues = pd.date_range("2026-11-01", periods=40, freq="6h")
+        frame = pd.concat([table(10, emission=str(issue)) for issue in issues]).assign(emission=np.repeat(issues, 25))
+        hourly = pd.DataFrame(1.0, index=pd.date_range("2026-10-01", "2026-11-12", freq="h"), columns=list("THPWUVGR"))
+        errors = {column: np.ones((30, 25)) for column in ("Temperature", *dispersion.COLUMNS)}
+        sizes = dispersion.Sizes(frame, hourly, (issues[:30], errors, None))
+        self.assertIsNone(sizes.sizes("Pressure", pd.Timestamp("2026-11-01")))  # trop peu de passé : rien ne change
+        self.assertTrue((sizes.scaled(issues[-1])[1]["Pressure"] == 1).all())
+        today = np.ones((40, 25))
+        today[-1] = 2
+        sizes.models["Pressure", pd.Timestamp("2026-11-01")] = today
+        found = sizes.scaled(issues[-1])[1]
+        self.assertTrue((found["Pressure"] == 2).all() and (found["Temperature"] == 1).all())
+        self.assertEqual(sizes.width(issues[-1]), {"Pressure": 2.0})
 
     def test_pi_keeps_observed_row(self):
         found = {key: np.full((1, pi.STEPS), value) for key, value in {"T": 7.0, "H": 90.4, "P": 1000.0, "G": 30.0}.items()}
