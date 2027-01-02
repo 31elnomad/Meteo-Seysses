@@ -1,0 +1,20 @@
+name: Images prévues
+on: { push: { branches: [essai-ci], paths: [prevoir.py, deplacer.py] } }
+permissions: { contents: write, actions: read }
+jobs:
+  calcul:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { ref: image-radar, path: image }
+      - run: pip install -q numpy scipy pandas && mkdir -p sortie
+      - uses: actions/download-artifact@v4
+        with: { run-id: 53319163297, github-token: "${{ github.token }}", path: rr }
+      - run: python -u prevoir.py
+        env: { OMP_NUM_THREADS: 1, OPENBLAS_NUM_THREADS: 1 }
+      - run: |
+          cp sortie/* image/; cd image
+          git config user.name github-actions; git config user.email github-actions@github.com
+          git add -f scores.json cas.npz; git commit -qm "Scores et cas des images prévues"; git push

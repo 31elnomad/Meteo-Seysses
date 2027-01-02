@@ -1,5 +1,5 @@
 name: Sonde
-on: { push: { branches: [essai-ci] } }
+on: { push: { branches: [essai-ci], paths: [test_radar.py] } }
 permissions: { contents: read, actions: read }
 jobs:
   calcul:
