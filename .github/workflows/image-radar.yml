@@ -1,0 +1,16 @@
+name: Image radar
+on: { push: { branches: [image-radar], paths: [image_radar.py] } }
+permissions: { contents: write, actions: read }
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q numpy
+      - uses: actions/download-artifact@v4
+        with: { run-id: 53312391241, github-token: "${{ github.token }}", path: rr }
+      - run: python -u image_radar.py
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@github.com
+          git add -f extrait.npz; git commit -qm "Extrait radar du 10 mai 2026"; git push
