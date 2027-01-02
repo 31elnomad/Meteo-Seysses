@@ -1,9 +1,9 @@
-// Les 25 scénarios de nos versions, comparés deux à deux (data/previsions/membres-v117.json et membres-v121.json, écrits par les scripts du même nom) :
+// Les 25 scénarios de nos versions, comparés deux à deux (data/previsions/membres-v117.json, membres-v121.json et membres-v131.json, écrits par les scripts du même nom) :
 // 2026 rejouée dans la page Essais, et test en vrai de janvier 2027 dans la page Double
 (() => {
     const byId = id => document.getElementById(id);
     // Duels : référence, nouvelle version ; dans les fichiers, « v11 » est toujours la référence et « v117 » la nouvelle
-    const DUELS = { v117_v11: ["V1.1.1", "V1.1.6"], v121_v11: ["V1.1.1", "V1.2.2"], v121_v116: ["V1.1.6", "V1.2.2"] };
+    const DUELS = { v117_v11: ["V1.1.1", "V1.1.6"], v121_v11: ["V1.1.1", "V1.2.2"], v121_v116: ["V1.1.6", "V1.2.2"], v131_v11: ["V1.1.1", "V1.3.1"], v131_v116: ["V1.1.6", "V1.3.1"], v131_v121: ["V1.2.2", "V1.3.1"] };
     let NAMES = DUELS.v117_v11;
     const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
     const num = (value, digits = 0) => value.toFixed(digits).replace(".", ",").replace(/^-(0(?:,0+)?)$/, "$1").replace("-", "−"), signed = value => `${value >= 0.5 ? "+" : ""}${num(value)}`;
@@ -37,7 +37,7 @@
     async function init() {
         // un fichier absent est ignoré ; sans prévision terminée, rien n'est affiché
         const read = name => fetch(`../data/previsions/${name}.json`, { cache: "no-cache" }).then(answer => answer.ok ? answer.json() : {}).then(data => (byId("risk-live") ? data.direct : data.rejeu) || null).catch(() => null);
-        const [first, others] = await Promise.all([read("membres-v117"), read("membres-v121")]), results = { v117_v11: first, ...others }, list = Object.keys(DUELS).filter(key => results[key]);
+        const [first, others, last] = await Promise.all([read("membres-v117"), read("membres-v121"), read("membres-v131")]), results = { v117_v11: first, ...others, ...last }, list = Object.keys(DUELS).filter(key => results[key]);
         if (!list.length) return;
         const show = key => {
             NAMES = DUELS[key];

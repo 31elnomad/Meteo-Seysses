@@ -25,7 +25,9 @@ import forecast as fc  # noqa: E402
 
 FOLDER = fc.OUT / "v1-5"
 START, END = pd.Timestamp("2027-01-01 00:00"), pd.Timestamp("2027-01-31 21:00")  # émissions comparées
-CHAINS = {"v15": fc.OUT / "v1-5", "v121": fc.OUT / "v1-2-1"}  # les deux chaînes en double : V1.1.6 et V1.2.2
+CHAINS = {"v15": fc.OUT / "v1-5", "v121": fc.OUT / "v1-2-1", "v131": fc.OUT / "v1-3-1"}  # les chaînes en double : V1.1.6, V1.2.2 et V1.3.1
+# Duels des chaînes calculées ailleurs : chacune face à l'oper, puis aux chaînes qui la précèdent
+DUELS = [("v121", "v11"), ("v121", "v15"), ("v131", "v11"), ("v131", "v15"), ("v131", "v121")]
 RESULT = fc.OUT / "comparaison-2027-01.json"
 LATE = pd.Timedelta(hours=2)  # calculée plus tard que cela après l'émission : prévision reconstituée
 MIN_DAYS = 7  # jours nécessaires avant de donner une fourchette
@@ -91,14 +93,14 @@ def compare(tables, hourly, now):
             entry["gain"] = round(100 * (1 - entry["scores"]["v15"][0] / entry["scores"]["v11"][0]), 1)
             if enough:
                 entry["fourchette"] = essai.spread(ours["v11"], ours["v15"], blocks)
-        if "v121" in ours:
-            # la 2e chaîne, face à l'oper puis face à la V1.1.6, sur les heures que les deux prévisions couvrent
-            for name, reference in (("v121", "v11"), ("v121_v15", "v15")):
-                both = ~np.isnan(ours["v121"]) & ~np.isnan(ours[reference])
-                if both.any() and np.abs(ours[reference][both]).max() > 0:
-                    entry[f"gain_{name}"] = round(100 * (1 - essai.rmse(ours["v121"][both]) / essai.rmse(ours[reference][both])), 1)
-                    if enough:
-                        entry[f"fourchette_{name}"] = essai.spread(ours[reference][both], ours["v121"][both], blocks[both])
+        for chain, reference in DUELS:  # sur les heures que les deux prévisions couvrent
+            if chain not in ours or reference not in ours:
+                continue
+            both, name = ~np.isnan(ours[chain]) & ~np.isnan(ours[reference]), chain if reference == "v11" else f"{chain}_{reference}"
+            if both.any() and np.abs(ours[reference][both]).max() > 0:
+                entry[f"gain_{name}"] = round(100 * (1 - essai.rmse(ours[chain][both]) / essai.rmse(ours[reference][both])), 1)
+                if enough:
+                    entry[f"fourchette_{name}"] = essai.spread(ours[reference][both], ours[chain][both], blocks[both])
         common = np.all([~np.isnan(error) for error in errors.values()], axis=0)
         if {"arome", "arpege"} <= set(errors) and common.any():
             entry["communes"] = {"n": int(common.sum()), **{source: essai.rmse(error[common]) for source, error in errors.items()}}
@@ -171,13 +173,15 @@ def write_comparison(hourly, issues, now):
     if used:
         keys = ["emission", "echeance"]
         tables = {"v11": own[own["emission"].isin(used)].reset_index(drop=True), "v15": other[other["emission"].isin(used)].reset_index(drop=True)}
-        # 2e chaîne (scripts/forecast_v121.py) ; une émission qu'elle n'a pas encore reste vide
-        paths = [path for path in (CHAINS["v121"] / fc.forecast_path(issue).relative_to(fc.OUT) for issue in issues) if path.exists()]
-        if paths:
+        # autres chaînes (scripts/forecast_v121.py et forecast_v131.py) ; une émission qu'elles n'ont pas encore reste vide
+        for chain in ("v121", "v131"):
+            paths = [path for path in (CHAINS[chain] / fc.forecast_path(issue).relative_to(fc.OUT) for issue in issues) if path.exists()]
+            if not paths:
+                continue
             second = read(paths)
-            content["v121"] = {"emissions": len(paths), "reconstituees": int((pd.to_datetime(second.groupby("emission")["calcul"].first()) - second.groupby("emission")["emission"].first() > LATE).sum())}
+            content[chain] = {"emissions": len(paths), "reconstituees": int((pd.to_datetime(second.groupby("emission")["calcul"].first()) - second.groupby("emission")["emission"].first() > LATE).sum())}
             if second["emission"].isin(used).any():
-                tables["v121"] = tables["v11"][[*keys, "heure"]].merge(second.drop(columns="heure"), on=keys, how="left")
+                tables[chain] = tables["v11"][[*keys, "heure"]].merge(second.drop(columns="heure"), on=keys, how="left")
         for name, table in fc.load_nwp(used).items():
             tables[name] = tables["v11"][[*keys, "heure"]].merge(table.drop(columns="heure"), on=keys, how="left")
         content.update(compare(tables, past, now), extremes=extremes(tables, past, finished))

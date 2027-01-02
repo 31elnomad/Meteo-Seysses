@@ -13,9 +13,11 @@ const FORECAST_COLOR = "#ff8c1a"; // notre prévision, identique sur tous les gr
 const V15 = { key: "v15", label: "V1.1.6", color: "#ff5252", dash: "" };
 // V1.2.2, 2e chaîne en double jusqu'au 31/01/2027 à 21 h (scripts/forecast_v121.py)
 const V121 = { key: "v121", label: "V1.2.2", color: "#c6ff4a", dash: "" };
+// V1.3.1, 3e chaîne en double : la V1.1.1 avec les METAR (scripts/forecast_v131.py et membres_v131.py)
+const V131 = { key: "v131", label: "V1.3.1", color: "#00e5ff", dash: "" };
 // Nos versions ne prévoient pas les nuages, à la différence d'AROME et d'ARPEGE
-const LIGHT = { [V15.key]: "#ffb3b3", [V121.key]: "#eaffb8" }; // teinte claire, pour la prévision au-dessus de ses scénarios
-const ownVersion = model => model.key === V15.key || model.key === V121.key;
+const LIGHT = { [V15.key]: "#ffb3b3", [V121.key]: "#eaffb8", [V131.key]: "#b8f7ff" }; // teinte claire, pour la prévision au-dessus de ses scénarios
+const ownVersion = model => [V15.key, V121.key, V131.key].includes(model.key);
 // Prévision immédiate de Météo-France (scripts/arome_pi.py) : 6 h, toutes les 15 min, un réseau par heure
 const PI = { key: "pi", label: "AROME-PI", color: "#ff6fae", step: 900000 };
 // Nos prévisions immédiates, avec la méthode de chaque version : 6 h, toutes les 15 min, un départ par heure.
@@ -24,7 +26,7 @@ const OWN_PIS = [
     { key: "pi11", label: "PI V1.1.1", color: "#ffc53d", folder: "pi" },
     { key: "pi116", label: "PI V1.1.6", color: "#ff5252", folder: "pi/v1-1-6" },
     { key: "pi122", label: "PI V1.2.2", color: "#c6ff4a", folder: "pi/v1-2-2" },
-    { key: "pi131", label: "PI V1.3.1", color: "#b794ff", folder: "pi/v1-3-1" } // à l'essai, avec les METAR
+    { key: "pi131", label: "PI V1.3.1", color: "#00e5ff", folder: "pi/v1-3-1" } // avec les METAR
 ];
 const OWN_PI_SINCE = Date.UTC(2027, 0, 1);
 const isNowcast = key => key === PI.key || OWN_PIS.some(own => own.key === key);
@@ -982,9 +984,9 @@ async function loadMargins(path, rows) {
     } catch { return null; }
 }
 
-// Scénarios de la V1.1.6 et de la V1.2.2, même format ; absents avant 2027 et après 30 jours
+// Scénarios de la V1.1.6, de la V1.2.2 et de la V1.3.1, même format ; absents avant 2027 et après 30 jours
 async function loadDoubleMembers(path, rows) {
-    const found = await Promise.all([[V15.key, "v1-6"], [V121.key, "v1-2-1"]].map(async ([key, folder]) => [key, await loadMembers(folder, path, rows)]));
+    const found = await Promise.all([[V15.key, "v1-6"], [V121.key, "v1-2-1"], [V131.key, "v1-3-1"]].map(async ([key, folder]) => [key, await loadMembers(folder, path, rows)]));
     return Object.fromEntries(found.filter(([, table]) => table));
 }
 async function loadMembers(folder, path, rows) {
@@ -996,9 +998,9 @@ async function loadMembers(folder, path, rows) {
     } catch { return null; }
 }
 
-// Prévisions V1.1.6, V1.2.2, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
+// Prévisions V1.1.6, V1.2.2, V1.3.1, AROME et ARPEGE de la même émission ; un fichier absent est simplement ignoré
 async function loadModels(path, rows) {
-    const found = await Promise.all([{ ...V15, root: `${FORECAST_ROOT}/v1-5` }, { ...V121, root: `${FORECAST_ROOT}/v1-2-1` }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))].map(async model => {
+    const found = await Promise.all([{ ...V15, root: `${FORECAST_ROOT}/v1-5` }, { ...V121, root: `${FORECAST_ROOT}/v1-2-1` }, { ...V131, root: `${FORECAST_ROOT}/v1-3-1` }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))].map(async model => {
         try {
             const text = await once(`${model.root}/${path}`);
             if (text === null) return null;
@@ -1010,7 +1012,7 @@ async function loadModels(path, rows) {
 }
 
 // Source des 25 membres affichée, commune avec la page Résumé
-const MEMBER_KEYS = { "V1.1.6": "v117", "V1.2.2": "v121", "V1.1.1": "v11", "PE-AROME": "pe" };
+const MEMBER_KEYS = { "V1.1.6": "v117", "V1.2.2": "v121", "V1.3.1": "v131", "V1.1.1": "v11", "PE-AROME": "pe" };
 let memberKey = null;
 try { memberKey = localStorage.getItem("membres"); } catch { /* stockage refusé : V1.1.6 */ }
 // Graphiques de chaque source : tranches de 3 h pour la pluie, puis les membres heure par heure

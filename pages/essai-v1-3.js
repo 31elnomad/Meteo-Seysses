@@ -143,9 +143,9 @@ function showPiScores(data) {
 }
 
 function showMemberScores(data) {
-    const names = ["v111", "v122", "v131"], rows = [...Object.entries({ ...VARIABLES, WindAngle: "Direction (°)", RainTotal: "Pluie sur 24 h (mm)" }).map(([key, name]) => [name, data.erreur[key], key === "Rain" ? 3 : 2]),
+    const names = ["v11", "v116", "v121", "v131"], labels = { v11: "V1.1.1", v116: "V1.1.6", v121: "V1.2.2", v131: "V1.3.1" }, rows = [...Object.entries({ ...VARIABLES, WindAngle: "Direction (°)", RainTotal: "Pluie sur 24 h (mm)" }).map(([key, name]) => [name, data.erreur[key], key === "Rain" ? 3 : 2]),
         ["Risque de 0,1 mm sur 24 h", data.risques.pluie01, 3], ["Risque de 1 mm", data.risques.pluie1, 3], ["Risque de 5 mm", data.risques.pluie5, 3]];
-    fill(document.getElementById("member-errors"), ["", ...names.map(name => VERSIONS[name])], rows.map(([name, scores, digits]) => [name, ...names.map(key => cell("td", french(scores[key], digits), scores[key] === Math.min(...names.map(other => scores[other]))))]));
+    fill(document.getElementById("member-errors"), ["", ...names.map(name => labels[name])], rows.map(([name, scores, digits]) => [name, ...names.map(key => cell("td", french(scores[key], digits), scores[key] === Math.min(...names.map(other => scores[other]))))]));
     document.getElementById("member-spread").textContent = `La fourchette « 8 cas sur 10 » devrait contenir 80 % des observations. Elle en contient ${data.erreur.Temperature.dans} % pour la température et ${data.nuages.dans} % pour les nuages : les scénarios sont un peu trop serrés.`;
     document.getElementById("member-scores").hidden = false;
 }

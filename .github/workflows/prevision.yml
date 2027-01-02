@@ -80,6 +80,13 @@ jobs:
         timeout-minutes: 6
         run: python scripts/modeles.py --minutes 3
 
+      # V1.3.1, 3e chaîne en double : station et METAR. Avant la V1.1.6, qui met à jour la comparaison
+      - name: Calculer la V1.3.1
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python scripts/forecast_v131.py
+
       # V1.1.6, en parallèle de la V1.1.1 (elle rattrape aussi les émissions manquées), et comparaison des deux
       - name: Calculer la V1.1.6 et la comparer à la V1.1.1
         if: steps.hour.outputs.run == 'true'
@@ -117,14 +124,12 @@ jobs:
         timeout-minutes: 5
         run: python scripts/membres_v121.py
 
-      # V1.3.1, à l'essai : station et METAR, avec les nuages et le temps
-      - name: Calculer la V1.3.1
+      # ceux de la V1.3.1, comparés aux trois autres : en dernier
+      - name: Calculer les 25 scénarios de la V1.3.1
         if: steps.hour.outputs.run == 'true'
         continue-on-error: true
         timeout-minutes: 5
-        run: |
-          python scripts/forecast_v131.py
-          python scripts/membres_v131.py
+        run: python scripts/membres_v131.py
 
       # une fois par jour : poids affichés dans la page Méthode
       - name: Mettre à jour les poids
