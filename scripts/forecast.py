@@ -22,7 +22,6 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 OUT = DATA / "previsions"
 HORIZON = 24  # heures couvertes ; une émission à H h donne les heures H, H+1, …, H+24 (25 points)
-EVERY_6H = pd.Timestamp("2027-01-02 09:00")  # depuis cette heure, un départ toutes les 6 h ; avant, toutes les 3 h
 POINTS = HORIZON + 1
 
 
@@ -172,8 +171,8 @@ def forecast(hourly, features, issue, points=POINTS):
 
 
 def departures(start, end):
-    """Heures de départ prévues entre deux dates : toutes les 3 h, puis à 0, 6, 12 et 18 h depuis le 02/01/2027 à 9 h."""
-    return pd.DatetimeIndex([t for t in pd.date_range(start, end, freq="h") if t.hour % (3 if t < EVERY_6H else 6) == 0])
+    """Heures de départ prévues entre deux dates : 0, 6, 12 et 18 h."""
+    return pd.DatetimeIndex([t for t in pd.date_range(start, end, freq="h") if t.hour % 6 == 0])
 
 
 def forecast_path(issue):
@@ -304,6 +303,7 @@ def update_index_and_stats(hourly):
 
 
 MARGIN_DAYS = 60  # erreurs utilisées : prévisions terminées des 60 jours précédant l'émission
+NEAR_HOURS = 6  # écart maximal entre les heures de départ : avec 4 départs par jour, 3 h n'en laisseraient qu'un
 MARGIN_KEPT = 30  # jours d'archives pour lesquels une marge manquante est calculée
 MARGIN_MIN = 60  # nombre minimal de prévisions pour donner une marge
 MARGIN_LIMITS = {"Temperature": (None, None), "Humidity": (0, 100), "Pressure": (None, None),
@@ -397,7 +397,7 @@ def compact(column, members):
 
 def write_margins(allf, finished, hourly):
     """Marge d'erreur de chaque prévision (data/previsions/marges/AAAA/MM/…json) : intervalle qui aurait contenu
-    l'observation 8 fois sur 10 parmi les prévisions récentes de même échéance, émises à la même heure à 3 h près."""
+    l'observation 8 fois sur 10 parmi les prévisions récentes de même échéance, émises à la même heure à 6 h près."""
     if finished.empty:
         return
     finished = finished.sort_values(["emission", "echeance"]).reset_index(drop=True)
@@ -422,13 +422,13 @@ def write_margins(allf, finished, hourly):
         # seules comptent les prévisions déjà terminées au moment de l'émission
         gap = np.abs((past.hour.to_numpy() - emission.hour + 12) % 24 - 12)
         past_ok = past <= emission - pd.Timedelta(hours=POINTS)
-        used = past_ok & (past >= emission - pd.Timedelta(days=MARGIN_DAYS)) & (gap <= 3)
+        used = past_ok & (past >= emission - pd.Timedelta(days=MARGIN_DAYS)) & (gap <= NEAR_HOURS)
         if used.sum() < MARGIN_MIN:
             continue
         group = group.sort_values("echeance")
         content = {"previsions": int(used.sum()), "variables": {}, "scenarios": {}}
         content["scenarios"] = {column: compact(column, members)
-                                for column, members in all_scenarios(group, errors, used, rain, past, gap <= 3, past_ok).items()}
+                                for column, members in all_scenarios(group, errors, used, rain, past, gap <= NEAR_HOURS, past_ok).items()}
         for column, (low, high) in MARGIN_LIMITS.items():
             sample = errors[column][used]
             if (~np.isnan(sample)).sum(axis=0).min() < MARGIN_MIN:
@@ -700,7 +700,7 @@ def write_periods(allf, hourly, running=()):
 
 LEAD_GROUPS = [("0–6 h", 0, 6), ("7–12 h", 7, 12), ("13–24 h", 13, 24), ("0–24 h", 0, 24)]
 RAIN_THRESHOLDS = (0.1, 1.0)
-DETAIL_MAX = 240  # émissions détaillées dans scores.json (30 jours)
+DETAIL_MAX = 120  # émissions détaillées dans scores.json (30 jours)
 GUST_THRESHOLDS = (20.0, 30.0)  # km/h
 
 

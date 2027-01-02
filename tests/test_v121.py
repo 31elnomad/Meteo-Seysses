@@ -62,7 +62,7 @@ class OtherMethod(unittest.TestCase):
 
     def test_departs_prevus(self):
         found = fc.departures("2027-01-02 03:00", "2027-01-02 23:00")
-        self.assertEqual([t.hour for t in found], [3, 6, 12, 18])
+        self.assertEqual([t.hour for t in found], [6, 12, 18])
 
     def test_fortes_chaleurs(self):
         ridge = np.array([[20.0, 25], [20, 29.5], [20, 33]])

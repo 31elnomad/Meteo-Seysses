@@ -57,8 +57,8 @@ def past_errors(table, hourly):
 
 
 def near(hours, hour):
-    """Heures de départ à 3 h près."""
-    return np.abs((np.asarray(hours) - hour + 12) % 24 - 12) <= 3
+    """Heures de départ proches (fc.NEAR_HOURS)."""
+    return np.abs((np.asarray(hours) - hour + 12) % 24 - 12) <= fc.NEAR_HOURS
 
 
 def rain_past(hourly):
