@@ -1,0 +1,13 @@
+name: Radar 300 km
+on: { push: { branches: [essai-ci], paths: [radar300.py] } }
+permissions: { contents: read }
+jobs:
+  extraire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q rasterio pandas && mkdir -p sortie && python -u radar300.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "r4-${{ matrix.part }}", path: sortie, retention-days: 30 }

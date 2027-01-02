@@ -15,7 +15,7 @@ for lag in (-2,-1,0,1,2):
 P('corrélation selon le décalage',best);lag=max(best,key=best.get)
 pos=pd.Index(t).get_indexer(utc+pd.Timedelta(hours=lag));have=pos>=0;P('heures avec radar',have.mean())
 x=c.to_numpy()[pos];g=have&h['R'].notna().to_numpy();P('pluie totale station / radar',h['R'].to_numpy()[g].sum(),x[g].sum(),'accord pluie>=0.1',((x[g]>=.1)&(h['R'].to_numpy()[g]>=.1)).sum()/(h['R'].to_numpy()[g]>=.1).sum())
-F=np.where(F<0,np.nan,F/10.).astype('float32');G=np.where(G<0,np.nan,G/10.).astype('float32')
+F=np.where(F<0,np.nan,F/100.).astype('float32');G=np.where(G<0,np.nan,G/100.).astype('float32')
 def geo(k,d):
     y,x=np.mgrid[:k,:k];dx=(x-(k-1)/2)*d;dy=-(y-(k-1)/2)*d;return np.hypot(dx,dy),np.degrees(np.arctan2(dx,dy))%360,dx,dy
 rf,af,_,_=geo(76,4);rg,ag,DX,DY=geo(50,12)
