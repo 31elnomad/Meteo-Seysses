@@ -1,0 +1,58 @@
+name: METAR
+
+on:
+  workflow_run:
+    # une fois par heure, à partir de H+8 : on suit la tâche Netatmo, lancée toutes les 5 min
+    workflows: ["Netatmo"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "14,34 * * * *"   # secours
+  workflow_dispatch:
+    inputs:
+      heures:
+        description: "Heures à récupérer (720 au plus) ; vide = depuis le dernier message"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: metar
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Les METAR de l'heure sont-ils déjà enregistrés ?
+        id: check
+        run: |
+          F="data/metar/$(date -u '+%Y/%m/%Y-%m-%d').csv"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [ "$(date -u +%-M)" -lt 8 ]; then echo "trop tôt : ils arrivent 2 à 6 min après l'heure"
+          elif grep -qs "^$(date -u '+%Y-%m-%d %H'):00Z," "$F"; then echo "déjà enregistrés"
+          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v6
+        if: steps.check.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+      - if: steps.check.outputs.run == 'true'
+        env:
+          HEURES: ${{ inputs.heures }}
+        run: python scripts/metar.py ${HEURES:+--heures "$HEURES"}
+      - name: Enregistrer dans le dépôt
+        if: steps.check.outputs.run == 'true'
+        run: |
+          [ -d data/metar ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/metar
+          git diff --cached --quiet && echo "rien de nouveau" && exit 0
+          git commit -m "METAR du $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M') (heure de Paris)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
