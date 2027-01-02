@@ -78,7 +78,7 @@
     <p>AROME-PI et mes PI ne sont pas dans ce tableau : le site affiche tous leurs réseaux des dernières 24 h, y compris ceux partis après l'émission de la V1.1.1.</p>
     <p><strong>L'automatisation.</strong> Tout tourne sur GitHub Actions, qui lance les scripts, puis enregistre les fichiers dans le dépôt. Les lancements ont souvent quelques minutes de retard ; un second passage rattrape ceux qui manquent.</p>
 
-    <h2 id="versions">Mes versions : de la V1 à la V1.3.1</h2>
+    <h2 id="versions">Mes versions : de la V1 à la V1.3.2</h2>
     <p>Jusqu'à la V1.2.2, mes versions n'utilisent que les relevés de la station ; la V1.3.1 y ajoute les METAR. Chacune part de la précédente et change une seule chose. Le deuxième chiffre change quand la méthode change : V1.1 pour la régression, V1.2 pour la moyenne de trois méthodes, V1.3 pour l'ajout des METAR. <strong>La prévision du site est la V1.1.1</strong> ; les V1.1.2 à V1.2.2 sont des essais, rejoués sur toute l'année 2026 (page <a href="./essai-v1-2.html">Essais</a>). Depuis le 1er janvier 2027 à 0 h, <strong>la V1.1.6, la V1.2.2 et la V1.3.1 tournent en parallèle</strong> de la V1.1.1, et les quatre sont comparées sur tout le mois de janvier (page <a href="./comparaison.html">Double</a>).</p>
     <table class="fiche">
       <tr><th>Version</th><th>Ce qui change</th><th>Gain sur la V1.1.1</th></tr>
@@ -92,6 +92,7 @@
       <tr><th><a href="#v1-1-6">V1.1.6</a><br><small>01/01/2027</small></th><td>Pluie en deux étapes : pleut-il, puis combien ; <a href="#v1-1-6-risque">risque</a> de dépasser 0,1, 1 et 5 mm sur 24 h, et 25 scénarios. Affichée dans Prévision</td><td>Bonne fréquence de pluie ; quantité : −0,9 %. Risque : 29 % d'erreur en moins pour 0,1 mm, 16 % pour 1 mm ; rien de prouvé pour 5 mm</td></tr>
       <tr><th style="color:#c6ff4a"><a href="#v1-2-2">V1.2.2</a><br><small>01/01/2027</small></th><td>Autre méthode : moyenne de la V1.1.6, d'un arbre boosté et d'un réseau de neurones ; <a href="#v1-2-2-pluie">quantité de pluie</a> à partir des risques ; 25 scénarios. En double</td><td>Température +18 %, humidité +18 %, vent +13 %, pression et direction +7 %, rafales +5 %. Pluie sur 24 h : pas de gain prouvé, mais 6 % d'erreur en moins que la V1.1.6</td></tr>
       <tr><th style="color:#00e5ff"><a href="#v1-3-1">V1.3.1</a><br><small>02/01/2027</small></th><td>La V1.1.1, avec les METAR d'une trentaine d'aérodromes à moins de 300 km ; nuages, risque de pluie, temps de chaque heure et 25 scénarios. En double</td><td>Pression +14 %, température +13 %, humidité +10 %, rafales +3 %. Scénarios de pluie sur 24 h : 15 % d'erreur en moins</td></tr>
+      <tr><th><a href="#v1-3-2">V1.3.2</a><br><small>02/01/2027</small></th><td>La V1.2.2, corrigée par les METAR pour la température, l'humidité et la pression ; pluie, nuages et temps de la V1.3.1. À l'essai</td><td>Juillet à décembre 2026 : température +26 %, humidité +26 %, vent +16 %, pression +14 %, rafales +7 %</td></tr>
     </table>
     <p>Les versions ont changé de nom le 1er janvier 2027. Anciens noms, dans l'ordre : V1.1, V1.2, V1.2 soleil, V1.3, V1.4, V1.5 et V1.6. Ils sont devenus V1.1.1, V1.1.2, V1.1.3, V1.1.4, V1.1.5, V1.1.6 et V1.1.7. Le même jour, la V1.1.7 a été réunie avec la V1.1.6, et son nom n'est plus utilisé. Les fichiers gardent les anciens noms : <code>v1-5</code> contient les prévisions heure par heure de la V1.1.6, et <code>v1-6</code> ses risques sur 24 h et ses scénarios. La V1.2.1 est aussi devenue, le même jour, la V1.2.2 : ses fichiers restent dans <code>v1-2-1</code>.</p>
     <p>Un gain de + 10 % veut dire que l'erreur (RMSE) baisse de 10 %.</p>
@@ -351,6 +352,13 @@
     <h3>Résultat et limites</h3>
     <p>Sur 2026 rejouée, face à la V1.1.1, l'erreur baisse de 14 % pour la pression, 13 % pour la température et 10 % pour l'humidité ; le vent ne change presque pas. Face à la V1.2.2, elle est meilleure pour la pression et la pluie sur 24 h, moins bonne pour la température, l'humidité et le vent. La pénalité a été choisie en voyant 2025 et 2026 : les gains peuvent être un peu optimistes. Au-delà de 12 h, les METAR n'apportent presque plus rien sur la pluie : la perturbation est encore trop loin.</p>
     <p>Détail : <a href="./essai-v1-3.html">page de la V1.3.1</a>. Scripts : <code>scripts/forecast_v131.py</code>, <code>membres_v131.py</code> et <code>pi_v131.py</code> (prévision immédiate, avec le METAR de l'heure).</p>
+    </details>
+    <details id="v1-3-2" class="version"><summary>V1.3.2 : la V1.2.2, corrigée par les METAR</summary>
+    <p><strong>En bref.</strong> La V1.2.2 exploite mieux la station, et les METAR voient venir le temps : la V1.3.2 réunit les deux.</p>
+    <p><strong>Le calcul.</strong> La V1.3.1 est la V1.1.1 avec les METAR. Leur différence est donc ce que les METAR apportent, et on en ajoute une part à la V1.2.2 : V1.3.2 = V1.2.2 + dosage × (V1.3.1 − V1.1.1). Exemple : si les METAR font baisser la V1.1.1 de 1 °C, la V1.2.2 baisse d'environ 0,6 °C. Faire la moyenne des deux versions marche moins bien : on récupère aussi les défauts de la V1.1.1.</p>
+    <p><strong>Ce qui vient d'où.</strong> Température, humidité et pression sont corrigées. Vent, rafales et direction restent ceux de la V1.2.2. Pluie, risques, nuages et temps sont ceux de la V1.3.1.</p>
+    <p><strong>Résultat.</strong> Dosages réglés sur janvier à juin 2026, vérifiés sur juillet à décembre : face à la V1.2.2, l'erreur baisse de 8 % pour la température et de 7 % pour la pression. Pour l'humidité, le gain de 4 % n'est pas prouvé. En direct, les dosages sont réglés sur toute l'année 2026. La V1.3.2 a besoin de la V1.2.2 : elle s'arrête avec elle.</p>
+    <p>Détail : <a href="./essai-v1-3.html?version=v132">page de la V1.3.2</a>. Scripts : <code>scripts/forecast_v132.py</code>, <code>membres_v132.py</code> et <code>pi_v132.py</code>.</p>
     </details>
     <details id="v1-jugement" class="version"><summary>Comment une version est jugée</summary>
     <ul>

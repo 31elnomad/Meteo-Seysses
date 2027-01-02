@@ -131,6 +131,15 @@ jobs:
         timeout-minutes: 5
         run: python scripts/membres_v131.py
 
+      # V1.3.2, à l'essai : la V1.2.2 corrigée par les METAR, puis ses scénarios (mêmes pluies que la V1.3.1)
+      - name: Calculer la V1.3.2 et ses 25 scénarios
+        if: steps.hour.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          python scripts/forecast_v132.py
+          python scripts/membres_v132.py
+
       # une fois par jour : poids affichés dans la page Méthode
       - name: Mettre à jour les poids
         if: steps.hour.outputs.run == 'true'

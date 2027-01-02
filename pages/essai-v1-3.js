@@ -1,9 +1,10 @@
-// Page Essai V1.3.1 : prévision immédiate (scripts/pi_v131.py), prévision sur 24 h (forecast_v131.py), 25 scénarios
+// Page de la V1.3.1 et de la V1.3.2 (?version=v132) : prévision immédiate (scripts/pi_v131.py), prévision sur 24 h (forecast_v131.py), 25 scénarios
 // (membres_v131.py) et scores du rejeu de 2026
 "use strict";
 
 const SKIES = { degage: ["☀️", "dégagé"], nuageux: ["⛅", "nuageux"], couvert: ["☁️", "couvert"] };
-const VERSIONS = { v111: "V1.1.1", v116: "V1.1.6", v122: "V1.2.2", v131: "V1.3.1" };
+const CHOSEN = typeof location !== "undefined" && new URLSearchParams(location.search).get("version") === "v132" ? "v132" : "v131", NEW = CHOSEN === "v132" ? { v132: "V1.3.2" } : {};
+const VERSIONS = { v111: "V1.1.1", v116: "V1.1.6", v122: "V1.2.2", v131: "V1.3.1", ...NEW };
 const VARIABLES = { Temperature: "Température (°C)", Humidity: "Humidité (%)", Pressure: "Pression (hPa)", WindStrength: "Vent (km/h)", GustStrength: "Rafales (km/h)", Rain: "Pluie (mm)" };
 const WEATHERS = { couvert: "Couvert", pluie: "Pluie", averses: "Nuages d'averses (CB, TCU)" };
 const SPANS = { "1-3": "1 à 3 h", "4-6": "4 à 6 h", "7-12": "7 à 12 h", "13-24": "13 à 24 h" };
@@ -121,7 +122,7 @@ function showMembers(data, forecast) {
 
 const PI_BANDS = ["1re heure", "2 à 3 h", "4 à 6 h"], PI_VERSIONS = { ...VERSIONS, persistance: "Rien ne change" };
 function showPiScores(data) {
-    const parts = [["rejeu", "Année 2026 rejouée"], ["direct", "En direct"]].filter(([key]) => data[key]), select = document.getElementById("pi-part");
+    const parts = [["rejeu", CHOSEN === "v132" ? "Octobre à décembre 2026, rejoués" : "Année 2026 rejouée"], ["direct", "En direct"]].filter(([key]) => data[key]), select = document.getElementById("pi-part");
     select.replaceChildren(...parts.map(([key, label]) => new Option(label, key)));
     const draw = () => {
         const { scores, departs } = data[select.value];
@@ -143,10 +144,10 @@ function showPiScores(data) {
 }
 
 function showMemberScores(data) {
-    const names = ["v11", "v116", "v121", "v131"], labels = { v11: "V1.1.1", v116: "V1.1.6", v121: "V1.2.2", v131: "V1.3.1" }, rows = [...Object.entries({ ...VARIABLES, WindAngle: "Direction (°)", RainTotal: "Pluie sur 24 h (mm)" }).map(([key, name]) => [name, data.erreur[key], key === "Rain" ? 3 : 2]),
+    const labels = { v11: "V1.1.1", v116: "V1.1.6", v121: "V1.2.2", v131: "V1.3.1", ...NEW }, names = Object.keys(labels), rows = [...Object.entries({ ...VARIABLES, WindAngle: "Direction (°)", RainTotal: "Pluie sur 24 h (mm)" }).map(([key, name]) => [name, data.erreur[key], key === "Rain" ? 3 : 2]),
         ["Risque de 0,1 mm sur 24 h", data.risques.pluie01, 3], ["Risque de 1 mm", data.risques.pluie1, 3], ["Risque de 5 mm", data.risques.pluie5, 3]];
     fill(document.getElementById("member-errors"), ["", ...names.map(name => labels[name])], rows.map(([name, scores, digits]) => [name, ...names.map(key => cell("td", french(scores[key], digits), scores[key] === Math.min(...names.map(other => scores[other]))))]));
-    document.getElementById("member-spread").textContent = `La fourchette « 8 cas sur 10 » devrait contenir 80 % des observations. Elle en contient ${data.erreur.Temperature.dans} % pour la température et ${data.nuages.dans} % pour les nuages : les scénarios sont un peu trop serrés.`;
+    document.getElementById("member-spread").textContent = `La fourchette « 8 cas sur 10 » devrait contenir 80 % des observations. Elle en contient ${data.erreur.Temperature.dans} % pour la température${data.nuages ? ` et ${data.nuages.dans} % pour les nuages` : ""} : les scénarios sont un peu trop serrés.`;
     document.getElementById("member-scores").hidden = false;
 }
 
@@ -158,15 +159,19 @@ function showForecast(data, members) {
 }
 
 function showReplay(data) {
-    fill(document.getElementById("weather"), ["", ...Object.values(SPANS)], Object.entries(WEATHERS).map(([key, name]) => [name, ...Object.keys(SPANS).map(span => {
+    if (data.temps) fill(document.getElementById("weather"), ["", ...Object.values(SPANS)], Object.entries(WEATHERS).map(([key, name]) => [name, ...Object.keys(SPANS).map(span => {
         const { v131, persistance } = data.temps[key][span];
         return `${v131[0]} % (${persistance[0]})`;
     })]));
     const select = document.getElementById("group");
-    const draw = () => fill(document.getElementById("errors"), ["", ...Object.values(VERSIONS)], Object.entries(VARIABLES).map(([key, name]) => {
+    const draw = () => {
+        const gained = data.gains && Object.entries(data.gains).filter(([, groups]) => groups[select.value][1] > 0).map(([key, groups]) => `${VARIABLES[key].replace(/ \(.*/, "").toLowerCase()} ${french(groups[select.value][0], 0)} %`);
+        if (gained) document.getElementById("gain-note").textContent = `Gains prouvés face à la V1.2.2 : ${gained.join(", ") || "aucun"}.`;
+        fill(document.getElementById("errors"), ["", ...Object.values(VERSIONS)], Object.entries(VARIABLES).map(([key, name]) => {
         const scores = data.variables[key][select.value], best = Math.min(...Object.values(scores));
         return [name, ...Object.keys(VERSIONS).map(version => cell("td", french(scores[version], 2), scores[version] === best))];
-    }));
+        }));
+    };
     select.addEventListener("change", draw);
     draw();
     document.getElementById("replay").hidden = false;
@@ -178,7 +183,15 @@ async function load(path) {
 }
 
 async function init() {
-    const names = ["v1-3-1/derniere.json", "essai-v1-3-1.json", "v1-3-1/derniers-membres.json", "v1-3-1/scores-membres.json", "pi/v1-3-1/derniere.json", "pi/v1-3-1/comparaison.json"];
+    const folder = CHOSEN === "v132" ? "v1-3-2" : "v1-3-1", title = CHOSEN === "v132" ? "V1.3.2 : la V1.2.2 et les METAR" : "V1.3.1 : avec les METAR";
+    document.getElementById("title").textContent = title;
+    document.title = `${title} | Météo Seysses`;
+    document.querySelectorAll("[data-only]").forEach(node => { node.hidden = node.dataset.only !== CHOSEN; });
+    document.querySelectorAll("[data-version-choice]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.versionChoice === CHOSEN));
+        button.addEventListener("click", () => { location.search = button.dataset.versionChoice === "v132" ? "?version=v132" : ""; });
+    });
+    const names = [`${folder}/derniere.json`, `essai-${folder}.json`, `${folder}/derniers-membres.json`, `${folder}/scores-membres.json`, `pi/${folder}/derniere.json`, `pi/${folder}/comparaison.json`];
     const [forecast, replay, members, memberScores, pi, piScores] = await Promise.all(names.map(name => load(`../data/previsions/${name}`).catch(() => null)));
     if (pi) showPi(pi);
     else document.getElementById("pi-status").textContent = "Pas encore de prévision immédiate.";

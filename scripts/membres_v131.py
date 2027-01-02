@@ -40,18 +40,18 @@ def path_of(issue):
     return FOLDER / fc.forecast_path(issue).relative_to(fc.OUT).with_suffix(".json")
 
 
-def past_forecasts():
-    """Prévisions V1.3.1 : 2026 rejouée, puis celles faites en direct."""
-    frames = [pd.read_csv(v131.REPLAY)] + [pd.read_csv(path) for path in sorted(v131.FOLDER.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))]
+def past_forecasts(replay=v131.REPLAY, folder=v131.FOLDER):
+    """Prévisions d'une version (par défaut la V1.3.1) : 2026 rejouée, puis celles faites en direct."""
+    frames = [pd.read_csv(replay)] + [pd.read_csv(path) for path in sorted(folder.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))]
     table = pd.concat([frame[["emission", "echeance", *fc.SCORED, CLOUD]] for frame in frames], ignore_index=True)
     table["emission"] = pd.to_datetime(table["emission"])
     table["heure"] = table["emission"] + pd.to_timedelta(table["echeance"], unit="h")
     return table.drop_duplicates(["emission", "echeance"]).sort_values(["emission", "echeance"]).reset_index(drop=True)
 
 
-def past_data(hourly, clouds):
+def past_data(hourly, clouds, table=None):
     """Prévisions terminées : (émissions, erreurs, pluie tombée sur 24 h). `clouds` : couverture observée, par heure."""
-    table = past_forecasts()
+    table = past_forecasts() if table is None else table
     emissions, errors = base.past_errors(table, hourly)
     predicted = table.pivot(index="emission", columns="echeance", values=CLOUD).reindex(emissions).to_numpy()
     seen = np.column_stack([clouds.reindex(emissions + lead * HOUR).to_numpy() for lead in range(fc.POINTS)])
