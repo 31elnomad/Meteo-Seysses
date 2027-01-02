@@ -1,0 +1,53 @@
+name: PI V1.3.1
+
+on:
+  workflow_run:
+    # un départ par heure, dès que les METAR de l'heure sont enregistrés (vers H+10)
+    workflows: ["METAR"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "22,42 * * * *"   # secours
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pi-v131
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Le départ de l'heure est-il déjà calculé ?
+        id: check
+        run: |
+          DAY=$(date -u '+%Y/%m/%Y-%m-%d'); HOUR=$(date -u '+%Y-%m-%d %H')
+          if grep -qs "^${HOUR}Z," "data/previsions/pi/v1-3-1/$DAY.csv"; then echo "déjà calculé"
+          elif [ "${{ github.event_name }}" = "workflow_run" ] && ! grep -qs "^$HOUR:00Z," "data/metar/$DAY.csv"; then echo "METAR de l'heure pas encore arrivés"
+          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v6
+        if: steps.check.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - if: steps.check.outputs.run == 'true'
+        run: pip install -q -r requirements.txt
+      - if: steps.check.outputs.run == 'true'
+        run: python scripts/pi_v131.py
+      - name: Enregistrer dans le dépôt
+        if: steps.check.outputs.run == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/previsions/pi/v1-3-1
+          git diff --cached --quiet && echo "rien de nouveau" && exit 0
+          git commit -m "PI V1.3.1 du $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M') (heure de Paris)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1

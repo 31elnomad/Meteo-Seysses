@@ -30,11 +30,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download archive-metar --dir archive --pattern "metar-*.csv.gz"
       - run: python scripts/forecast_v131.py --apprendre archive
+      - run: python scripts/pi_v131.py --apprendre archive
       - name: Enregistrer dans le dépôt
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/previsions/v1-3-1/modele.npz
+          git add data/previsions/v1-3-1/modele.npz data/previsions/pi/v1-3-1/modele.npz
           git diff --cached --quiet && echo "rien de nouveau" && exit 0
           git commit -m "V1.3.1 : poids du $(TZ=Europe/Paris date '+%Y-%m-%d')"
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done

@@ -1,4 +1,4 @@
-emission,heure,echeance,Temperature,Humidity,Pressure,WindStrength,GustStrength,Rain,WindAngle,RainChance,CloudCover,ConvectionChance,temps,calcul
+emission,heure,echeance,Temperature,Humidity,Pressure,WindStrength,GustStrength,Rain,WindAngle,RainChance,CloudOctas,ConvectionChance,temps,calcul
 2027-01-02 00:00,2027-01-02 00:00,0,11.5,83.6,1003.5,7.4,22.0,0.2,277,46,5.2,24,couvert-pluie,2027-01-02 09:44
 2027-01-02 00:00,2027-01-02 01:00,1,10.6,86.1,1003.0,7.2,20.9,0.3,277,60,6.2,43,couvert-averses,2027-01-02 09:44
 2027-01-02 00:00,2027-01-02 02:00,2,9.5,89.5,1002.7,7.0,20.4,0.3,276,67,6.5,49,couvert-averses,2027-01-02 09:44

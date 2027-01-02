@@ -19,11 +19,12 @@ const ownVersion = model => model.key === V15.key || model.key === V121.key;
 // Prévision immédiate de Météo-France (scripts/arome_pi.py) : 6 h, toutes les 15 min, un réseau par heure
 const PI = { key: "pi", label: "AROME-PI", color: "#ff6fae", step: 900000 };
 // Nos prévisions immédiates, avec la méthode de chaque version : 6 h, toutes les 15 min, un départ par heure.
-// PI V1.1.1 : scripts/pi_station.py ; PI V1.1.6 et V1.2.2 (en double) : scripts/pi_doubles.py
+// PI V1.1.1 : scripts/pi_station.py ; PI V1.1.6 et V1.2.2 (en double) : scripts/pi_doubles.py ; PI V1.3.1 : scripts/pi_v131.py
 const OWN_PIS = [
     { key: "pi11", label: "PI V1.1.1", color: "#ffc53d", folder: "pi" },
     { key: "pi116", label: "PI V1.1.6", color: "#ff5252", folder: "pi/v1-1-6" },
-    { key: "pi122", label: "PI V1.2.2", color: "#c6ff4a", folder: "pi/v1-2-2" }
+    { key: "pi122", label: "PI V1.2.2", color: "#c6ff4a", folder: "pi/v1-2-2" },
+    { key: "pi131", label: "PI V1.3.1", color: "#b794ff", folder: "pi/v1-3-1" } // à l'essai, avec les METAR
 ];
 const OWN_PI_SINCE = Date.UTC(2027, 0, 1);
 const isNowcast = key => key === PI.key || OWN_PIS.some(own => own.key === key);

@@ -65,9 +65,19 @@
     <p class="subpages"><a href="./scores-v1-1.html">Oper</a><a href="./comparaison.html">Double</a><a href="./essai-v1-2.html" aria-current="page">Essais</a><a href="./jours.html">Jour par jour</a></p>
     <h1>Essai : V1.3.1</h1>
     <p class="note">La V1.1.1, avec en plus les METAR d'une trentaine d'aérodromes à moins de 300 km. Elle prévoit aussi les nuages et le temps. Elle est à l'essai : la prévision du site ne change pas. Les autres essais : <a href="./essai-v1-2.html" style="color:#8ecbff">V1.1.2 à V1.2.2</a>.</p>
+    <h2>Les 6 prochaines heures</h2>
+    <p id="pi-status" class="note" role="status">Chargement…</p>
+    <ol id="pi-hours" class="hours"></ol>
+    <h2>Les 24 heures</h2>
     <p id="status" class="note" role="status">Chargement…</p>
     <ol id="hours" class="hours"></ol>
-    <p class="note">Sous chaque image : température, risque d'avoir 0,1 mm ou plus dans l'heure à Seysses, et part du ciel couverte à Blagnac (en huitièmes). Les METAR ne voient pas les nuages élevés : un ciel « dégagé » peut être voilé. « Averses » veut dire que de la pluie et des nuages à fort développement (CB ou TCU) sont prévus à la même heure. Les vrais orages sont trop rares à Blagnac pour être prévus ainsi.</p>
+    <p class="note">Sous chaque image : température, fourchette qui contient 8 scénarios sur 10, risque d'avoir 0,1 mm ou plus dans l'heure à Seysses, et part du ciel couverte à Blagnac (en huitièmes). Les METAR ne voient pas les nuages élevés : un ciel « dégagé » peut être voilé. « Averses » veut dire que de la pluie et des nuages à fort développement (CB ou TCU) sont prévus à la même heure. Les vrais orages sont trop rares à Blagnac pour être prévus ainsi.</p>
+    <section id="members" hidden>
+      <h2>25 scénarios</h2>
+      <p id="members-note" class="note"></p>
+      <div id="member-charts" class="charts"></div>
+      <p class="note">Traits fins : les scénarios. Trait épais : la prévision. Chaque scénario suit les erreurs d'une vraie prévision passée, et sa pluie est celle d'une journée passée dont les risques étaient proches. Un scénario ne pleut jamais sous un ciel dégagé.</p>
+    </section>
     <section id="replay" hidden>
       <h2>Le temps est-il juste ?</h2>
       <p class="note">Année 2026 rejouée. Premier nombre : quand ce temps est annoncé, part des heures où il se produit vraiment. Entre parenthèses : le même calcul en supposant que le temps du départ ne change pas.</p>
@@ -77,7 +87,19 @@
       <label>Échéances <select id="group"><option value="0-24">0 à 24 h</option><option value="0-6">0 à 6 h</option><option value="7-12">7 à 12 h</option><option value="13-24">13 à 24 h</option></select></label>
       <div class="wrap"><table id="errors"></table></div>
     </section>
+    <section id="pi-replay" hidden>
+      <h2>Prévision immédiate : erreur face aux autres PI</h2>
+      <p class="note" id="pi-note"></p>
+      <label>Comparaison <select id="pi-part"></select></label>
+      <div id="pi-errors"></div>
+    </section>
+    <section id="member-scores" hidden>
+      <h2>Scénarios : erreur face aux autres versions</h2>
+      <p class="note">Année 2026 rejouée. Erreur d'un ensemble (CRPS) et des risques (Brier) : plus petit est meilleur. En vert : la meilleure.</p>
+      <div class="wrap"><table id="member-errors"></table></div>
+      <p class="note" id="member-spread"></p>
+    </section>
   </main>
-  <script src="./essai-v1-3.js?v=1"></script>
+  <script src="./essai-v1-3.js?v=2"></script>
 </body>
 </html>

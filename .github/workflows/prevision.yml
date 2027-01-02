@@ -122,7 +122,9 @@ jobs:
         if: steps.hour.outputs.run == 'true'
         continue-on-error: true
         timeout-minutes: 5
-        run: python scripts/forecast_v131.py
+        run: |
+          python scripts/forecast_v131.py
+          python scripts/membres_v131.py
 
       # une fois par jour : poids affichés dans la page Méthode
       - name: Mettre à jour les poids

@@ -1,4 +1,5 @@
-// Page Essai V1.3.1 : dernière prévision avec le temps de chaque heure, et scores du rejeu de 2026 (scripts/forecast_v131.py)
+// Page Essai V1.3.1 : prévision immédiate (scripts/pi_v131.py), prévision sur 24 h (forecast_v131.py), 25 scénarios
+// (membres_v131.py) et scores du rejeu de 2026
 "use strict";
 
 const SKIES = { degage: ["☀️", "dégagé"], nuageux: ["⛅", "nuageux"], couvert: ["☁️", "couvert"] };
@@ -44,19 +45,116 @@ function fill(table, head, rows) {
     table.replaceChildren(top, body);
 }
 
-function showForecast(data) {
-    const now = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }).format(new Date());
+const parisNow = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }).format(new Date());
+
+// Une case : heure, image, temps, température (et sa fourchette), pluie et nuages
+function hourCard(row, label, past, range) {
+    const item = document.createElement("li"), icon = cell("span", ""), { icon: image, text } = describe(row.temps, row.heure);
+    icon.className = "icon";
+    icon.textContent = image;
+    icon.setAttribute("aria-hidden", "true");
+    if (past) item.className = "past";
+    item.append(label, icon, text, document.createElement("br"), cell("strong", `${french(row.Temperature, 1)} °C`), document.createElement("br"));
+    if (range) item.append(range, document.createElement("br"));
+    item.append(`pluie ${row.RainChance} %`, document.createElement("br"), `nuages ${Math.round(row.CloudOctas)}/8`);
+    return item;
+}
+
+// Valeur sous laquelle se trouvent `share` des scénarios (interpolée)
+function quantile(values, share) {
+    const sorted = [...values].sort((a, b) => a - b), place = share * (sorted.length - 1), low = Math.floor(place);
+    return sorted[low] + (place - low) * ((sorted[low + 1] ?? sorted[low]) - sorted[low]);
+}
+
+// Part des scénarios (%) dont la pluie sur 24 h atteint chaque seuil
+function rainRisks(rain) {
+    const totals = rain[0].map((_, k) => rain.slice(0, 24).reduce((sum, hour) => sum + hour[k], 0));
+    return [0.1, 1, 5].map(limit => Math.round(100 * totals.filter(total => total >= limit - 1e-6).length / totals.length));
+}
+
+function showPi(data) {
+    const now = parisNow(), [, last] = [data.lignes[0], data.lignes[data.lignes.length - 1]];
+    const old = last.heure < now;
+    document.getElementById("pi-status").textContent = old ? "La dernière prévision immédiate est trop ancienne." : `Départ de ${Number(data.lignes[0].heure.slice(11, 13))} h, une case par demi-heure. Le risque de pluie porte sur 15 minutes : il est donc plus faible que celui d'une heure entière.`;
+    if (!old) document.getElementById("pi-hours").replaceChildren(...data.lignes.filter((_, i) => i && i % 2 === 0).map(row => hourCard(row, row.heure.slice(11).replace(":", " h "), row.heure < now)));
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+function shape(name, attributes, text) {
+    const node = document.createElementNS(SVG, name);
+    Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+// Un graphique de scénarios. members : [échéance][scénario] ; main : la prévision
+function memberChart(title, hours, members, main, least, most) {
+    const W = 380, H = 210, left = 34, right = 8, top = 8, bottom = 24, all = [...members.flat(), ...main];
+    let low = least ?? Math.floor(Math.min(...all)), high = most ?? Math.max(Math.ceil(Math.max(...all)), low + 1);
+    const step = [1, 2, 5, 10, 20, 50].find(size => (high - low) / size <= 6) || 100;
+    low = Math.floor(low / step) * step;
+    high = Math.ceil(high / step) * step;
+    const x = i => left + i * (W - left - right) / (hours.length - 1), y = value => top + (high - value) * (H - top - bottom) / (high - low);
+    const path = values => values.map((value, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join("");
+    const figure = document.createElement("figure"), svg = shape("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${title} : 25 scénarios et la prévision, sur 24 h` });
+    figure.className = "chart";
+    for (let value = low; value <= high + 1e-9; value += step) svg.append(shape("line", { x1: left, x2: W - right, y1: y(value), y2: y(value), stroke: "#3b4652" }), shape("text", { x: left - 5, y: y(value) + 4, "text-anchor": "end", "font-size": 11, fill: "#b7c0ca" }, String(value)));
+    hours.forEach((hour, i) => { if (i % 6 === 0) svg.append(shape("text", { x: x(i), y: H - 7, "text-anchor": i ? i === hours.length - 1 ? "end" : "middle" : "start", "font-size": 11, fill: "#b7c0ca" }, `${Number(hour.slice(11, 13))} h`)); });
+    members[0].forEach((_, k) => svg.append(shape("path", { d: path(members.map(hour => hour[k])), fill: "none", stroke: "#8ecbff", "stroke-opacity": 0.35, "stroke-width": 1 })));
+    svg.append(shape("path", { d: path(main), fill: "none", stroke: "#ffc53d", "stroke-width": 2.5 }));
+    figure.append(cell("h3", title), svg);
+    return figure;
+}
+
+// Pluie cumulée : [échéance][scénario] -> cumul depuis le départ
+const cumulate = rows => { const total = rows[0].map(() => 0); return [rows[0].map(() => 0), ...rows.slice(0, -1).map(row => row.map((value, k) => total[k] += value))]; };
+
+function showMembers(data, forecast) {
+    const hours = forecast.lignes.map(row => row.heure), { Temperature, Rain, CloudOctas } = data.scenarios, risks = rainRisks(Rain);
+    document.getElementById("members-note").textContent = `Pluie sur 24 h : ${risks[0]} % de risque d'avoir 0,1 mm ou plus, ${risks[1]} % pour 1 mm, ${risks[2]} % pour 5 mm.`;
+    document.getElementById("member-charts").replaceChildren(
+        memberChart("Température (°C)", hours, Temperature, forecast.lignes.map(row => row.Temperature)),
+        memberChart("Pluie cumulée (mm)", hours, cumulate(Rain), cumulate(forecast.lignes.map(row => [row.Rain])).map(row => row[0]), 0),
+        memberChart("Nuages à Blagnac (huitièmes)", hours, CloudOctas, forecast.lignes.map(row => row.CloudOctas), 0, 8));
+    document.getElementById("members").hidden = false;
+}
+
+const PI_BANDS = ["1re heure", "2 à 3 h", "4 à 6 h"], PI_VERSIONS = { ...VERSIONS, persistance: "Rien ne change" };
+function showPiScores(data) {
+    const parts = [["rejeu", "Année 2026 rejouée"], ["direct", "En direct"]].filter(([key]) => data[key]), select = document.getElementById("pi-part");
+    select.replaceChildren(...parts.map(([key, label]) => new Option(label, key)));
+    const draw = () => {
+        const { scores, departs } = data[select.value];
+        document.getElementById("pi-note").textContent = `RMSE sur ${departs} départs, un par heure : plus petit est meilleur. En vert : la meilleure.${select.value === "direct" ? " Encore trop peu de départs pour conclure avant plusieurs semaines. Les premiers sont reconstitués." : ""}`;
+        document.getElementById("pi-errors").replaceChildren(...PI_BANDS.map((band, k) => {
+            const wrap = document.createElement("div"), table = document.createElement("table");
+            wrap.className = "wrap";
+            fill(table, [band, ...Object.values(PI_VERSIONS)], Object.entries(VARIABLES).filter(([key]) => scores[key]).map(([key, name]) => {
+                const digits = key === "Rain" ? 3 : 2, values = Object.keys(PI_VERSIONS).map(version => scores[key][version][k]), best = Math.min(...values.filter(value => value !== null));
+                return [name, ...values.map(value => cell("td", value === null ? "—" : french(value, digits), value === best))];
+            }));
+            wrap.append(table);
+            return wrap;
+        }));
+    };
+    select.addEventListener("change", draw);
+    draw();
+    document.getElementById("pi-replay").hidden = false;
+}
+
+function showMemberScores(data) {
+    const names = ["v111", "v122", "v131"], rows = [...Object.entries({ ...VARIABLES, WindAngle: "Direction (°)", RainTotal: "Pluie sur 24 h (mm)" }).map(([key, name]) => [name, data.erreur[key], key === "Rain" ? 3 : 2]),
+        ["Risque de 0,1 mm sur 24 h", data.risques.pluie01, 3], ["Risque de 1 mm", data.risques.pluie1, 3], ["Risque de 5 mm", data.risques.pluie5, 3]];
+    fill(document.getElementById("member-errors"), ["", ...names.map(name => VERSIONS[name])], rows.map(([name, scores, digits]) => [name, ...names.map(key => cell("td", french(scores[key], digits), scores[key] === Math.min(...names.map(other => scores[other]))))]));
+    document.getElementById("member-spread").textContent = `La fourchette « 8 cas sur 10 » devrait contenir 80 % des observations. Elle en contient ${data.erreur.Temperature.dans} % pour la température et ${data.nuages.dans} % pour les nuages : les scénarios sont un peu trop serrés.`;
+    document.getElementById("member-scores").hidden = false;
+}
+
+function showForecast(data, members) {
+    const now = parisNow(), ranges = members && members.emission === data.emission ? members.scenarios.Temperature.map(values => `${Math.round(quantile(values, 0.1))} à ${Math.round(quantile(values, 0.9))} °C`) : [];
     const [day, hour] = data.emission.split(" ");
     document.getElementById("status").textContent = `Prévision du ${day.split("-").reverse().join("/")} à ${Number(hour.slice(0, 2))} h`;
-    document.getElementById("hours").replaceChildren(...data.lignes.map(row => {
-        const item = document.createElement("li"), icon = cell("span", ""), { icon: image, text } = describe(row.temps, row.heure);
-        icon.className = "icon";
-        icon.textContent = image;
-        icon.setAttribute("aria-hidden", "true");
-        if (row.heure.slice(0, 13) < now.slice(0, 13)) item.className = "past";
-        item.append(`${Number(row.heure.slice(11, 13))} h`, icon, text, document.createElement("br"), cell("strong", `${french(row.Temperature, 1)} °C`), document.createElement("br"), `pluie ${row.RainChance} %`, document.createElement("br"), `nuages ${Math.round(row.CloudCover)}/8`);
-        return item;
-    }));
+    document.getElementById("hours").replaceChildren(...data.lignes.map((row, i) => hourCard(row, `${Number(row.heure.slice(11, 13))} h`, row.heure.slice(0, 13) < now.slice(0, 13), ranges[i])));
 }
 
 function showReplay(data) {
@@ -80,11 +178,17 @@ async function load(path) {
 }
 
 async function init() {
-    const [forecast, replay] = await Promise.all(["v1-3-1/derniere.json", "essai-v1-3-1.json"].map(name => load(`../data/previsions/${name}`).catch(() => null)));
-    if (forecast) showForecast(forecast);
+    const names = ["v1-3-1/derniere.json", "essai-v1-3-1.json", "v1-3-1/derniers-membres.json", "v1-3-1/scores-membres.json", "pi/v1-3-1/derniere.json", "pi/v1-3-1/comparaison.json"];
+    const [forecast, replay, members, memberScores, pi, piScores] = await Promise.all(names.map(name => load(`../data/previsions/${name}`).catch(() => null)));
+    if (pi) showPi(pi);
+    else document.getElementById("pi-status").textContent = "Pas encore de prévision immédiate.";
+    if (forecast && members && members.emission === forecast.emission) showMembers(members, forecast);
+    if (piScores) showPiScores(piScores);
+    if (memberScores) showMemberScores(memberScores);
+    if (forecast) showForecast(forecast, members);
     else document.getElementById("status").textContent = "Pas encore de prévision : la première arrive au prochain départ (0, 6, 12 ou 18 h).";
     if (replay) showReplay(replay);
 }
 
 if (typeof document !== "undefined") init();
-if (typeof module !== "undefined") module.exports = { daylight, describe };
+if (typeof module !== "undefined") module.exports = { cumulate, daylight, describe, quantile, rainRisks };

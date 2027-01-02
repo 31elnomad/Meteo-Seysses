@@ -29,11 +29,12 @@ Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soi
 |---|---|---|---|
 | **V1.1.1** | Mon modèle : régression ridge sur l'historique de la station, avec 25 scénarios | 24 h, heure par heure | 0, 6, 12 et 18 h |
 | V1.1.6 | Nouvelle version à l'essai : soleil, saison, une régression par réseau, pluie en deux étapes, risque de dépasser 0,1, 1 et 5 mm sur 24 h et 25 scénarios | 24 h, heure par heure | avec chaque V1.1.1 |
-| V1.3.1 | À l'essai : la V1.1.1, avec les METAR d'une trentaine d'aérodromes, les nuages, le risque de pluie et le temps de chaque heure ([page](https://31elnomad.github.io/Meteo-Seysses/pages/essai-v1-3.html)) | 24 h, heure par heure | avec chaque V1.1.1 |
+| V1.3.1 | À l'essai : la V1.1.1, avec les METAR d'une trentaine d'aérodromes, les nuages, le risque de pluie, le temps de chaque heure et 25 scénarios ([page](https://31elnomad.github.io/Meteo-Seysses/pages/essai-v1-3.html)) | 24 h, heure par heure | avec chaque V1.1.1 |
 | AROME, ARPEGE | Météo-France, via Open-Meteo | 24 h, heure par heure | avec chaque V1.1.1 |
 | PE-AROME | Météo-France (API) : 25 scénarios | toutes les 3 h | 4 réseaux par jour |
 | PI V1.1.1 | Ma prévision immédiate : même méthode que la V1.1.1, sur des relevés groupés par 15 min | 6 h, tous les quarts d'heure | toutes les heures |
 | PI V1.1.6, PI V1.2.2 | Les deux chaînes en double, en prévision immédiate | 6 h, tous les quarts d'heure | toutes les heures |
+| PI V1.3.1 | À l'essai : la PI V1.1.1, avec les METAR de l'heure, les nuages et le temps | 6 h, tous les quarts d'heure | toutes les heures, vers H+10 |
 | AROME-PI | Météo-France, via Open-Meteo | 6 h, tous les quarts d'heure | toutes les heures |
 
 La V1.1.1 n'utilise que les relevés de la station : elle ne voit pas arriver les perturbations.
@@ -54,6 +55,7 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 | `arome-pi.yml` | toutes les heures | `scripts/arome_pi.py` | AROME-PI |
 | `pi-station.yml` | toutes les heures | `scripts/pi_station.py`, `pi_doubles.py` | PI V1.1.1, V1.1.6 et V1.2.2 |
 | `metar.yml` | toutes les heures, à partir de H+8 | `scripts/metar.py` | METAR |
+| `pi-v131.yml` | toutes les heures, après `metar.yml` | `scripts/pi_v131.py` | PI V1.3.1 |
 | `apprendre-v131.yml` | le 1er du mois | `scripts/forecast_v131.py --apprendre` | poids de la V1.3.1 |
 | `archive-metar.yml` | à la main | `scripts/archive_metar.py` | rien dans le dépôt : archive jointe à la release `archive-metar` |
 | `tests.yml` | à chaque pull request | les tests | rien |
@@ -72,6 +74,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `previsions/pi/AAAA/MM/AAAA-MM-JJ.csv` | PI V1.1.1 : tous les départs d'une journée UTC (`depart`, « Z »), 25 quarts d'heure par départ |
 | `previsions/pi/v1-1-6/`, `previsions/pi/v1-2-2/` | PI V1.1.6 et V1.2.2, même format, avec le risque de pluie ; `v1-2-2/modeles/` : arbre et réseaux, appris sur les relevés d'avant 2027 (`scripts/pi_doubles.py --apprendre`) |
 | `previsions/pi/comparaison.json` | Erreurs des trois PI, sur 2026 rejoué et en direct (`pages/pi-double.js`) |
+| `previsions/pi/v1-3-1/` | PI V1.3.1 (`scripts/pi_v131.py`) : même format que les autres PI, avec les nuages et le temps ; `comparaison.json` : erreurs des quatre PI |
 | `previsions/v1-5/AAAA/MM/` | Prévisions V1.1.6 (ancien nom : V1.5), avec la probabilité de pluie (`RainChance`) ; comparaison dans `previsions/comparaison-2027-01.json` |
 | `previsions/v1-6/AAAA/MM/` | Suite de la V1.1.6 (ancien nom : V1.6, puis V1.1.7) : risque de dépasser 0,1, 1 et 5 mm sur 24 h ; vérification dans `previsions/risques-24h.json` (`pages/risques.js`) |
 | `oper.json` | Version en oper, date de sa mise en service et versions en double ; affichées par `pages/oper.js`. À changer le jour d'une bascule |
@@ -80,7 +83,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `previsions/v1-2-1/AAAA/MM/` | V1.2.2 en direct, 2e chaîne en double jusqu'au 31/01/2027 à 18 h (`scripts/forecast_v121.py`). `modeles/` : modèles appris sur les relevés d'avant 2027 ; `moyennes-fin-2026.csv.gz` : prévisions passées, pour corriger les erreurs récentes |
 | `previsions/v1-6/membres/AAAA/MM/` | Les 25 scénarios de la V1.1.6, même format que `previsions/marges/`, gardés 30 jours ; scores par émission dans `previsions/v1-6/scores-membres.csv`, comparaison avec la V1.1.1 dans `previsions/membres-v117.json` (`pages/membres.js`). `previsions/v1-5/rejeu-2026.csv.gz` : V1.1.6 rejouée sur 2026, pour ses erreurs passées |
 | `previsions/v1-2-1/membres/AAAA/MM/` | Les 25 scénarios de la V1.2.2 (`scripts/membres_v121.py`), gardés 30 jours : ses propres erreurs passées, et les pluies de la V1.1.6. Scores par émission dans `previsions/v1-2-1/scores-membres.csv`, comparaison avec la V1.1.1 et la V1.1.6 dans `previsions/membres-v121.json` |
-| `previsions/v1-3-1/` | V1.3.1 (`scripts/forecast_v131.py`) : `AAAA/MM/` une prévision par départ, avec `RainChance` (%), `CloudCover` (octas, à Blagnac), `ConvectionChance` (%, CB ou TCU à Blagnac) et `temps` ; `derniere.json` est la dernière, lue par `pages/essai-v1-3.js` ; `modele.npz` contient les poids. Rejeu de 2026 : `previsions/essai-v1-3-1.json` |
+| `previsions/v1-3-1/` | V1.3.1 (`scripts/forecast_v131.py`) : `AAAA/MM/` une prévision par départ, avec `RainChance` (%), `CloudOctas` (octas, à Blagnac), `ConvectionChance` (%, CB ou TCU à Blagnac) et `temps` ; `derniere.json` est la dernière, lue par `pages/essai-v1-3.js` ; `modele.npz` contient les poids. `membres/` : 25 scénarios (`scripts/membres_v131.py`), gardés 30 jours, nuages compris ; `derniers-membres.json` est le dernier, `scores-membres.json` les compare aux autres versions, et `rejeu-2026.csv.gz` donne leurs erreurs passées. Rejeu de 2026 : `previsions/essai-v1-3-1.json` |
 | `previsions/poids.json` | Poids des régressions (V1.1.1 et V1.1.6), refaits une fois par jour, et influence des relevés sur l'arbre et les réseaux de la V1.2.2 (`scripts/poids.py`, avec `--methodes` quand ils sont réappris). Affichés par `pages/poids.js` |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1.1 (scénarios gardés 30 jours) |
 | `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période ; `matrices/` : prévu et observé de chaque départ, par mois et par source (`v116`, `v122`, `arome`, `arpege`), lus par `pages/matrices.js` et `pages/jours.js` |
@@ -128,7 +131,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi tests.test_pi_doubles tests.test_metar tests.test_v131
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi tests.test_pi_doubles tests.test_metar tests.test_v131 tests.test_pi_v131 tests.test_membres_v131
 node --test tests/graphiques.test.js tests/essai-v1-3.test.js
 ```
 

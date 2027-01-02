@@ -41,6 +41,8 @@ OWN = ["T", "H", "P", "W", "U", "V", "G", "R"]
 TARGETS = [*OWN, "wet", "cover", "storm"]
 SKY = {"cover": (3, 6)}  # octas : nuageux à partir de 3, couvert à partir de 6
 WET = 0.1  # mm
+LIMITS = (0.1, 1, 5)  # mm sur 24 h : seuils des risques qui servent aux scénarios (scripts/membres_v131.py)
+REPLAY = FOLDER / "rejeu-2026.csv.gz"  # prévisions rejouées : donnent les erreurs passées des scénarios
 
 
 # --- METAR ---
@@ -169,6 +171,17 @@ def limits(fitted, truth):
     return out
 
 
+def day_rain(hourly):
+    """Pour chaque heure de départ : la pluie des 24 h suivantes dépasse-t-elle chaque seuil ? (lignes x 3, trous si incomplète)"""
+    total = hourly["R"].rolling(fc.HORIZON, min_periods=fc.HORIZON).sum().shift(-fc.HORIZON).to_numpy()
+    return np.where(np.isnan(total)[:, None], np.nan, total[:, None] >= np.array(LIMITS) - 1e-6)
+
+
+def chances(raw):
+    """Risques bornés, et de plus en plus faibles quand le seuil monte."""
+    return np.minimum.accumulate(np.clip(raw, 0, 1), axis=-1)
+
+
 def learn(hourly, table):
     """Apprend toutes les échéances sur tous les relevés donnés."""
     stations, base, other, truth = prepare(hourly, table)
@@ -184,7 +197,11 @@ def learn(hourly, table):
         found = solve(gram(x[good], y[good]), x.shape[1], 1 + CALENDAR + size)
         weights.append(found)
         borders.append(limits(x[good] @ found, y[good]))
-    return {"stations": np.array(stations), "mean": mean, "scale": scale, "weights": np.array(weights, dtype="float32"), "limits": np.array(borders),
+    x, y = design(base, other, hourly.index, 0), day_rain(hourly)
+    good = known & ~np.isnan(y).any(axis=1)
+    risk = solve(gram(x[good], y[good]), x.shape[1], 1 + CALENDAR + size)
+    before = np.where(known[:, None], chances(x @ risk), np.nan)
+    return {"risk": risk.astype("float32"), "before": before.astype("float16"), "start": np.array(f"{hourly.index[0]:%Y-%m-%d %H:%M}"), "stations": np.array(stations), "mean": mean, "scale": scale, "weights": np.array(weights, dtype="float32"), "limits": np.array(borders),
             "until": np.array(f"{hourly.index[-1]:%Y-%m-%d %H:%M}")}
 
 
@@ -208,8 +225,8 @@ def weather(raw, borders):
     return sky_ + np.where(rain, np.where(storm >= borders[..., 3], "-averses", "-pluie"), "").astype(object)
 
 
-def forecast(model, hourly, table, issue):
-    """Prévision d'un départ : un tableau comme celui de la V1.1.1, avec le risque de pluie, les nuages et le temps."""
+def current(model, hourly, table, issue):
+    """Variables d'un départ (station, METAR), ou None s'il manque des données. Rien après le départ n'est lu."""
     past = hourly[hourly.index < issue]
     last = issue - pd.Timedelta(hours=1)
     if past.empty or past.index[-1] != last or past.iloc[-1].isna().all():
@@ -220,8 +237,27 @@ def forecast(model, hourly, table, issue):
     if np.isnan(other).mean() > 0.5:
         return None  # trop peu de METAR récents
     size = base.shape[1]
-    base, other = scaled(base, model["mean"][:size], model["scale"][:size]), scaled(other, model["mean"][size:], model["scale"][size:])
+    return scaled(base, model["mean"][:size], model["scale"][:size]), scaled(other, model["mean"][size:], model["scale"][size:])
+
+
+def day_chances(model, hourly, table, issue):
+    """Risques d'avoir 0,1, 1 et 5 mm ou plus sur 24 h, ou None."""
+    found = current(model, hourly, table, issue)
+    return None if found is None else chances((design(*found, pd.DatetimeIndex([issue - pd.Timedelta(hours=1)]), 0) @ model["risk"])[0])
+
+
+def forecast(model, hourly, table, issue):
+    """Prévision d'un départ : un tableau comme celui de la V1.1.1, avec le risque de pluie, les nuages et le temps."""
+    found, last = current(model, hourly, table, issue), issue - pd.Timedelta(hours=1)
+    if found is None:
+        return None
+    base, other = found
     raw = np.stack([(design(base, other, pd.DatetimeIndex([last]), lead) @ model["weights"][lead])[0] for lead in range(fc.POINTS)])
+    return lines(raw, weather(raw, model["limits"]), issue)
+
+
+def lines(raw, kinds, issue):
+    """Met les 25 échéances d'un départ au format des fichiers."""
     value = convert(raw)
     hours = pd.date_range(issue, periods=fc.POINTS, freq="h")
     out = pd.DataFrame({"emission": f"{issue:%Y-%m-%d %H:%M}", "heure": hours.strftime("%Y-%m-%d %H:%M"), "echeance": range(fc.POINTS)})
@@ -229,8 +265,8 @@ def forecast(model, hourly, table, issue):
         out[column] = np.round(value[key], 1)
     out[fc.WIND_ANGLE] = np.round(np.degrees(np.arctan2(value["U"], value["V"]))).astype(int) % 360
     out["RainChance"] = np.round(100 * value["wet"]).astype(int)
-    out["CloudCover"], out["ConvectionChance"] = np.round(value["cover"], 1), np.round(100 * value["storm"]).astype(int)
-    out["temps"] = weather(raw, model["limits"])
+    out["CloudOctas"], out["ConvectionChance"] = np.round(value["cover"], 1), np.round(100 * value["storm"]).astype(int)
+    out["temps"] = kinds
     return out
 
 
@@ -239,19 +275,28 @@ def path_of(issue):
     return FOLDER / fc.forecast_path(issue).relative_to(fc.OUT)
 
 
+def load(path):
+    """Poids enregistrés."""
+    with np.load(path) as file:
+        return dict(file)
+
+
+def recent():
+    """METAR des derniers jours : ceux du dépôt, puis les plus récents, qui n'y sont pas encore."""
+    tables = read_files(days=5)
+    try:
+        tables.append(pd.DataFrame([metar.parse(item) for item in metar.fetch(pd.Timestamp.now("UTC")) if item.get("rawOb")]).astype(str).replace("", np.nan))
+    except (OSError, ValueError) as error:
+        print(f"METAR en direct indisponibles ({error}) : ceux du dépôt servent seuls")
+    return messages(tables)
+
+
 def run(now):
     """Calcule les départs des dernières 24 h qui manquent et met à jour le fichier lu par la page."""
     issues = [issue for issue in fc.departures((now - pd.Timedelta(hours=24)).ceil("h"), now) if not path_of(issue).exists()]
     if not issues:
         return
-    with np.load(MODEL) as file:
-        model = dict(file)
-    tables = read_files(days=5)
-    try:  # les derniers messages ne sont pas encore dans le dépôt
-        tables.append(pd.DataFrame([metar.parse(item) for item in metar.fetch(pd.Timestamp.now("UTC")) if item.get("rawOb")]).astype(str).replace("", np.nan))
-    except (OSError, ValueError) as error:
-        print(f"METAR en direct indisponibles ({error}) : ceux du dépôt servent seuls")
-    hourly, table = fc.load_hourly(), messages(tables)
+    model, hourly, table = load(MODEL), fc.load_hourly(), recent()
     for issue in issues:
         out = forecast(model, hourly, table, issue)
         print(f"{issue:%d/%m %H} h : {'données absentes' if out is None else 'calculé'}")
@@ -299,6 +344,29 @@ def rebuild(hourly, table, year=2026):
         out.append([parts[0][0].append([p[0] for p in parts[1:]]), *(np.concatenate([p[k] for p in parts]) for k in range(1, 5))])
         print(f"échéance {lead} h", flush=True)
     return out
+
+
+def rebuild_chances(hourly, table, year=2026):
+    """Risques de pluie sur 24 h de chaque mois : {mois : risques de toutes les heures, appris sur ce qui précède le mois}."""
+    _, base, other, _ = prepare(hourly, table)
+    known, values, size = ~np.isnan(base).any(axis=1), np.column_stack([base, other]), base.shape[1]
+    values = scaled(values, *scaling(values[known & (hourly.index < f"{year}-01-01")]))
+    x, y, out = design(values[:, :size], values[:, size:], hourly.index, 0), day_rain(hourly), {}
+    for month in range(1, 13):
+        past = known & ~np.isnan(y).any(axis=1) & (hourly.index + pd.Timedelta(hours=fc.POINTS) < pd.Timestamp(year, month, 1))
+        out[month] = np.where(known[:, None], chances(x @ solve(gram(x[past], y[past]), x.shape[1], 1 + CALENDAR + size)), np.nan)
+    return out
+
+
+def write_replay(replayed):
+    """Enregistre les prévisions rejouées, au format des prévisions."""
+    common = pd.DatetimeIndex(sorted(set.intersection(*(set(part[0]) for part in replayed))))
+    places = [part[0].get_indexer(common) for part in replayed]
+    frames = []
+    for k, issue in enumerate(common):
+        raw, borders = (np.stack([part[n][place[k]] for part, place in zip(replayed, places)]) for n in (3, 4))
+        frames.append(lines(raw, weather(raw, borders), issue))
+    pd.concat(frames, ignore_index=True).drop(columns="heure").to_csv(REPLAY, index=False, compression={"method": "gzip", "mtime": 0})
 
 
 def measured(raw):
@@ -359,7 +427,9 @@ def main():
         print(f"{len(model['stations'])} aérodromes, relevés jusqu'au {model['until']}")
     elif sys.argv[1] == "--rejeu":
         hourly = hourly[hourly.index < "2027-01-02"]
-        RESULT.write_text(json.dumps(scores(rebuild(hourly, table)), separators=(",", ":"), allow_nan=False))
+        replayed = rebuild(hourly, table)
+        write_replay(replayed)
+        RESULT.write_text(json.dumps(scores(replayed), separators=(",", ":"), allow_nan=False))
         print(RESULT.read_text())
     else:
         raise SystemExit(__doc__)
