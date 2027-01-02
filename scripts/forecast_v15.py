@@ -203,6 +203,7 @@ def main():
             path.parent.mkdir(parents=True, exist_ok=True)
             table.to_csv(path, index=False)
             print(f"Prévision V1.1.6 écrite : {path.relative_to(fc.ROOT)}")
+    fc.write_chain_matrices("v116", FOLDER, FOLDER / "rejeu-2026.csv.gz")
     compared = [issue for issue in issues if issue <= END and path_of(issue).exists()]
     if compared and now <= END + pd.Timedelta(days=3):  # ensuite, le bilan de janvier est définitif
         content = write_comparison(hourly, compared, now)

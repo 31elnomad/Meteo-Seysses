@@ -80,7 +80,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `previsions/v1-2-1/membres/AAAA/MM/` | Les 25 scénarios de la V1.2.2 (`scripts/membres_v121.py`), gardés 30 jours : ses propres erreurs passées, et les pluies de la V1.1.6. Scores par émission dans `previsions/v1-2-1/scores-membres.csv`, comparaison avec la V1.1.1 et la V1.1.6 dans `previsions/membres-v121.json` |
 | `previsions/poids.json` | Poids des régressions (V1.1.1 et V1.1.6), refaits une fois par jour, et influence des relevés sur l'arbre et les réseaux de la V1.2.2 (`scripts/poids.py`, avec `--methodes` quand ils sont réappris). Affichés par `pages/poids.js` |
 | `previsions/marges/` | Marges d'erreur et 25 scénarios de la V1.1.1 (scénarios gardés 30 jours) |
-| `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période |
+| `previsions/scores.json`, `stats.json`, `periodes/`, `matrices/` | Scores, au total et par période ; `matrices/` : prévu et observé de chaque départ, par mois et par source (`v116`, `v122`, `arome`, `arpege`), lus par `pages/matrices.js` et `pages/jours.js` |
 | `modeles/arome/`, `modeles/arpege/` | AROME et ARPEGE, aux mêmes heures et avec les mêmes colonnes que la V1.1.1 |
 | `modeles/passages/` | Réseaux complets d'AROME et d'ARPEGE, avec les niveaux d'altitude |
 | `modeles/pe-arome/`, `modeles/arome-pi/` | Un fichier par réseau, nommé par son heure de départ (UTC, « Z ») |

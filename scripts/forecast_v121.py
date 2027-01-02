@@ -172,6 +172,7 @@ def main():
         path_of(issue).parent.mkdir(parents=True, exist_ok=True)
         table.assign(calcul=now.strftime("%Y-%m-%d %H:%M")).to_csv(path_of(issue), index=False)
         print(f"Prévision V1.2.2 écrite : {path_of(issue).relative_to(fc.ROOT)}")
+    fc.write_chain_matrices("v122", FOLDER, v121.REPLAY)
     if issues and now <= END + pd.Timedelta(days=3):  # ensuite, le bilan de janvier est définitif
         content = v116.write_comparison(hourly, issues, now)
         print({column: (entry.get("gain"), entry.get("gain_v121"), entry.get("gain_v121_v15")) for column, entry in content.get("variables", {}).items()})

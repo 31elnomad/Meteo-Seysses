@@ -1,7 +1,10 @@
 """V1.2.2 : moyenne de trois méthodes. Lancer : python -m unittest tests.test_v121 (sans lightgbm ni torch)"""
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -63,6 +66,18 @@ class OtherMethod(unittest.TestCase):
     def test_departs_prevus(self):
         found = fc.departures("2027-01-02 03:00", "2027-01-02 23:00")
         self.assertEqual([t.hour for t in found], [6, 12, 18])
+
+    def test_matrices_d_une_chaine(self):
+        rows = pd.DataFrame({"emission": np.repeat(["2026-12-31 18:00", "2027-01-01 00:00", "2027-01-01 03:00"], 25), "echeance": np.tile(np.arange(25), 3), **{column: 1.0 for column in fc.SCORED}})
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(fc, "OUT", Path(folder)):
+            chain = Path(folder) / "chaine"
+            (chain / "2027" / "01").mkdir(parents=True)
+            rows.to_csv(chain / "2027" / "01" / "tout.csv", index=False)
+            fc.write_chain_matrices("v0", chain)
+            self.assertEqual(json.loads((Path(folder) / "matrices" / "v0" / "index.json").read_text()), ["2026-12", "2027-01"])
+            found = json.loads((Path(folder) / "matrices" / "v0" / "2027-01.json").read_text())
+            self.assertEqual(found["emissions"], ["2027-01-01 00"])  # seulement 0, 6, 12 et 18 h
+            self.assertEqual(len(found["prevu"]["Rain"][0]), 25)
 
     def test_fortes_chaleurs(self):
         ridge = np.array([[20.0, 25], [20, 29.5], [20, 33]])

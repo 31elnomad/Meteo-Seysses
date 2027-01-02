@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scores, jour par jour | Météo Seysses</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #1b1f24; color: #e6e6e6; }
+    nav { display: flex; justify-content: center; gap: 8px; padding: 12px 16px; background: #252b33; border-bottom: 1px solid #3b4652; }
+    nav a { padding: 10px 16px; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    nav a:hover, nav a[aria-current="page"] { background: #3a434d; color: #8ecbff; }
+    main { max-width: 1000px; margin: 24px auto; padding: 0 16px 30px; text-align: center; }
+    h1 { font-size: 26px; }
+    h2 { margin: 30px 0 8px; font-size: 20px; }
+    .note { margin: 8px auto; max-width: 760px; color: #b7c0ca; font-size: 14px; line-height: 1.55; }
+    .subpages { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .subpages a { padding: 8px 14px; border: 1px solid #3b4652; border-radius: 6px; color: #cbd5df; text-decoration: none; }
+    .subpages a[aria-current="page"] { background: #3a434d; border-color: #8ecbff; color: #8ecbff; }
+    .stepper { display: flex; justify-content: center; align-items: stretch; gap: 8px; margin: 14px 0; }
+    .stepper button { width: 46px; background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 20px; cursor: pointer; }
+    .stepper button:disabled { opacity: .35; cursor: default; }
+    .stepper input { min-width: 170px; background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; padding: 9px; font: inherit; font-size: 16px; color-scheme: dark; }
+    .pickers { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 10px 0; }
+    .pickers label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #b7c0ca; }
+    .pickers select { background: #252b33; color: #e6e6e6; border: 1px solid #3b4652; border-radius: 6px; padding: 8px; font: inherit; font-size: 16px; }
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0; }
+    .legend button { padding: 8px 10px; background: #252b33; color: #cbd5df; border: 1px solid #3b4652; border-radius: 6px; font: inherit; font-size: 13.5px; cursor: pointer; }
+    .legend button::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+    .legend button[aria-pressed="false"] { opacity: .45; }
+    .chart { max-width: 760px; margin: 12px auto; padding: 10px 6px; background: #252b33; border: 1px solid #3b4652; border-radius: 8px; }
+    .chart h3 { margin: 0 0 6px; font-size: 15px; }
+    .chart svg { display: block; width: 100%; height: auto; }
+    .wrap { max-width: 760px; margin: 10px auto; overflow-x: auto; border: 1px solid #3b4652; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 8px 5px; border-top: 1px solid #323b46; white-space: nowrap; }
+    thead th { border-top: 0; background: #2b333d; color: var(--c, #e6e6e6); }
+    tbody th { text-align: left; font-weight: 400; }
+    .best { color: #7ee787; font-weight: 700; }
+    #month tbody tr { cursor: pointer; }
+    #month tbody button { padding: 0; background: none; border: 0; color: #8ecbff; font: inherit; cursor: pointer; }
+    #month tr.current > * { background-image: linear-gradient(#8ecbff33, #8ecbff33); }
+    #month tfoot td, #month tfoot th { background: #2b333d; }
+    #month tfoot th { text-align: left; font-weight: 600; }
+    @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } main { padding: 0 8px 30px; } .subpages a { padding: 8px 10px; font-size: 14px; } table { font-size: 12.5px; } th, td { padding: 8px 3px; } }
+  </style>
+</head>
+<body>
+  <nav aria-label="Navigation principale">
+    <a href="../index.html">Accueil</a>
+    <a href="./graphiques.html">Observations</a>
+    <a href="./resume.html">Prévision</a>
+    <a href="./scores-v1-1.html" aria-current="page">Scores</a>
+    <a href="./methode.html">Méthode</a>
+  </nav>
+  <main>
+    <p class="subpages"><a href="./scores-v1-1.html">Oper</a><a href="./comparaison.html">Double</a><a href="./essai-v1-2.html">Essais</a><a href="./jours.html" aria-current="page">Jour par jour</a></p>
+    <h1>Prévu et observé, jour par jour</h1>
+    <div class="stepper">
+      <button id="previous" type="button" aria-label="Jour précédent">‹</button>
+      <input id="day" type="date" aria-label="Jour">
+      <button id="next" type="button" aria-label="Jour suivant">›</button>
+    </div>
+    <div class="pickers">
+      <label>Prévision <select id="mode"><option value="0">Départ de 0 h</option><option value="6">Dernier départ (0, 6, 12, 18 h)</option></select></label>
+      <label>Variable <select id="variable"></select></label>
+    </div>
+    <div id="legend" class="legend" role="group" aria-label="Sources affichées"></div>
+    <p id="status" class="note" role="status">Chargement…</p>
+    <h2 id="day-title"></h2>
+    <div id="day-chart"></div>
+    <div class="wrap"><table id="summary"></table></div>
+    <p id="day-note" class="note"></p>
+    <h2 id="month-title"></h2>
+    <div class="pickers"><label>Valeur du jour <select id="quantity"></select></label></div>
+    <div id="month-chart"></div>
+    <p class="note">Touche un jour pour l'afficher en haut. Fond rouge : prévu trop haut ; bleu : trop bas ; plus c'est foncé, plus l'écart est grand.</p>
+    <div class="wrap"><table id="month"></table></div>
+    <p id="month-note" class="note"></p>
+    <h2>Comment lire cette page</h2>
+    <p class="note"><strong>Départ de 0 h</strong> : une seule prévision, faite à minuit, pour toute la journée. <strong>Dernier départ</strong> : à chaque heure, la prévision la plus récente, donc 6 h d'avance au plus. Les valeurs sont horaires : un minimum ou un maximum peut différer de quelques dixièmes de celui de la page Observations. V1.1.6 et V1.2.2 : 2026 a été rejouée après coup, avec le passé seulement ; en direct depuis janvier 2027. Un tiret : pas de prévision ; les journées où il manquait des relevés n'ont pas été rejouées. AROME et ARPEGE : depuis novembre 2026. Pour le vent, ils prévoient en terrain dégagé alors que la station est abritée. La journée en cours se complète à chaque départ.</p>
+  </main>
+  <script src="./oper.js?v=1"></script>
+  <script src="./heure.js?v=1"></script>
+  <script src="./jours.js?v=1"></script>
+  <script src="./alerte.js?v=12"></script>
+  <script src="./agrandir.js?v=1"></script>
+  <script src="./lexique.js?v=1"></script>
+</body>
+</html>
