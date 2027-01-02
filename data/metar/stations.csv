@@ -1,0 +1,37 @@
+station,nom,lat,lon,altitude,distance,direction
+LFBO,Toulouse/Blagnac Arpt,43.621,1.379,150,15,22
+LFCK,Castres/Mazamet Arpt,43.556,2.289,223,79,85
+LFMK,Carcassonne/Salvaza Arpt,43.214,2.31,124,87,111
+LFBA,Agen/La Garenne Arpt,44.176,0.593,68,95,323
+LFBT,Tarbes/Ossun Arpt,43.189,0,359,111,252
+LESU,La Seu Arpt,42.337,1.406,802,130,177
+LFCR,Rodez/Marcillac Arpt,44.41,2.483,576,138,42
+LFBP,Pau/Uzein Arpt,43.385,-0.416,182,140,265
+LFBM,Mont-de-Marsan Arpt,43.912,-0.507,56,153,288
+LFMP,Perpignan/Rivesaltes Arpt,42.737,2.873,41,153,123
+LFBE,Bergerac/Perigord Arpt,44.826,0.516,49,160,337
+LFMU,Béziers/Cap d'Agde,43.322,3.353,14,166,96
+LFSL,Brive/Souillac Arpt,45.04,1.486,300,172,5
+LFLW,Aurillac Arpt,44.899,2.421,638,179,29
+LFBX,Perigueux/Bassillac,45.196,0.815,97,193,348
+LFBY,Dax/Seyresse Arpt,43.69,-1.07,32,193,277
+LEDA,Lleida-Alguaire Arpt,41.734,0.538,352,206,198
+LEHC,Huesca/Pirineos Arpt,42.082,-0.324,540,206,221
+LEGE,Gerona/Costa Brava Arpt,41.911,2.763,140,213,146
+LFMT,Montpellier/Méditerranee Arpt,43.577,3.963,1,214,87
+LFBD,Bordeaux/Mérignac Arpt,44.831,-0.691,48,218,314
+LFBC,Cazaux Pond,44.533,-1.125,22,226,301
+LFBZ,Biarritz/Parme Arpt,43.469,-1.534,70,229,270
+LESO,San Sebastian Arpt,43.361,-1.787,3,251,268
+LFTW,Nimes/Garons Arpt,43.757,4.416,91,252,82
+LEBL,Barcelona/Prat Arpt,41.293,2.07,2,253,165
+LEPP,Pamplona Arpt,42.777,-1.65,448,253,253
+LERS,Reus Arpt,41.15,1.179,68,262,182
+LFBU,Angouleme/Champniers,45.728,0.22,124,262,341
+LFHP,Le Puy/Loudes Arpt,45.075,3.764,829,262,47
+LFBL,Limoges/Bellegarde Arpt,45.863,1.179,402,263,358
+LEBR,Bardenas,42.2,-1.43,347,266,238
+LFBG,Cognac/Parvaud Arpt,45.665,-0.316,28,273,332
+LEZG,Zaragoza Arpt,41.661,-1.004,245,279,224
+LFMV,Avignon/Caumont Arpt,43.911,4.903,33,292,80
+LFLC,Clermont-Ferrand/Auvergne Arpt,45.787,3.169,325,294,29
