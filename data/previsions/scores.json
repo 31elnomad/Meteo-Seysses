@@ -1,21 +1,21 @@
 {
- "forecasts": 2782,
+ "forecasts": 2783,
  "horaire": {
   "Temperature": [
    {
     "groupe": "0\u20136 h",
     "modele": {
-     "n": 19474,
+     "n": 19481,
      "biais": -0.188,
      "rmse": 2.152,
      "mae": 1.591,
      "correlation": 0.97
     },
     "persistance": {
-     "n": 19474,
+     "n": 19481,
      "biais": -0.0,
-     "rmse": 4.766,
-     "mae": 3.373,
+     "rmse": 4.765,
+     "mae": 3.372,
      "correlation": 0.854
     },
     "skill": 0.548
@@ -23,33 +23,33 @@
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 16692,
-     "biais": -0.343,
+     "n": 16698,
+     "biais": -0.342,
      "rmse": 2.991,
      "mae": 2.348,
      "correlation": 0.942
     },
     "persistance": {
-     "n": 16692,
+     "n": 16698,
      "biais": -0.006,
-     "rmse": 8.035,
-     "mae": 6.404,
-     "correlation": 0.583
+     "rmse": 8.034,
+     "mae": 6.402,
+     "correlation": 0.584
     },
     "skill": 0.628
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 33384,
-     "biais": -0.379,
-     "rmse": 2.94,
-     "mae": 2.326,
+     "n": 33396,
+     "biais": -0.38,
+     "rmse": 2.941,
+     "mae": 2.327,
      "correlation": 0.944
     },
     "persistance": {
-     "n": 33384,
-     "biais": -0.021,
+     "n": 33396,
+     "biais": -0.023,
      "rmse": 5.824,
      "mae": 4.356,
      "correlation": 0.781
@@ -59,17 +59,17 @@
    {
     "groupe": "0\u201324 h",
     "modele": {
-     "n": 69550,
-     "biais": -0.317,
+     "n": 69575,
+     "biais": -0.318,
      "rmse": 2.756,
      "mae": 2.126,
      "correlation": 0.951
     },
     "persistance": {
-     "n": 69550,
-     "biais": -0.012,
+     "n": 69575,
+     "biais": -0.013,
      "rmse": 6.175,
-     "mae": 4.572,
+     "mae": 4.571,
      "correlation": 0.754
     },
     "skill": 0.554
@@ -79,17 +79,17 @@
    {
     "groupe": "0\u20136 h",
     "modele": {
-     "n": 19474,
-     "biais": 0.391,
+     "n": 19481,
+     "biais": 0.392,
      "rmse": 6.151,
      "mae": 4.477,
      "correlation": 0.934
     },
     "persistance": {
-     "n": 19474,
-     "biais": 0.036,
-     "rmse": 12.265,
-     "mae": 8.468,
+     "n": 19481,
+     "biais": 0.037,
+     "rmse": 12.263,
+     "mae": 8.466,
      "correlation": 0.747
     },
     "skill": 0.498
@@ -97,17 +97,17 @@
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 16692,
-     "biais": 0.769,
-     "rmse": 8.517,
-     "mae": 6.726,
+     "n": 16698,
+     "biais": 0.766,
+     "rmse": 8.518,
+     "mae": 6.727,
      "correlation": 0.871
     },
     "persistance": {
-     "n": 16692,
+     "n": 16698,
      "biais": 0.041,
-     "rmse": 20.42,
-     "mae": 15.882,
+     "rmse": 20.416,
+     "mae": 15.878,
      "correlation": 0.298
     },
     "skill": 0.583
@@ -115,17 +115,17 @@
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 33384,
-     "biais": 0.806,
+     "n": 33396,
+     "biais": 0.807,
      "rmse": 8.253,
      "mae": 6.404,
      "correlation": 0.88
     },
     "persistance": {
-     "n": 33384,
-     "biais": 0.028,
-     "rmse": 15.095,
-     "mae": 10.973,
+     "n": 33396,
+     "biais": 0.029,
+     "rmse": 15.092,
+     "mae": 10.971,
      "correlation": 0.616
     },
     "skill": 0.453
@@ -133,17 +133,17 @@
    {
     "groupe": "0\u201324 h",
     "modele": {
-     "n": 69550,
+     "n": 69575,
      "biais": 0.681,
      "rmse": 7.791,
      "mae": 5.942,
      "correlation": 0.893
     },
     "persistance": {
-     "n": 69550,
-     "biais": 0.033,
-     "rmse": 15.861,
-     "mae": 11.45,
+     "n": 69575,
+     "biais": 0.034,
+     "rmse": 15.858,
+     "mae": 11.447,
      "correlation": 0.576
     },
     "skill": 0.509
@@ -153,71 +153,71 @@
    {
     "groupe": "0\u20136 h",
     "modele": {
-     "n": 19474,
-     "biais": 0.04,
-     "rmse": 1.366,
-     "mae": 0.932,
+     "n": 19481,
+     "biais": 0.041,
+     "rmse": 1.368,
+     "mae": 0.933,
      "correlation": 0.985
     },
     "persistance": {
-     "n": 19474,
-     "biais": -0.007,
-     "rmse": 1.597,
-     "mae": 1.106,
+     "n": 19481,
+     "biais": -0.006,
+     "rmse": 1.598,
+     "mae": 1.107,
      "correlation": 0.979
     },
-    "skill": 0.145
+    "skill": 0.144
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 16692,
-     "biais": 0.087,
-     "rmse": 2.63,
-     "mae": 1.876,
+     "n": 16698,
+     "biais": 0.09,
+     "rmse": 2.634,
+     "mae": 1.878,
      "correlation": 0.942
     },
     "persistance": {
-     "n": 16692,
-     "biais": -0.017,
-     "rmse": 3.048,
-     "mae": 2.221,
-     "correlation": 0.925
+     "n": 16698,
+     "biais": -0.014,
+     "rmse": 3.052,
+     "mae": 2.223,
+     "correlation": 0.924
     },
     "skill": 0.137
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 33384,
-     "biais": 0.075,
-     "rmse": 4.245,
-     "mae": 3.039,
+     "n": 33396,
+     "biais": 0.08,
+     "rmse": 4.252,
+     "mae": 3.043,
      "correlation": 0.841
     },
     "persistance": {
-     "n": 33384,
-     "biais": -0.02,
-     "rmse": 4.625,
-     "mae": 3.326,
-     "correlation": 0.827
+     "n": 33396,
+     "biais": -0.015,
+     "rmse": 4.632,
+     "mae": 3.33,
+     "correlation": 0.826
     },
     "skill": 0.082
    },
    {
     "groupe": "0\u201324 h",
     "modele": {
-     "n": 69550,
-     "biais": 0.068,
-     "rmse": 3.291,
-     "mae": 2.17,
+     "n": 69575,
+     "biais": 0.072,
+     "rmse": 3.296,
+     "mae": 2.173,
      "correlation": 0.908
     },
     "persistance": {
-     "n": 69550,
-     "biais": -0.016,
-     "rmse": 3.635,
-     "mae": 2.44,
+     "n": 69575,
+     "biais": -0.012,
+     "rmse": 3.64,
+     "mae": 2.442,
      "correlation": 0.893
     },
     "skill": 0.095
@@ -227,68 +227,68 @@
    {
     "groupe": "0\u20136 h",
     "modele": {
-     "n": 19474,
+     "n": 19481,
      "biais": -0.297,
-     "rmse": 1.333,
+     "rmse": 1.332,
      "mae": 0.921,
-     "correlation": 0.596
+     "correlation": 0.597
     },
     "persistance": {
-     "n": 19474,
-     "biais": -0.004,
+     "n": 19481,
+     "biais": -0.003,
      "rmse": 1.467,
-     "mae": 1.008,
+     "mae": 1.009,
      "correlation": 0.572
     },
-    "skill": 0.091
+    "skill": 0.092
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 16692,
+     "n": 16698,
      "biais": -0.5,
      "rmse": 1.711,
      "mae": 1.258,
      "correlation": 0.242
     },
     "persistance": {
-     "n": 16692,
+     "n": 16698,
      "biais": -0.005,
-     "rmse": 2.009,
+     "rmse": 2.01,
      "mae": 1.503,
      "correlation": 0.199
     },
-    "skill": 0.148
+    "skill": 0.149
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 33384,
+     "n": 33396,
      "biais": -0.502,
      "rmse": 1.679,
      "mae": 1.22,
-     "correlation": 0.263
+     "correlation": 0.264
     },
     "persistance": {
-     "n": 33384,
+     "n": 33396,
      "biais": -0.012,
      "rmse": 1.974,
      "mae": 1.413,
-     "correlation": 0.227
+     "correlation": 0.228
     },
     "skill": 0.149
    },
    {
     "groupe": "0\u201324 h",
     "modele": {
-     "n": 69550,
+     "n": 69575,
      "biais": -0.444,
-     "rmse": 1.598,
+     "rmse": 1.597,
      "mae": 1.146,
      "correlation": 0.367
     },
     "persistance": {
-     "n": 69550,
+     "n": 69575,
      "biais": -0.008,
      "rmse": 1.855,
      "mae": 1.321,
@@ -301,17 +301,17 @@
    {
     "groupe": "0\u20136 h",
     "modele": {
-     "n": 19474,
-     "biais": -0.72,
+     "n": 19481,
+     "biais": -0.719,
      "rmse": 3.892,
      "mae": 2.609,
      "correlation": 0.717
     },
     "persistance": {
-     "n": 19474,
+     "n": 19481,
      "biais": 0.02,
-     "rmse": 4.541,
-     "mae": 2.993,
+     "rmse": 4.54,
+     "mae": 2.992,
      "correlation": 0.661
     },
     "skill": 0.143
@@ -319,16 +319,16 @@
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 16692,
-     "biais": -1.142,
+     "n": 16698,
+     "biais": -1.141,
      "rmse": 4.943,
      "mae": 3.34,
      "correlation": 0.496
     },
     "persistance": {
-     "n": 16692,
+     "n": 16698,
      "biais": 0.01,
-     "rmse": 6.237,
+     "rmse": 6.236,
      "mae": 4.272,
      "correlation": 0.363
     },
@@ -337,17 +337,17 @@
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 33384,
-     "biais": -1.252,
-     "rmse": 5.196,
-     "mae": 3.415,
-     "correlation": 0.417
+     "n": 33396,
+     "biais": -1.255,
+     "rmse": 5.199,
+     "mae": 3.417,
+     "correlation": 0.418
     },
     "persistance": {
-     "n": 33384,
-     "biais": -0.011,
-     "rmse": 6.53,
-     "mae": 4.321,
+     "n": 33396,
+     "biais": -0.014,
+     "rmse": 6.531,
+     "mae": 4.322,
      "correlation": 0.302
     },
     "skill": 0.204
@@ -355,17 +355,17 @@
    {
     "groupe": "0\u201324 h",
     "modele": {
-     "n": 69550,
-     "biais": -1.077,
-     "rmse": 4.803,
+     "n": 69575,
+     "biais": -1.078,
+     "rmse": 4.804,
      "mae": 3.172,
      "correlation": 0.532
     },
     "persistance": {
-     "n": 69550,
-     "biais": 0.003,
-     "rmse": 5.964,
-     "mae": 3.937,
+     "n": 69575,
+     "biais": 0.002,
+     "rmse": 5.965,
+     "mae": 3.938,
      "correlation": 0.417
     },
     "skill": 0.195
@@ -375,14 +375,14 @@
    {
     "groupe": "0\u20136 h",
     "modele": {
-     "n": 19474,
+     "n": 19481,
      "biais": -0.022,
      "rmse": 0.367,
      "mae": 0.069,
      "correlation": 0.264
     },
     "persistance": {
-     "n": 19474,
+     "n": 19481,
      "biais": -0.0,
      "rmse": 0.545,
      "mae": 0.084,
@@ -393,74 +393,74 @@
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 16692,
-     "biais": -0.026,
-     "rmse": 0.387,
+     "n": 16698,
+     "biais": -0.027,
+     "rmse": 0.388,
      "mae": 0.075,
-     "correlation": 0.171
+     "correlation": 0.172
     },
     "persistance": {
-     "n": 16692,
-     "biais": -0.001,
+     "n": 16698,
+     "biais": -0.002,
      "rmse": 0.578,
      "mae": 0.099,
      "correlation": 0.049
     },
-    "skill": 0.33
+    "skill": 0.329
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 33384,
+     "n": 33396,
      "biais": -0.029,
      "rmse": 0.391,
      "mae": 0.076,
      "correlation": 0.133
     },
     "persistance": {
-     "n": 33384,
+     "n": 33396,
      "biais": -0.002,
-     "rmse": 0.589,
+     "rmse": 0.588,
      "mae": 0.106,
      "correlation": 0.017
     },
-    "skill": 0.336
+    "skill": 0.335
    },
    {
     "groupe": "0\u201324 h",
     "modele": {
-     "n": 69550,
+     "n": 69575,
      "biais": -0.026,
-     "rmse": 0.383,
+     "rmse": 0.384,
      "mae": 0.074,
      "correlation": 0.185
     },
     "persistance": {
-     "n": 69550,
-     "biais": -0.001,
+     "n": 69575,
+     "biais": -0.002,
      "rmse": 0.574,
      "mae": 0.098,
      "correlation": 0.056
     },
-    "skill": 0.333
+    "skill": 0.331
    }
   ],
   "WindAngle": [
    {
     "groupe": "0\u20136 h",
     "modele": {
-     "n": 18479,
-     "biais": 0.232,
-     "rmse": 34.999,
-     "mae": 21.111,
-     "correlation": 0.787,
+     "n": 18486,
+     "biais": 0.233,
+     "rmse": 34.993,
+     "mae": 21.107,
+     "correlation": 0.788,
      "bonne_direction": 0.875
     },
     "persistance": {
-     "n": 18479,
-     "biais": 0.996,
-     "rmse": 36.723,
-     "mae": 21.971,
+     "n": 18486,
+     "biais": 0.998,
+     "rmse": 36.717,
+     "mae": 21.967,
      "correlation": 0.768,
      "bonne_direction": 0.852
     },
@@ -469,18 +469,18 @@
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "n": 15745,
-     "biais": -0.713,
-     "rmse": 48.722,
-     "mae": 32.701,
+     "n": 15751,
+     "biais": -0.691,
+     "rmse": 48.728,
+     "mae": 32.71,
      "correlation": 0.65,
-     "bonne_direction": 0.769
+     "bonne_direction": 0.768
     },
     "persistance": {
-     "n": 15745,
-     "biais": 0.485,
-     "rmse": 53.412,
-     "mae": 36.185,
+     "n": 15751,
+     "biais": 0.507,
+     "rmse": 53.415,
+     "mae": 36.193,
      "correlation": 0.58,
      "bonne_direction": 0.703
     },
@@ -489,18 +489,18 @@
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "n": 31562,
-     "biais": 0.073,
-     "rmse": 49.911,
-     "mae": 33.288,
+     "n": 31574,
+     "biais": 0.077,
+     "rmse": 49.904,
+     "mae": 33.281,
      "correlation": 0.631,
      "bonne_direction": 0.753
     },
     "persistance": {
-     "n": 31562,
-     "biais": 0.413,
-     "rmse": 53.655,
-     "mae": 35.692,
+     "n": 31574,
+     "biais": 0.416,
+     "rmse": 53.647,
+     "mae": 35.684,
      "correlation": 0.599,
      "bonne_direction": 0.715
     },
@@ -509,18 +509,18 @@
    {
     "groupe": "0\u201324 h",
     "modele": {
-     "n": 65786,
-     "biais": -0.071,
-     "rmse": 45.906,
-     "mae": 29.727,
-     "correlation": 0.679,
+     "n": 65811,
+     "biais": -0.063,
+     "rmse": 45.903,
+     "mae": 29.725,
+     "correlation": 0.68,
      "bonne_direction": 0.791
     },
     "persistance": {
-     "n": 65786,
-     "biais": 0.594,
-     "rmse": 49.425,
-     "mae": 31.956,
+     "n": 65811,
+     "biais": 0.601,
+     "rmse": 49.42,
+     "mae": 31.953,
      "correlation": 0.642,
      "bonne_direction": 0.751
     },
@@ -535,27 +535,27 @@
     "modele": {
      "hits": 1297,
      "misses": 463,
-     "false_alarms": 3442,
-     "correct_negatives": 14272
+     "false_alarms": 3447,
+     "correct_negatives": 14274
     },
     "persistance": {
      "hits": 733,
      "misses": 1027,
      "false_alarms": 961,
-     "correct_negatives": 16753
+     "correct_negatives": 16760
     }
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
-     "hits": 1080,
+     "hits": 1086,
      "misses": 421,
      "false_alarms": 3656,
      "correct_negatives": 11535
     },
     "persistance": {
      "hits": 412,
-     "misses": 1089,
+     "misses": 1095,
      "false_alarms": 1040,
      "correct_negatives": 14151
     }
@@ -563,31 +563,31 @@
    {
     "groupe": "13\u201324 h",
     "modele": {
-     "hits": 2032,
+     "hits": 2037,
      "misses": 1002,
-     "false_alarms": 7544,
+     "false_alarms": 7551,
      "correct_negatives": 22806
     },
     "persistance": {
      "hits": 656,
-     "misses": 2378,
+     "misses": 2383,
      "false_alarms": 2248,
-     "correct_negatives": 28102
+     "correct_negatives": 28109
     }
    },
    {
     "groupe": "0\u201324 h",
     "modele": {
-     "hits": 4409,
+     "hits": 4420,
      "misses": 1886,
-     "false_alarms": 14642,
-     "correct_negatives": 48613
+     "false_alarms": 14654,
+     "correct_negatives": 48615
     },
     "persistance": {
      "hits": 1801,
-     "misses": 4494,
+     "misses": 4505,
      "false_alarms": 4249,
-     "correct_negatives": 59006
+     "correct_negatives": 59020
     }
    }
   ],
@@ -598,28 +598,28 @@
      "hits": 9,
      "misses": 318,
      "false_alarms": 12,
-     "correct_negatives": 19135
+     "correct_negatives": 19142
     },
     "persistance": {
      "hits": 72,
      "misses": 255,
      "false_alarms": 243,
-     "correct_negatives": 18904
+     "correct_negatives": 18911
     }
    },
    {
     "groupe": "7\u201312 h",
     "modele": {
      "hits": 0,
-     "misses": 286,
+     "misses": 290,
      "false_alarms": 0,
-     "correct_negatives": 16406
+     "correct_negatives": 16408
     },
     "persistance": {
      "hits": 27,
-     "misses": 259,
+     "misses": 263,
      "false_alarms": 243,
-     "correct_negatives": 16163
+     "correct_negatives": 16165
     }
    },
    {
@@ -628,28 +628,28 @@
      "hits": 0,
      "misses": 582,
      "false_alarms": 0,
-     "correct_negatives": 32802
+     "correct_negatives": 32814
     },
     "persistance": {
      "hits": 17,
      "misses": 565,
      "false_alarms": 523,
-     "correct_negatives": 32279
+     "correct_negatives": 32291
     }
    },
    {
     "groupe": "0\u201324 h",
     "modele": {
      "hits": 9,
-     "misses": 1186,
+     "misses": 1190,
      "false_alarms": 12,
-     "correct_negatives": 68343
+     "correct_negatives": 68364
     },
     "persistance": {
      "hits": 116,
-     "misses": 1079,
+     "misses": 1083,
      "false_alarms": 1009,
-     "correct_negatives": 67346
+     "correct_negatives": 67367
     }
    }
   ]
@@ -657,32 +657,32 @@
  "journalier": {
   "tmin": {
    "modele": {
-    "n": 2727,
+    "n": 2728,
     "biais": 0.619,
     "rmse": 2.416,
-    "mae": 1.874,
+    "mae": 1.873,
     "correlation": 0.933
    },
    "persistance": {
-    "n": 2727,
+    "n": 2728,
     "biais": 0.026,
     "rmse": 2.764,
-    "mae": 2.107,
+    "mae": 2.106,
     "correlation": 0.902
    },
    "skill": 0.126
   },
   "tmax": {
    "modele": {
-    "n": 2727,
+    "n": 2728,
     "biais": -1.505,
     "rmse": 3.24,
     "mae": 2.582,
     "correlation": 0.956
    },
    "persistance": {
-    "n": 2727,
-    "biais": -0.096,
+    "n": 2728,
+    "biais": -0.097,
     "rmse": 3.182,
     "mae": 2.495,
     "correlation": 0.944
@@ -691,29 +691,29 @@
   },
   "pluie": {
    "modele": {
-    "n": 2756,
-    "biais": -0.634,
-    "rmse": 3.318,
-    "mae": 1.289,
+    "n": 2757,
+    "biais": -0.637,
+    "rmse": 3.321,
+    "mae": 1.291,
     "correlation": 0.453
    },
    "persistance": {
-    "n": 2756,
-    "biais": -0.029,
+    "n": 2757,
+    "biais": -0.031,
     "rmse": 4.504,
-    "mae": 1.904,
+    "mae": 1.905,
     "correlation": 0.211
    },
    "skill": 0.263,
    "detection_1mm": {
     "modele": {
-     "hits": 441,
+     "hits": 442,
      "misses": 184,
      "false_alarms": 363,
      "correct_negatives": 1768
     },
     "persistance": {
-     "hits": 309,
+     "hits": 310,
      "misses": 316,
      "false_alarms": 312,
      "correct_negatives": 1819
@@ -722,20 +722,20 @@
   },
   "rafale_max": {
    "modele": {
-    "n": 2748,
-    "biais": -6.191,
-    "rmse": 8.793,
-    "mae": 6.374,
+    "n": 2749,
+    "biais": -6.195,
+    "rmse": 8.798,
+    "mae": 6.378,
     "correlation": 0.602
    },
    "persistance": {
-    "n": 2748,
-    "biais": -0.162,
+    "n": 2749,
+    "biais": -0.164,
     "rmse": 7.738,
-    "mae": 5.38,
-    "correlation": 0.502
+    "mae": 5.381,
+    "correlation": 0.503
    },
-   "skill": -0.136
+   "skill": -0.137
   }
  },
  "rafales": {
@@ -746,13 +746,13 @@
      "hits": 949,
      "misses": 1434,
      "false_alarms": 256,
-     "correct_negatives": 16835
+     "correct_negatives": 16842
     },
     "persistance": {
      "hits": 1388,
      "misses": 995,
      "false_alarms": 873,
-     "correct_negatives": 16218
+     "correct_negatives": 16225
     }
    },
    {
@@ -761,43 +761,43 @@
      "hits": 314,
      "misses": 1723,
      "false_alarms": 233,
-     "correct_negatives": 14422
+     "correct_negatives": 14428
     },
     "persistance": {
      "hits": 744,
      "misses": 1293,
      "false_alarms": 1194,
-     "correct_negatives": 13461
+     "correct_negatives": 13467
     }
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
      "hits": 323,
-     "misses": 3779,
+     "misses": 3788,
      "false_alarms": 368,
-     "correct_negatives": 28914
+     "correct_negatives": 28917
     },
     "persistance": {
      "hits": 1312,
-     "misses": 2790,
+     "misses": 2799,
      "false_alarms": 2564,
-     "correct_negatives": 26718
+     "correct_negatives": 26721
     }
    },
    {
     "groupe": "0\u201324 h",
     "modele": {
      "hits": 1586,
-     "misses": 6936,
+     "misses": 6945,
      "false_alarms": 857,
-     "correct_negatives": 60171
+     "correct_negatives": 60187
     },
     "persistance": {
      "hits": 3444,
-     "misses": 5078,
+     "misses": 5087,
      "false_alarms": 4631,
-     "correct_negatives": 56397
+     "correct_negatives": 56413
     }
    }
   ],
@@ -808,13 +808,13 @@
      "hits": 108,
      "misses": 292,
      "false_alarms": 44,
-     "correct_negatives": 19030
+     "correct_negatives": 19037
     },
     "persistance": {
      "hits": 182,
      "misses": 218,
      "false_alarms": 224,
-     "correct_negatives": 18850
+     "correct_negatives": 18857
     }
    },
    {
@@ -823,48 +823,48 @@
      "hits": 14,
      "misses": 335,
      "false_alarms": 8,
-     "correct_negatives": 16335
+     "correct_negatives": 16341
     },
     "persistance": {
      "hits": 68,
      "misses": 281,
      "false_alarms": 280,
-     "correct_negatives": 16063
+     "correct_negatives": 16069
     }
    },
    {
     "groupe": "13\u201324 h",
     "modele": {
      "hits": 1,
-     "misses": 700,
+     "misses": 703,
      "false_alarms": 4,
-     "correct_negatives": 32679
+     "correct_negatives": 32688
     },
     "persistance": {
      "hits": 52,
-     "misses": 649,
+     "misses": 652,
      "false_alarms": 644,
-     "correct_negatives": 32039
+     "correct_negatives": 32048
     }
    },
    {
     "groupe": "0\u201324 h",
     "modele": {
      "hits": 123,
-     "misses": 1327,
+     "misses": 1330,
      "false_alarms": 56,
-     "correct_negatives": 68044
+     "correct_negatives": 68066
     },
     "persistance": {
      "hits": 302,
-     "misses": 1148,
+     "misses": 1151,
      "false_alarms": 1148,
-     "correct_negatives": 66952
+     "correct_negatives": 66974
     }
    }
   ]
  },
- "updated": "2027-01-02 03:01",
+ "updated": "2027-01-02 06:01",
  "terminees": [
   "2026-01-01 00",
   "2026-01-01 03",
@@ -3647,65 +3647,10 @@
   "2026-12-31 15",
   "2026-12-31 18",
   "2026-12-31 21",
-  "2027-01-01 00"
+  "2027-01-01 00",
+  "2027-01-01 03"
  ],
  "detail": [
-  {
-   "emission": "2026-12-02 03:00",
-   "variables": {
-    "Temperature": {
-     "biais": 0.771,
-     "rmse": 2.253,
-     "rmse_persistance": 4.689
-    },
-    "Humidity": {
-     "biais": -2.109,
-     "rmse": 4.515,
-     "rmse_persistance": 10.233
-    },
-    "Pressure": {
-     "biais": -2.819,
-     "rmse": 3.389,
-     "rmse_persistance": 2.02
-    },
-    "WindStrength": {
-     "biais": -0.234,
-     "rmse": 1.51,
-     "rmse_persistance": 1.941
-    },
-    "GustStrength": {
-     "biais": -1.328,
-     "rmse": 3.676,
-     "rmse_persistance": 4.345
-    },
-    "Rain": {
-     "biais": 0.0,
-     "rmse": 0.0,
-     "rmse_persistance": 0.0
-    },
-    "WindAngle": {
-     "biais": -36.598,
-     "rmse": 72.092,
-     "rmse_persistance": 73.858
-    }
-   },
-   "tmin": [
-    4.8,
-    0.9
-   ],
-   "tmax": [
-    11.8,
-    13.7
-   ],
-   "pluie": [
-    0.0,
-    0.0
-   ],
-   "rafale_max": [
-    13.1,
-    23.0
-   ]
-  },
   {
    "emission": "2026-12-02 06:00",
    "variables": {
@@ -17094,331 +17039,387 @@
    "emission": "2027-01-01 03:00",
    "variables": {
     "Temperature": {
-     "biais": -1.751,
-     "rmse": 3.894,
-     "rmse_persistance": 3.922
+     "biais": -1.918,
+     "rmse": 3.995,
+     "rmse_persistance": 3.972
     },
     "Humidity": {
-     "biais": 0.059,
-     "rmse": 7.516,
-     "rmse_persistance": 5.264
+     "biais": 0.101,
+     "rmse": 7.368,
+     "rmse_persistance": 5.158
     },
     "Pressure": {
-     "biais": 8.871,
-     "rmse": 9.998,
-     "rmse_persistance": 10.322
+     "biais": 9.177,
+     "rmse": 10.338,
+     "rmse_persistance": 10.696
     },
     "WindStrength": {
-     "biais": -0.253,
-     "rmse": 1.52,
-     "rmse_persistance": 1.747
+     "biais": -0.168,
+     "rmse": 1.536,
+     "rmse_persistance": 1.822
     },
     "GustStrength": {
-     "biais": -3.721,
-     "rmse": 7.983,
-     "rmse_persistance": 7.508
+     "biais": -3.584,
+     "rmse": 7.822,
+     "rmse_persistance": 7.359
     },
     "Rain": {
-     "biais": -0.308,
-     "rmse": 0.808,
-     "rmse_persistance": 0.85
+     "biais": -0.32,
+     "rmse": 0.8,
+     "rmse_persistance": 0.845
     },
     "WindAngle": {
-     "biais": 20.666,
-     "rmse": 35.724,
-     "rmse_persistance": 35.872
+     "biais": 20.716,
+     "rmse": 35.281,
+     "rmse_persistance": 35.428
     }
    },
-   "heures": 24
+   "tmin": [
+    4.7,
+    5.4
+   ],
+   "tmax": [
+    10.2,
+    12.6
+   ],
+   "pluie": [
+    2.2,
+    9.6
+   ],
+   "rafale_max": [
+    16.8,
+    34.0
+   ]
   },
   {
    "emission": "2027-01-01 06:00",
    "variables": {
     "Temperature": {
-     "biais": -1.556,
-     "rmse": 3.998,
-     "rmse_persistance": 3.705
+     "biais": -2.001,
+     "rmse": 4.155,
+     "rmse_persistance": 3.809
     },
     "Humidity": {
-     "biais": -0.536,
-     "rmse": 7.851,
-     "rmse_persistance": 4.756
+     "biais": -0.545,
+     "rmse": 7.354,
+     "rmse_persistance": 4.564
     },
     "Pressure": {
-     "biais": 7.8,
-     "rmse": 8.617,
-     "rmse_persistance": 9.276
+     "biais": 8.763,
+     "rmse": 9.752,
+     "rmse_persistance": 10.516
     },
     "WindStrength": {
-     "biais": -0.235,
-     "rmse": 1.787,
-     "rmse_persistance": 1.772
+     "biais": -0.035,
+     "rmse": 1.747,
+     "rmse_persistance": 1.865
     },
     "GustStrength": {
-     "biais": -4.481,
-     "rmse": 8.786,
-     "rmse_persistance": 8.547
+     "biais": -5.1,
+     "rmse": 9.17,
+     "rmse_persistance": 8.963
     },
     "Rain": {
-     "biais": -0.362,
-     "rmse": 0.863,
-     "rmse_persistance": 0.909
+     "biais": -0.371,
+     "rmse": 0.833,
+     "rmse_persistance": 0.882
     },
     "WindAngle": {
-     "biais": 31.093,
-     "rmse": 42.424,
-     "rmse_persistance": 42.038
+     "biais": 30.931,
+     "rmse": 41.12,
+     "rmse_persistance": 40.811
     }
    },
-   "heures": 21
+   "heures": 24
   },
   {
    "emission": "2027-01-01 09:00",
    "variables": {
     "Temperature": {
-     "biais": -2.748,
-     "rmse": 4.115,
-     "rmse_persistance": 5.005
+     "biais": -3.119,
+     "rmse": 4.314,
+     "rmse_persistance": 5.116
     },
     "Humidity": {
-     "biais": 0.107,
-     "rmse": 6.768,
-     "rmse_persistance": 5.111
+     "biais": 0.209,
+     "rmse": 6.294,
+     "rmse_persistance": 4.912
     },
     "Pressure": {
-     "biais": 4.65,
-     "rmse": 5.323,
-     "rmse_persistance": 7.248
+     "biais": 5.638,
+     "rmse": 6.598,
+     "rmse_persistance": 8.513
     },
     "WindStrength": {
-     "biais": -1.584,
-     "rmse": 2.32,
-     "rmse_persistance": 2.008
+     "biais": -1.344,
+     "rmse": 2.154,
+     "rmse_persistance": 1.877
     },
     "GustStrength": {
-     "biais": -6.894,
-     "rmse": 9.992,
-     "rmse_persistance": 10.599
+     "biais": -7.395,
+     "rmse": 10.341,
+     "rmse_persistance": 10.998
     },
     "Rain": {
-     "biais": -0.439,
-     "rmse": 0.931,
-     "rmse_persistance": 0.982
+     "biais": -0.438,
+     "rmse": 0.89,
+     "rmse_persistance": 0.943
     },
     "WindAngle": {
-     "biais": 12.874,
-     "rmse": 31.664,
-     "rmse_persistance": 33.905
+     "biais": 12.72,
+     "rmse": 29.742,
+     "rmse_persistance": 31.756
     }
    },
-   "heures": 18
+   "heures": 21
   },
   {
    "emission": "2027-01-01 12:00",
    "variables": {
     "Temperature": {
-     "biais": -3.485,
-     "rmse": 5.44,
+     "biais": -4.007,
+     "rmse": 5.658,
      "rmse_persistance": 3.881
     },
     "Humidity": {
-     "biais": 1.764,
-     "rmse": 9.948,
-     "rmse_persistance": 5.657
+     "biais": 2.557,
+     "rmse": 9.51,
+     "rmse_persistance": 5.439
     },
     "Pressure": {
-     "biais": 5.446,
-     "rmse": 5.79,
-     "rmse_persistance": 6.789
+     "biais": 6.544,
+     "rmse": 7.227,
+     "rmse_persistance": 8.071
     },
     "WindStrength": {
-     "biais": -2.331,
-     "rmse": 2.868,
-     "rmse_persistance": 2.441
+     "biais": -2.038,
+     "rmse": 2.633,
+     "rmse_persistance": 2.238
     },
     "GustStrength": {
-     "biais": -9.14,
-     "rmse": 11.612,
-     "rmse_persistance": 11.61
+     "biais": -9.578,
+     "rmse": 11.918,
+     "rmse_persistance": 11.879
     },
     "Rain": {
-     "biais": -0.387,
-     "rmse": 0.894,
-     "rmse_persistance": 0.978
+     "biais": -0.394,
+     "rmse": 0.85,
+     "rmse_persistance": 0.926
     },
     "WindAngle": {
-     "biais": -0.729,
-     "rmse": 27.864,
-     "rmse_persistance": 36.614
+     "biais": -0.642,
+     "rmse": 25.571,
+     "rmse_persistance": 33.941
     }
    },
-   "heures": 15
+   "heures": 18
   },
   {
    "emission": "2027-01-01 15:00",
    "variables": {
     "Temperature": {
-     "biais": -6.486,
-     "rmse": 7.14,
-     "rmse_persistance": 4.717
+     "biais": -6.879,
+     "rmse": 7.422,
+     "rmse_persistance": 4.637
     },
     "Humidity": {
-     "biais": 14.184,
-     "rmse": 15.918,
-     "rmse_persistance": 9.952
+     "biais": 13.558,
+     "rmse": 15.076,
+     "rmse_persistance": 9.091
     },
     "Pressure": {
-     "biais": 0.91,
-     "rmse": 1.345,
-     "rmse_persistance": 3.168
+     "biais": 1.741,
+     "rmse": 2.621,
+     "rmse_persistance": 4.65
     },
     "WindStrength": {
-     "biais": -1.611,
-     "rmse": 2.481,
-     "rmse_persistance": 1.607
+     "biais": -1.33,
+     "rmse": 2.237,
+     "rmse_persistance": 1.714
     },
     "GustStrength": {
-     "biais": -7.208,
-     "rmse": 9.666,
-     "rmse_persistance": 8.093
+     "biais": -7.687,
+     "rmse": 10.124,
+     "rmse_persistance": 8.181
     },
     "Rain": {
-     "biais": 0.25,
-     "rmse": 0.367,
-     "rmse_persistance": 1.768
+     "biais": 0.133,
+     "rmse": 0.4,
+     "rmse_persistance": 1.704
     },
     "WindAngle": {
-     "biais": -45.405,
-     "rmse": 52.767,
-     "rmse_persistance": 61.458
+     "biais": -41.165,
+     "rmse": 48.514,
+     "rmse_persistance": 58.425
     }
    },
-   "heures": 12
+   "heures": 15
   },
   {
    "emission": "2027-01-01 18:00",
    "variables": {
     "Temperature": {
-     "biais": -3.309,
-     "rmse": 3.639,
-     "rmse_persistance": 2.363
+     "biais": -4.319,
+     "rmse": 4.863,
+     "rmse_persistance": 2.147
     },
     "Humidity": {
-     "biais": 7.057,
-     "rmse": 7.349,
-     "rmse_persistance": 9.197
+     "biais": 7.982,
+     "rmse": 8.338,
+     "rmse_persistance": 8.02
     },
     "Pressure": {
-     "biais": 0.225,
-     "rmse": 0.819,
-     "rmse_persistance": 1.941
+     "biais": 1.269,
+     "rmse": 2.404,
+     "rmse_persistance": 3.595
     },
     "WindStrength": {
-     "biais": -1.367,
-     "rmse": 1.719,
-     "rmse_persistance": 1.47
+     "biais": -0.802,
+     "rmse": 1.575,
+     "rmse_persistance": 1.647
     },
     "GustStrength": {
-     "biais": -6.767,
-     "rmse": 7.948,
-     "rmse_persistance": 5.617
+     "biais": -6.925,
+     "rmse": 8.502,
+     "rmse_persistance": 5.895
     },
     "Rain": {
-     "biais": 0.078,
-     "rmse": 0.229,
-     "rmse_persistance": 0.245
+     "biais": -0.025,
+     "rmse": 0.323,
+     "rmse_persistance": 0.392
     },
     "WindAngle": {
-     "biais": -10.521,
-     "rmse": 14.705,
-     "rmse_persistance": 15.59
+     "biais": -4.775,
+     "rmse": 14.533,
+     "rmse_persistance": 15.129
     }
    },
-   "heures": 9
+   "heures": 12
   },
   {
    "emission": "2027-01-01 21:00",
    "variables": {
     "Temperature": {
-     "biais": -2.513,
-     "rmse": 2.759,
-     "rmse_persistance": 0.722
+     "biais": -3.336,
+     "rmse": 3.673,
+     "rmse_persistance": 1.05
     },
     "Humidity": {
-     "biais": 1.764,
-     "rmse": 2.891,
-     "rmse_persistance": 4.07
+     "biais": 2.64,
+     "rmse": 3.576,
+     "rmse_persistance": 6.359
     },
     "Pressure": {
-     "biais": 2.439,
-     "rmse": 2.909,
-     "rmse_persistance": 2.25
+     "biais": 4.171,
+     "rmse": 5.064,
+     "rmse_persistance": 4.029
     },
     "WindStrength": {
-     "biais": 0.081,
-     "rmse": 1.153,
-     "rmse_persistance": 1.724
+     "biais": 0.729,
+     "rmse": 1.535,
+     "rmse_persistance": 2.532
     },
     "GustStrength": {
-     "biais": -1.967,
-     "rmse": 4.181,
-     "rmse_persistance": 10.52
+     "biais": -2.767,
+     "rmse": 5.781,
+     "rmse_persistance": 10.939
     },
     "Rain": {
-     "biais": 0.0,
-     "rmse": 0.238,
-     "rmse_persistance": 0.3
+     "biais": -0.111,
+     "rmse": 0.353,
+     "rmse_persistance": 0.452
     },
     "WindAngle": {
-     "biais": 8.244,
-     "rmse": 14.207,
-     "rmse_persistance": 16.368
+     "biais": 14.206,
+     "rmse": 19.345,
+     "rmse_persistance": 23.702
     }
    },
-   "heures": 6
+   "heures": 9
   },
   {
    "emission": "2027-01-02 00:00",
    "variables": {
     "Temperature": {
-     "biais": -1.968,
-     "rmse": 2.034,
-     "rmse_persistance": 0.65
+     "biais": -3.259,
+     "rmse": 3.566,
+     "rmse_persistance": 0.854
     },
     "Humidity": {
-     "biais": 3.506,
-     "rmse": 3.594,
-     "rmse_persistance": 3.56
+     "biais": 5.498,
+     "rmse": 6.034,
+     "rmse_persistance": 5.233
     },
     "Pressure": {
-     "biais": 1.717,
-     "rmse": 1.876,
-     "rmse_persistance": 1.999
+     "biais": 3.642,
+     "rmse": 4.277,
+     "rmse_persistance": 3.867
     },
     "WindStrength": {
-     "biais": 0.528,
-     "rmse": 1.494,
-     "rmse_persistance": 1.887
+     "biais": 1.078,
+     "rmse": 1.625,
+     "rmse_persistance": 2.449
     },
     "GustStrength": {
-     "biais": -1.267,
-     "rmse": 4.293,
-     "rmse_persistance": 5.26
+     "biais": -3.55,
+     "rmse": 7.084,
+     "rmse_persistance": 6.0
     },
     "Rain": {
-     "biais": -0.2,
-     "rmse": 0.356,
-     "rmse_persistance": 0.42
+     "biais": -0.267,
+     "rmse": 0.44,
+     "rmse_persistance": 0.552
     },
     "WindAngle": {
-     "biais": -4.504,
-     "rmse": 16.068,
-     "rmse_persistance": 18.205
+     "biais": 5.479,
+     "rmse": 16.462,
+     "rmse_persistance": 16.729
+    }
+   },
+   "heures": 6
+  },
+  {
+   "emission": "2027-01-02 03:00",
+   "variables": {
+    "Temperature": {
+     "biais": -2.885,
+     "rmse": 3.164,
+     "rmse_persistance": 0.209
+    },
+    "Humidity": {
+     "biais": 6.361,
+     "rmse": 7.143,
+     "rmse_persistance": 1.288
+    },
+    "Pressure": {
+     "biais": 1.457,
+     "rmse": 1.783,
+     "rmse_persistance": 2.445
+    },
+    "WindStrength": {
+     "biais": -0.418,
+     "rmse": 0.647,
+     "rmse_persistance": 0.671
+    },
+    "GustStrength": {
+     "biais": -10.5,
+     "rmse": 12.525,
+     "rmse_persistance": 11.46
+    },
+    "Rain": {
+     "biais": -0.333,
+     "rmse": 0.51,
+     "rmse_persistance": 0.51
+    },
+    "WindAngle": {
+     "biais": 4.946,
+     "rmse": 8.131,
+     "rmse_persistance": 6.456
     }
    },
    "heures": 3
   }
  ],
- "archived": 2905,
+ "archived": 2906,
  "en_cours": 8
 }
