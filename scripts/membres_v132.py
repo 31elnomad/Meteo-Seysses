@@ -32,9 +32,9 @@ def path_of(issue):
     return FOLDER / fc.forecast_path(issue).relative_to(fc.OUT).with_suffix(".json")
 
 
-def stretch(members):
-    """Écarte les scénarios de leur moyenne, sans la changer."""
-    for column, factors in STRETCH.items():
+def stretch(members, widths=None):
+    """Écarte les scénarios de leur moyenne, sans la changer. `widths` : facteurs d'une autre version."""
+    for column, factors in (widths or STRETCH).items():
         if column in members:
             values = np.asarray(members[column], dtype=float)
             middle = values.mean(axis=1, keepdims=True)
