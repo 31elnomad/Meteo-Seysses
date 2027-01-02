@@ -31,6 +31,7 @@ Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soi
 | V1.1.6 | Nouvelle version à l'essai : soleil, saison, une régression par réseau, pluie en deux étapes, risque de dépasser 0,1, 1 et 5 mm sur 24 h et 25 scénarios | 24 h, heure par heure | avec chaque V1.1.1 |
 | AROME, ARPEGE | Météo-France, via Open-Meteo | 24 h, heure par heure | avec chaque V1.1.1 |
 | PE-AROME | Météo-France (API) : 25 scénarios | toutes les 3 h | 4 réseaux par jour |
+| PI V1.1.1 | Ma prévision immédiate : même méthode que la V1.1.1, sur des relevés groupés par 15 min | 6 h, tous les quarts d'heure | toutes les heures |
 | AROME-PI | Météo-France, via Open-Meteo | 6 h, tous les quarts d'heure | toutes les heures |
 
 La V1.1.1 n'utilise que les relevés de la station : elle ne voit pas arriver les perturbations.
@@ -49,9 +50,10 @@ Les scripts et les pages ne se parlent que par les fichiers de `data/`. Il n'y a
 | `prevision.yml` | 0 h, 3 h, … 21 h (Paris) | `scripts/forecast.py`, `modeles.py`, `forecast_v15.py`, `forecast_v16.py`, `archive_modeles.py`, `controle.py` | V1.1.1, scores, AROME, ARPEGE, contrôle des capteurs |
 | `ensembles.yml` | à chaque réseau PE-AROME | `scripts/ensembles.py` | PE-AROME |
 | `arome-pi.yml` | toutes les heures | `scripts/arome_pi.py` | AROME-PI |
+| `pi-station.yml` | toutes les heures | `scripts/pi_station.py` | PI V1.1.1 |
 | `tests.yml` | à chaque pull request | les tests | rien |
 
-L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc `cron.yml` et `prevision.yml` toutes les 5 min, et les deux derniers téléchargements suivent `cron.yml`. Une étape déjà faite n'est pas refaite.
+L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc `cron.yml` et `prevision.yml` toutes les 5 min, et PE-AROME, AROME-PI et la PI V1.1.1 suivent `cron.yml`. Une étape déjà faite n'est pas refaite.
 
 ## Les données
 
@@ -62,6 +64,7 @@ L'horloge de GitHub saute des lancements. Un service extérieur déclenche donc 
 | `resumes.csv` | Moyennes de chaque journée, pour l'ancienne prévision du lendemain |
 | `jour.csv` | Bilan provisoire de la journée en cours, mêmes colonnes |
 | `previsions/AAAA/MM/AAAA-MM-JJ_HH.csv` | Une prévision V1.1.1, nommée par son heure de départ (Paris) |
+| `previsions/pi/AAAA/MM/AAAA-MM-JJ.csv` | PI V1.1.1 : tous les départs d'une journée UTC (`depart`, « Z »), 25 quarts d'heure par départ |
 | `previsions/v1-5/AAAA/MM/` | Prévisions V1.1.6 (ancien nom : V1.5), avec la probabilité de pluie (`RainChance`) ; comparaison dans `previsions/comparaison-2027-01.json` |
 | `previsions/v1-6/AAAA/MM/` | Suite de la V1.1.6 (ancien nom : V1.6, puis V1.1.7) : risque de dépasser 0,1, 1 et 5 mm sur 24 h ; vérification dans `previsions/risques-24h.json` (`pages/risques.js`) |
 | `oper.json` | Version en oper, date de sa mise en service et versions en double ; affichées par `pages/oper.js`. À changer le jour d'une bascule |
@@ -114,7 +117,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi
 node --test tests/graphiques.test.js
 ```
 
