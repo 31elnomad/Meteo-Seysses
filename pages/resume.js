@@ -97,12 +97,12 @@ async function loadChain(folder, scenarioFolder) {
         try {
             const read = async name => parseCsv(await (await get(`previsions/${folder}/${name}`)).text()).map((row, i) => ({ ...row, i, t: local(row.heure) })), whole = await read(path), rows = whole.filter(row => row.t >= start && row.t < end);
             // ses 25 scénarios (scripts/membres_v117.py et membres_v121.py), s'ils sont déjà calculés
-            const { scenarios = {} } = await get(`previsions/${scenarioFolder}/${path.replace(".csv", ".json")}`).then(r => r.json()).catch(() => ({}));
+            const { scenarios = {}, largeur = null } = await get(`previsions/${scenarioFolder}/${path.replace(".csv", ".json")}`).then(r => r.json()).catch(() => ({}));
             const pick = name => scenarios[name] ? rows.map(row => scenarios[name][row.i]).filter(Boolean) : null;
             // heures passées : cette prévision, et celle d'il y a deux départs pour les heures d'avant, comme pour la V1.1.1
             const place = index.indexOf(path), older = place > 1 ? await read(index[place - 2]).catch(() => []) : [], byTime = new Map([...older, ...whole].map(row => [row.t, row]));
             const all = [...byTime.values()].filter(row => row.t >= before && row.t < end).sort((a, b) => a.t - b.t);
-            return { issue: local(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`), scenarios, all, rows, members: pick("Temperature"), rain: pick("Rain"), gust: pick("GustStrength"), direction: pick("WindAngle") };
+            return { issue: local(`${path.slice(8, 18)} ${path.slice(19, 21)}:00`), scenarios, width: largeur, all, rows, members: pick("Temperature"), rain: pick("Rain"), gust: pick("GustStrength"), direction: pick("WindAngle") };
         } catch { /* pas encore calculée */ }
     }
     return null;

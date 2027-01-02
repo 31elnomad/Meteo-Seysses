@@ -13,6 +13,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import dispersion  # noqa: E402
 import essai_v12 as essai  # noqa: E402
 import essai_v121 as v121  # noqa: E402
 import forecast as fc  # noqa: E402
@@ -72,6 +73,7 @@ def wanted():
     doses = json.loads(v132.DOSES.read_text())
     for name, table in (("dose", doses["jour"]), ("dosepi", doses["pi"]), ("large132", membres_v132.STRETCH), ("large133", membres_v133.STRETCH)):
         out.update({f"{name}.{column}.{k}": value for column, values in table.items() for k, value in enumerate(values)})
+    out.update({"largeur.arbres": dispersion.ROUNDS, "largeur.feuilles": dispersion.TREES["num_leaves"]})
     return out
 
 

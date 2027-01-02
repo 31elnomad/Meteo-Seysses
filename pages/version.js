@@ -32,7 +32,7 @@ function sheetOf(data) {
     if (data.hours) return { from: data.run, members: {}, rows: [...data.past, ...data.hours].map(h => ({ t: h.t, Temperature: h.temperature, Humidity: h.humidity, Pressure: h.pressure, WindStrength: h.wind, GustStrength: h.gust, Rain: h.rain, WindAngle: h.direction, cloud: h.cloud / 12.5, state: weather(h), day: h.day })) };
     const members = Object.fromEntries(Object.entries(data.scenarios).map(([name, hours]) => [name, data.rows.filter(row => hours[row.i]).map(row => ({ t: row.t, members: hours[row.i] }))]));
     const chances = new Map((members.Rain || []).map(cell => [cell.t, share(cell.members, atLeast(0.1))]));
-    return { from: data.issue, members, rows: (data.all || [...data.past, ...data.rows]).map(row => ({ ...row, cloud: row.CloudOctas, chance: known(row.RainChance) ? row.RainChance : chances.get(row.t), state: row.temps ? ownState(row.temps) : null, day: sunUp(row.t + HOUR / 2) })) };
+    return { from: data.issue, members, width: data.width, rows: (data.all || [...data.past, ...data.rows]).map(row => ({ ...row, cloud: row.CloudOctas, chance: known(row.RainChance) ? row.RainChance : chances.get(row.t), state: row.temps ? ownState(row.temps) : null, day: sunUp(row.t + HOUR / 2) })) };
 }
 
 // Quatre chiffres clés, avec la fourchette qui contient 8 scénarios sur 10
@@ -94,7 +94,7 @@ function chart(title, { fan = [], lines = [], bars = [], floor, most, digits = 0
     return card;
 }
 
-function charts({ rows, members }, seen) {
+function charts({ rows, members, width }, seen) {
     const measured = seen ? [...seen.hours.values()].filter(hour => hour.t >= before) : [];
     const mine = name => ({ points: rows.map(row => [row.t, row[name]]), color: SHEET.color, name: "prévu" }), real = name => ({ points: (seen ? seen.five : []).map(row => [row.t, row[name]]), color: SEEN, name: "observé" }), fan = name => members[name] || [];
     const list = [chart("Température (°C)", { fan: fan("Temperature"), lines: [mine("Temperature"), real("Temperature")], digits: 1 }),
@@ -107,6 +107,11 @@ function charts({ rows, members }, seen) {
     byId("charts").replaceChildren(...list.filter(Boolean));
     byId("legend").replaceChildren(...[["Prévu", SHEET.color], ["Observé", SEEN]].map(([text, color]) => { const item = el("span", text); item.style.setProperty("--c", color); return item; }));
     byId("fan-note").hidden = !Object.keys(members).length;
+    // V1.3.3 : incertitude du jour, par rapport aux 60 derniers jours (scripts/dispersion.py)
+    const names = { Humidity: "humidité", Pressure: "pression", WindStrength: "vent", GustStrength: "rafales" };
+    const said = Object.entries(width || {}).map(([name, ratio]) => { const gap = Math.round(100 * (ratio - 1)); return `${names[name]} ${Math.abs(gap) < 10 ? "comme d'habitude" : `${gap > 0 ? "+" : "−"}${Math.abs(gap)} %`}`; });
+    byId("width-note").hidden = !said.length;
+    byId("width-note").textContent = `Incertitude de cette prévision, face aux 60 derniers jours : ${said.join(", ")}.`;
 }
 
 async function show() {
