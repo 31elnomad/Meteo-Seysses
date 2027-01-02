@@ -61,7 +61,7 @@
   <main>
     <p class="subpages"><a href="./scores-v1-1.html">Oper</a><a href="./comparaison.html" aria-current="page">Double</a><a href="./essai-v1-2.html">Essais</a></p>
     <h1>Double : V1.1.6 et V1.2.2</h1>
-    <p class="note">Deux chaînes tournent en double de l'oper (V1.1.1), avec les mêmes relevés : la V1.1.6 et la V1.2.2. Toutes sont jugées sur les mêmes heures. Du 1er janvier 2027 à 0 h au 31 janvier à 21 h ; le 1er février, la meilleure passe en oper.</p>
+    <p class="note">Deux chaînes tournent en double de l'oper (V1.1.1), avec les mêmes relevés : la V1.1.6 et la V1.2.2. Toutes sont jugées sur les mêmes heures. Du 1er janvier 2027 à 0 h au 31 janvier à 18 h ; le 1er février, la meilleure passe en oper.</p>
     <div class="bar" role="img" aria-label="Avancement du mois"><span id="progress" style="width:0"></span></div>
     <p id="status" class="note" role="status">Chargement…</p>
     <div id="verdict"></div>
@@ -94,6 +94,13 @@
       <div class="wrap"><table id="members-rates"></table></div>
       <p id="members-note" class="note"></p>
     </section>
+    <section id="pi" hidden>
+      <h2>Prévision immédiate (6 h)</h2>
+      <p class="note">Erreur (RMSE) des PI de chaque version : un départ par heure, un pas de 15 min. En vert : la meilleure. « Rien ne change » garde la dernière valeur observée.</p>
+      <div id="pi-choice" class="choice"></div>
+      <div id="pi-tables"></div>
+      <p id="pi-note" class="note"></p>
+    </section>
     <h2>Minimum, maximum et pluie sur 24 h</h2>
     <p id="extremes-note" class="note"></p>
     <div class="wrap"><table id="extremes"></table></div>
@@ -109,6 +116,7 @@
   <script src="./comparaison.js?v=10"></script>
   <script src="./risques.js?v=6"></script>
   <script src="./membres.js?v=6"></script>
+  <script src="./pi-double.js?v=1"></script>
   <script src="./agrandir.js?v=1"></script>
   <script src="./lexique.js?v=1"></script>
 </body>

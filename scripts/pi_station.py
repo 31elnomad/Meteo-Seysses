@@ -118,9 +118,9 @@ def predict(models, features, issues):
     return out
 
 
-def path_of(issue):
-    """Fichier de la journée (UTC) d'un départ."""
-    return OUT / f"{issue:%Y}" / f"{issue:%m}" / f"{issue:%Y-%m-%d}.csv"
+def path_of(issue, folder=""):
+    """Fichier de la journée (UTC) d'un départ ; `folder` : dossier d'une chaîne en double (scripts/pi_doubles.py)."""
+    return OUT / folder / f"{issue:%Y}" / f"{issue:%m}" / f"{issue:%Y-%m-%d}.csv"
 
 
 def name_of(issue):
@@ -128,11 +128,20 @@ def name_of(issue):
     return f"{issue:%Y-%m-%d %H}Z"
 
 
+def ready(table, features, issue):
+    """Les relevés du départ sont-ils tous là, dernier quart d'heure complet compris ?"""
+    return not (issue >= table.index[-1] or features.reindex([issue]).isna().any(axis=None) or table.loc[[issue], ["T", "P", "W"]].isna().any(axis=None))
+
+
 def forecast(table, features, issue, now):
     """Les 25 lignes d'un départ, ou None si des relevés manquent."""
-    if issue >= table.index[-1] or features.reindex([issue]).isna().any(axis=None) or table.loc[[issue], ["T", "P", "W"]].isna().any(axis=None):
+    if not ready(table, features, issue):
         return None
-    found = predict(learn(table, features, issue), features, pd.DatetimeIndex([issue]))
+    return lines_of(table, features, issue, predict(learn(table, features, issue), features, pd.DatetimeIndex([issue])), now)
+
+
+def lines_of(table, features, issue, found, now):
+    """Met une prévision au format des fichiers. found : {paramètre : 1 x 24 quarts d'heure} ; la 1re ligne est observée."""
     first = table.loc[issue].fillna(features.loc[issue, LEVELS]).fillna(0)
     values = {key: np.concatenate([[first[key]], found[key][0]]) for key in TARGETS}
     times = pd.date_range(issue, periods=STEPS + 1, freq=STEP)
@@ -144,18 +153,18 @@ def forecast(table, features, issue, now):
     return out
 
 
-def save(out, issue):
+def save(out, issue, folder=""):
     """Ajoute un départ au fichier de sa journée."""
-    path = path_of(issue)
+    path = path_of(issue, folder)
     path.parent.mkdir(parents=True, exist_ok=True)
     known = [pd.read_csv(path)] if path.exists() else []
     pd.concat([*known, out]).sort_values("depart", kind="stable").to_csv(path, index=False)
 
 
-def missing(now, since=None):
+def missing(now, since=None, folder=""):
     """Départs qui n'ont pas encore de prévision : ceux des dernières 24 h, ou depuis une date."""
     issues = pd.date_range(since or now.floor("h") - pd.Timedelta(hours=CATCH_UP), now.floor("h"), freq="h")
-    done = {name for path in {path_of(issue) for issue in issues} if path.exists() for name in pd.read_csv(path)["depart"]}
+    done = {name for path in {path_of(issue, folder) for issue in issues} if path.exists() for name in pd.read_csv(path)["depart"]}
     return [issue for issue in issues if name_of(issue) not in done]
 
 

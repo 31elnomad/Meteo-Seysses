@@ -28,8 +28,10 @@ jobs:
       - name: Le départ de l'heure est-il déjà calculé ?
         id: check
         run: |
-          F="data/previsions/pi/$(date -u '+%Y/%m/%Y-%m-%d').csv"
-          if grep -qs "^$(date -u '+%Y-%m-%d %H')Z," "$F"; then echo "déjà calculé"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+          for CHAIN in "" v1-1-6/ v1-2-2/; do
+            F="data/previsions/pi/$CHAIN$(date -u '+%Y/%m/%Y-%m-%d').csv"
+            grep -qs "^$(date -u '+%Y-%m-%d %H')Z," "$F" || { echo "run=true" >> "$GITHUB_OUTPUT"; break; }
+          done
       - uses: actions/setup-python@v6
         if: steps.check.outputs.run == 'true'
         with:
@@ -39,7 +41,7 @@ jobs:
         run: pip install -q -r requirements.txt
       - if: steps.check.outputs.run == 'true'
         run: python scripts/pi_station.py
-      - name: Enregistrer dans le dépôt
+      - name: Enregistrer la PI V1.1.1 dans le dépôt
         if: steps.check.outputs.run == 'true'
         run: |
           [ -d data/previsions/pi ] || exit 0
@@ -48,5 +50,24 @@ jobs:
           git add data/previsions/pi
           git diff --cached --quiet && echo "rien de nouveau" && exit 0
           git commit -m "PI V1.1.1 du $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M') (heure de Paris)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+
+      # les deux chaînes en double, après l'oper : un échec ici ne la bloque pas
+      - name: Calculer les PI V1.1.6 et V1.2.2
+        if: steps.check.outputs.run == 'true'
+        run: |
+          pip install -q lightgbm
+          python scripts/pi_doubles.py
+
+      - name: Enregistrer les PI en double dans le dépôt
+        if: steps.check.outputs.run == 'true'
+        run: |
+          [ -d data/previsions/pi ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/previsions/pi
+          git diff --cached --quiet && echo "rien de nouveau" && exit 0
+          git commit -m "PI V1.1.6 et V1.2.2 du $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M') (heure de Paris)"
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
           exit 1

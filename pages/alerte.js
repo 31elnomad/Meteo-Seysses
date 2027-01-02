@@ -48,17 +48,17 @@
         }
         return 0;
     };
-    // Heure du dernier départ de notre PI ; un fichier par journée UTC
-    const ownNowcast = async () => {
+    // Heure du dernier départ d'une de nos PI ; un fichier par journée UTC
+    const ownNowcast = folder => async () => {
         for (const back of [0, 24]) { // juste après minuit, le fichier du jour n'existe pas encore
             const day = new Date(Date.now() - back * HOUR).toISOString().slice(0, 10);
-            try { const name = last((await (await get(`previsions/pi/${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`)).text()).trim().split(/\r?\n/)); return Date.parse(`${name.slice(0, 10)}T${name.slice(11, 13)}:00:00Z`); } catch { /* veille */ }
+            try { const name = last((await (await get(`previsions/pi/${folder}${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`)).text()).trim().split(/\r?\n/)); return Date.parse(`${name.slice(0, 10)}T${name.slice(11, 13)}:00:00Z`); } catch { /* veille */ }
         }
         return 0;
     };
     // âge à partir duquel le retard n'est plus normal (h) : délai de publication + intervalle + marge
     const SOURCES = [["Station", station, 1, "dernier relevé"], ["V1.1.1", own, 7.5, "dernière prévision"], ["AROME", model("arome"), 13, "dernier réseau"],
-        ["ARPEGE", model("arpege"), 18, "dernier réseau"], ["PE-AROME", ensemble, 17, "dernier réseau"], ["AROME-PI", nowcast, 5, "dernier réseau"], ["PI V1.1.1", ownNowcast, 4, "dernier départ"]];
+        ["ARPEGE", model("arpege"), 18, "dernier réseau"], ["PE-AROME", ensemble, 17, "dernier réseau"], ["AROME-PI", nowcast, 5, "dernier réseau"], ["PI V1.1.1", ownNowcast(""), 4, "dernier départ"], ["PI V1.1.6", ownNowcast("v1-1-6/"), 4, "dernier départ"], ["PI V1.2.2", ownNowcast("v1-2-2/"), 4, "dernier départ"]];
 
     // Âge d'une donnée en clair : « il y a 1 h 35 » ou « il y a 3 jours »
     const age = time => { const hours = (Date.now() - time) / HOUR; return hours < 48 ? `il y a ${Math.floor(hours)} h${hours < 5 ? ` ${String(Math.floor(hours % 1 * 60)).padStart(2, "0")}` : ""}` : `il y a ${Math.floor(hours / 24)} jours`; };
