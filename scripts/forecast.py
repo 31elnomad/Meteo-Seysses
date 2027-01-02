@@ -635,19 +635,35 @@ def compare_models(allf, nwp, hourly, running=()):
 def write_model_matrices(emissions):
     """Prévisions AROME et ARPEGE pour les matrices : data/previsions/matrices/<modèle>/AAAA-MM.json."""
     for name, table in load_nwp(emissions).items():
-        folder = OUT / "matrices" / name
-        folder.mkdir(parents=True, exist_ok=True)
-        months = []
-        for month, group in table.groupby(table["emission"].dt.strftime("%Y-%m")):
-            runs = list(group.groupby("emission"))
-            text = json.dumps({"emissions": [e.strftime("%Y-%m-%d %H") for e, _ in runs],
-                               "prevu": {c: [[int(v) if c == WIND_ANGLE else round(float(v), 1) for v in g[c]] for _, g in runs] for c in SCORED}},
-                              separators=(",", ":"))
-            path = folder / f"{month}.json"
-            if not path.exists() or path.read_text() != text:
-                path.write_text(text)
-            months.append(month)
-        (folder / "index.json").write_text(json.dumps(months))
+        write_source_matrices(name, table)
+
+
+def write_source_matrices(name, table):
+    """Un fichier par mois d'émission, et la liste des mois : data/previsions/matrices/<name>/."""
+    folder = OUT / "matrices" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    for month, group in table.groupby(table["emission"].dt.strftime("%Y-%m")):
+        runs = [(e, g) for e, g in group.groupby("emission") if len(g) == POINTS]
+        if not runs:
+            continue
+        text = json.dumps({"emissions": [e.strftime("%Y-%m-%d %H") for e, _ in runs],
+                           "prevu": {c: [[None if np.isnan(v) else int(v) if c == WIND_ANGLE else round(float(v), 1) for v in g[c]] for _, g in runs] for c in SCORED}},
+                          separators=(",", ":"))
+        path = folder / f"{month}.json"
+        if not path.exists() or path.read_text() != text:
+            path.write_text(text)
+    (folder / "index.json").write_text(json.dumps(sorted(path.stem for path in folder.glob("[0-9]*.json"))))
+
+
+def write_chain_matrices(name, folder, replay=None):
+    """Prévisions d'une chaîne en double, pour la page Jour par jour. `replay` : son rejeu de 2026, rangé une seule fois."""
+    frames = [pd.read_csv(path) for path in sorted(folder.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.csv"))]
+    if replay is not None and replay.exists() and not (OUT / "matrices" / name / "2026-12.json").exists():
+        frames.append(pd.read_csv(replay))
+    if frames:
+        table = pd.concat([frame[["emission", "echeance", *SCORED]] for frame in frames], ignore_index=True)
+        table["emission"] = pd.to_datetime(table["emission"])
+        write_source_matrices(name, table[table["emission"].dt.hour % 6 == 0].sort_values(["emission", "echeance"]))
 
 
 def season_name(moment):
