@@ -14,6 +14,7 @@ import forecast as fc  # noqa: E402
 import forecast_v121 as v121  # noqa: E402
 import forecast_v131 as v131  # noqa: E402
 import forecast_v132 as v132  # noqa: E402
+import membres_v132  # noqa: E402
 import pi_station as pi  # noqa: E402
 import pi_v132  # noqa: E402
 
@@ -61,6 +62,16 @@ class V132(unittest.TestCase):
             v132.run(issue + pd.Timedelta(minutes=10))
             self.assertEqual(pd.read_csv(root / "new-02_06.csv")["Temperature"].iloc[3], 21)
             self.assertEqual(len(json.loads((root / "derniere.json").read_text())["lignes"]), 25)
+
+    def test_stretch(self):
+        draw = np.random.default_rng(0)
+        before = {"Temperature": draw.normal(5, 2, (25, 25)), "WindStrength": draw.uniform(0, 3, (25, 25)), "GustStrength": draw.uniform(0, 4, (25, 25)), "Humidity": draw.uniform(50, 90, (25, 25))}
+        after = membres_v132.stretch({name: values.copy() for name, values in before.items()})
+        np.testing.assert_allclose(after["Temperature"].mean(axis=1), before["Temperature"].mean(axis=1))
+        np.testing.assert_allclose((after["Temperature"].std(axis=1) / before["Temperature"].std(axis=1))[[0, 24]], [1.10, 1.15])
+        np.testing.assert_array_equal(after["Humidity"], before["Humidity"])
+        self.assertTrue((after["WindStrength"] >= 0).all() and (after["GustStrength"] >= after["WindStrength"]).all())
+        self.assertEqual(membres_v132.stretch({}), {})
 
     def test_pi_keeps_observed_row(self):
         tables = [table(value).drop(columns="emission").assign(depart="2027-01-02 08Z") for value in (10, 20, 12)]

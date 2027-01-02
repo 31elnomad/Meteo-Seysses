@@ -147,7 +147,7 @@ function showMemberScores(data) {
     const labels = { v11: "V1.1.1", v116: "V1.1.6", v121: "V1.2.2", v131: "V1.3.1", ...NEW }, names = Object.keys(labels), rows = [...Object.entries({ ...VARIABLES, WindAngle: "Direction (°)", RainTotal: "Pluie sur 24 h (mm)" }).map(([key, name]) => [name, data.erreur[key], key === "Rain" ? 3 : 2]),
         ["Risque de 0,1 mm sur 24 h", data.risques.pluie01, 3], ["Risque de 1 mm", data.risques.pluie1, 3], ["Risque de 5 mm", data.risques.pluie5, 3]];
     fill(document.getElementById("member-errors"), ["", ...names.map(name => labels[name])], rows.map(([name, scores, digits]) => [name, ...names.map(key => cell("td", french(scores[key], digits), scores[key] === Math.min(...names.map(other => scores[other]))))]));
-    document.getElementById("member-spread").textContent = `La fourchette « 8 cas sur 10 » devrait contenir 80 % des observations. Elle en contient ${data.erreur.Temperature.dans} % pour la température${data.nuages ? ` et ${data.nuages.dans} % pour les nuages` : ""} : les scénarios sont un peu trop serrés.`;
+    document.getElementById("member-spread").textContent = `La fourchette « 8 cas sur 10 » devrait contenir 80 % des observations. Elle en contient ${data.erreur.Temperature.dans} % pour la température${data.nuages ? ` et ${data.nuages.dans} % pour les nuages` : `, ${data.erreur.Pressure.dans} % pour la pression et ${data.erreur.WindStrength.dans} % pour le vent`}.${data.erreur.Temperature.dans < 78 ? " En dessous, les scénarios sont un peu trop serrés." : ""}`;
     document.getElementById("member-scores").hidden = false;
 }
 
