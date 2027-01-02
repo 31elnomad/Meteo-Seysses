@@ -4,7 +4,10 @@ permissions: { contents: read }
 jobs:
   calcul:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { quoi: [0, 1, 2, 3, 4, 5] } }
     steps:
       - uses: actions/checkout@v5
-      - run: python sonde.py
+      - run: pip install -q rasterio pandas && mkdir -p sortie && python -u radar.py ${{ matrix.quoi }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "radar-${{ matrix.quoi }}", path: sortie, retention-days: 30 }
