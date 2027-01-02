@@ -51,7 +51,7 @@ const DEMOS = {
                 const slope = a / 100, constant = b / 10, x = v => 36 + 310 * (v + 5) / 32, y = v => 176 - 154 * (v + 2) / 42, error = lineError(points, slope, constant);
                 const clip = `<clipPath id="cadre"><rect x="36" y="22" width="310" height="154"/></clipPath>`;
                 return [`<svg viewBox="0 0 360 210" role="img" aria-label="Température à 6 h et à midi, avec la droite choisie">${clip}<g stroke="${GRID}">${[0, 10, 20, 30, 40].map(t => `<line x1="36" x2="346" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g><g font-size="12" fill="#b7c0ca"><text x="4" y="13">°C à midi</text>${[0, 10, 20, 30, 40].map(t => `<text x="30" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join("")}${[0, 10, 20].map(t => `<text x="${x(t)}" y="192" text-anchor="middle">${t}</text>`).join("")}<text x="190" y="207" text-anchor="middle">°C à 6 h</text></g><g clip-path="url(#cadre)"><g stroke="#56606e">${points.map(([u, v]) => `<line x1="${x(u)}" x2="${x(u)}" y1="${y(v)}" y2="${y(constant + slope * u)}"/>`).join("")}</g><g fill="${BLUE}">${points.map(([u, v]) => `<circle cx="${x(u)}" cy="${y(v)}" r="3"/>`).join("")}</g><line x1="${x(-5)}" y1="${y(constant - 5 * slope)}" x2="${x(27)}" y2="${y(constant + 27 * slope)}" stroke="${NEW}" stroke-width="2.5"/></g></svg>`,
-                    error < best + 0.05 ? `Erreur : ${number(error)} °C. C'est la meilleure droite possible, à très peu près.` : `Erreur (RMSE) : ${number(error)} °C. Peux-tu descendre vers ${number(best)} ?`];
+                    error < best + 0.05 ? `Erreur : ${number(error)} °C. C'est la meilleure droite possible, à très peu près.` : `Erreur (RMSE) : ${number(error)} °C. La meilleure droite fait ${number(best)}.`];
             },
         };
     },
