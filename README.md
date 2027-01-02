@@ -20,6 +20,7 @@ Projet personnel, amélioré petit à petit. Pour un danger météo, seule la [v
 | Prévision, détail | Tous les modèles, variable par variable | `pages/prevision.html`, `prevision-horaire.js`, `prevision.js` |
 | Scores | Erreurs des prévisions passées | `pages/scores-v1-1.html`, `scores.js`, `matrices.js` |
 | Méthode | Tout ce qui est calculé, expliqué | `pages/methode.html`, `methode.js` |
+| Méthode, réglages | Tous les réglages des versions (réseaux, arbres, pénalités, dosages), comparés au code par `tests/test_reglages.py` | `pages/reglages.html` |
 | Méthode, cours | Douze cours sur le code, les algorithmes, l'IA et la vérification, avec des essais à manipuler | `pages/cours.html`, `cours.js`, `scripts/cours.py` |
 
 Communs aux pages : `pages/heure.js` (tout est à l'heure de Paris, quel que soit l'appareil) et `pages/alerte.js` (bandeaux « Données en retard », « Capteur à vérifier » et « Record battu »). `pages/agrandir.js` ajoute le bouton qui met un graphique en plein écran.
@@ -147,7 +148,7 @@ pip install -r requirements.txt
 python -m http.server
 
 # lancer les tests
-python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi tests.test_pi_doubles tests.test_stations tests.test_metar tests.test_v131 tests.test_pi_v131 tests.test_membres_v131 tests.test_v132 tests.test_v133
+python -m unittest tests.test_netatmo tests.test_controle tests.test_bilans tests.test_scores tests.test_vigilance tests.test_essai tests.test_v15 tests.test_v16 tests.test_v122 tests.test_poids tests.test_membres tests.test_v121 tests.test_pi tests.test_pi_doubles tests.test_stations tests.test_metar tests.test_v131 tests.test_pi_v131 tests.test_membres_v131 tests.test_v132 tests.test_reglages tests.test_v133
 node --test tests/graphiques.test.js tests/essai-v1-3.test.js tests/cours.test.js
 ```
 

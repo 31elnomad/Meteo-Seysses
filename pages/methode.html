@@ -57,6 +57,10 @@
     #trouves a { display: block; padding: 10px 12px; border-bottom: 1px solid #3b4652; text-decoration: none; }
     #trouves small { display: block; }
     main { margin-top: 20px; }
+    .schema { margin: 18px 0; }
+    .schema svg { display: block; width: 100%; max-width: 480px; height: auto; margin: 0 auto; background: #20262d; border: 1px solid #3b4652; border-radius: 8px; }
+    .schema figcaption { max-width: 480px; margin: 6px auto 0; font-size: 14px; color: #9fb0c0; text-align: center; }
+    .puce::before { content: ""; display: inline-block; width: 11px; height: 11px; margin: 0 5px 0 8px; background: var(--c); }
     @media (max-width: 480px) { nav { gap: 2px; padding: 10px 6px; } nav a { padding: 10px 8px; font-size: 14px; } }
   </style>
 </head>
@@ -69,7 +73,7 @@
     <a href="./methode.html" aria-current="page">Méthode</a>
   </nav>
   <main>
-    <p class="tabs"><a href="./methode.html" aria-current="page">Méthode</a><a href="./cours.html">Cours</a></p>
+    <p class="tabs"><a href="./methode.html" aria-current="page">Méthode</a><a href="./cours.html">Cours</a><a href="./reglages.html">Réglages</a></p>
     <h1>Méthode</h1>
     <p>Toutes les 6 heures, ce site calcule sa propre prévision pour Seysses, sur 24 h. Elle ne vient pas de Météo-France : elle est apprise dans les relevés de la station, depuis juin 2023. Les modèles de Météo-France sont affichés à côté, pour comparer, et n'entrent pas dans mes calculs.</p>
     <h2 id="essentiel">L'essentiel</h2>
@@ -81,6 +85,7 @@
       <li><strong>Vérifier.</strong> Chaque prévision est comparée à ce qui a été mesuré ensuite.</li>
     </ol>
     <h3>Les versions qui tournent</h3>
+    <figure class="schema"><svg viewBox="0 0 360 330" role="img" aria-label="Comment les versions descendent les unes des autres"><defs><marker id="f17" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#9fb0c0"/></marker></defs><rect x="105" y="6" width="150" height="40" rx="6" fill="#8a4b0e" stroke="#56606e"/><text x="180.0" y="22.5" text-anchor="middle" font-size="12" fill="#fff" font-weight='600'>V1.1.1</text><text x="180.0" y="37.5" text-anchor="middle" font-size="11" fill="#cbd5df">régression, station</text><path d="M140 46 L85 74" fill="none" stroke="#9fb0c0" stroke-width="1.8" marker-end='url(#f17)'/><path d="M220 46 L275 74" fill="none" stroke="#9fb0c0" stroke-width="1.8" marker-end='url(#f17)'/><rect x="10" y="76" width="150" height="40" rx="6" fill="#8a2b2b" stroke="#56606e"/><text x="85.0" y="92.5" text-anchor="middle" font-size="12" fill="#fff" font-weight='600'>V1.1.6</text><text x="85.0" y="107.5" text-anchor="middle" font-size="11" fill="#cbd5df">soleil, saison, départ</text><rect x="200" y="76" width="150" height="40" rx="6" fill="#0c6570" stroke="#56606e"/><text x="275.0" y="92.5" text-anchor="middle" font-size="12" fill="#fff" font-weight='600'>V1.3.1</text><text x="275.0" y="107.5" text-anchor="middle" font-size="11" fill="#cbd5df">+ 30 aérodromes</text><line x1="85" y1="116" x2="85" y2="144" stroke="#9fb0c0" stroke-width="1.8" marker-end="url(#f17)"/><rect x="10" y="146" width="150" height="40" rx="6" fill="#55701a" stroke="#56606e"/><text x="85.0" y="162.5" text-anchor="middle" font-size="12" fill="#fff" font-weight='600'>V1.2.2</text><text x="85.0" y="177.5" text-anchor="middle" font-size="11" fill="#cbd5df">+ arbre et réseaux</text><path d="M130 186 L160 216" fill="none" stroke="#9fb0c0" stroke-width="1.8" marker-end='url(#f17)'/><path d="M275 116 L275 180 L236 216" fill="none" stroke="#9fb0c0" stroke-width="1.8" marker-end='url(#f17)'/><rect x="105" y="218" width="150" height="40" rx="6" fill="#2f3842" stroke="#56606e"/><text x="180.0" y="234.5" text-anchor="middle" font-size="12" fill="#fff" font-weight='600'>V1.3.2</text><text x="180.0" y="249.5" text-anchor="middle" font-size="11" fill="#cbd5df">les deux, dosées</text><path d="M50 186 L50 302 L63 302" fill="none" stroke="#9fb0c0" stroke-width="1.8" marker-end='url(#f17)'/><path d="M325 116 L325 302 L298 302" fill="none" stroke="#9fb0c0" stroke-width="1.8" marker-end='url(#f17)'/><rect x="65" y="282" width="232" height="40" rx="6" fill="#2f3842" stroke="#56606e"/><text x="181.0" y="298.5" text-anchor="middle" font-size="12" fill="#fff" font-weight='600'>V1.3.3</text><text x="181.0" y="313.5" text-anchor="middle" font-size="11" fill="#cbd5df">3 méthodes + METAR + 17 stations</text></svg><figcaption>Chaque flèche ajoute une idée. La V1.1.1 est la prévision du site.</figcaption></figure>
     <table class="fiche">
       <tr><th style="color:#ff8c1a"><a href="#v1-1-1">V1.1.1</a></th><td><strong>La prévision du site.</strong> Une somme pondérée des relevés de la station</td></tr>
       <tr><th style="color:#ff5252"><a href="#v1-1-6">V1.1.6</a></th><td>En double. Tient compte du soleil, de la saison et de l'heure de départ ; pluie en deux étapes</td></tr>
@@ -91,6 +96,7 @@
     </table>
     <p>Les versions en double sont comparées à la V1.1.1 pendant tout janvier 2027 : <a href="./comparaison.html">résultats</a>. Elles existent aussi en <a href="#pi-station">prévision immédiate</a>, sur 6 h.</p>
     <p class="vers-cours"><a href="./cours.html"><strong>Comprendre de zéro</strong><span>Douze cours courts, avec des essais à manipuler et du code</span></a></p>
+    <p class="vers-cours"><a href="./reglages.html"><strong>Tous les réglages</strong><span>Couches et neurones, nombre d'arbres, pénalités, et pour quels paramètres</span></a></p>
     <h2 id="detail">Tout le détail</h2>
     <p><label for="chercher">Chercher dans la page</label><input id="chercher" type="search" placeholder="rafales, CRPS, AROME…" autocomplete="off"></p>
     <div id="trouves" role="status"></div>
@@ -143,10 +149,10 @@
       <tr><th>V1.1.4</th><td>84</td><td>toutes les heures</td><td>ridge</td></tr>
       <tr><th>V1.1.5</th><td>84</td><td>les heures de départ voisines (environ 3 800)</td><td>ridge</td></tr>
       <tr><th>V1.1.6, pluie</th><td>84</td><td>toutes les heures, puis les heures de pluie (environ 2 700)</td><td>logistique, puis ridge</td></tr>
-      <tr><th>V1.2.2</th><td>80 à 200</td><td>toutes les heures</td><td>moyenne : V1.1.6, arbre boosté, réseau de neurones</td></tr>
+      <tr><th>V1.2.2</th><td>79 (arbre), 246 (réseau)</td><td>toutes les heures</td><td>moyenne : V1.1.6, arbre boosté, réseau de neurones</td></tr>
       <tr><th>V1.2.2, pluie sur 24 h</th><td>28</td><td>les totaux de 24 h du passé (environ 30 000)</td><td>logistique, puis moyenne par cas</td></tr>
       <tr><th>V1.1.6, risque</th><td>28</td><td>les totaux de 24 h du passé (environ 30 000)</td><td>logistique</td></tr>
-      <tr><th>V1.3.1</th><td>22, et celles des METAR</td><td>toutes les heures</td><td>ridge, avec une pénalité plus forte pour les METAR ; logistique pour la pluie et le temps</td></tr>
+      <tr><th>V1.3.1</th><td>22, et celles des METAR</td><td>toutes les heures</td><td>ridge, avec une pénalité plus forte pour les METAR</td></tr>
       <tr><th>V1.3.2</th><td>celles de la V1.2.2 et de la V1.3.1</td><td>dosage réglé sur 2026</td><td>V1.2.2 + part de l'apport des METAR</td></tr>
     </table></div>
     <p>Chaque version est détaillée ci-dessous : touche son nom pour l'ouvrir.</p>
@@ -323,7 +329,7 @@
     </table>
     <h3>Les deux nouvelles méthodes</h3>
     <ol>
-      <li><strong>L'arbre boosté.</strong> Un arbre de décision pose des questions simples : « la pression baisse-t-elle de plus de 2 hPa ? », « est-il plus de 14 h ? ». On en fait 300, l'un après l'autre, et chacun corrige ce que les précédents ont raté. Il reçoit 80 variables : valeurs du moment, évolutions de 1 à 48 h, point de rosée, moyennes et extrêmes de la veille, pluie récente, soleil, et la valeur à la même heure les trois derniers jours.</li>
+      <li><strong>L'arbre boosté.</strong> Un arbre de décision pose des questions simples : « la pression baisse-t-elle de plus de 2 hPa ? », « est-il plus de 14 h ? ». On en fait 300, l'un après l'autre, et chacun corrige ce que les précédents ont raté. Il reçoit 79 variables : valeurs du moment, évolutions de 1 à 48 h, point de rosée, moyennes et extrêmes de la veille, pluie récente, soleil, et la valeur à la même heure les trois derniers jours.</li>
       <li><strong>Le réseau de neurones.</strong> Il lit les 72 dernières heures et donne d'un coup les 25 échéances des cinq variables. Il est petit : deux couches de 256 neurones. Comme chaque apprentissage part du hasard, on en fait 8 et on prend leur moyenne.</li>
     </ol>
     <h3>Le choix pour chaque paramètre</h3>
@@ -340,6 +346,7 @@
     <h3>Résultat et limites</h3>
     <p>Sur 2026, face à la V1.1.6, l'erreur baisse de 3 % pour la température, 4 % pour l'humidité, la pression et la direction, 5 % pour les rafales et 11 % pour le vent. De juillet à décembre, période qui n'a pas servi aux réglages principaux : 4 % pour la température, 5 à 6 % pour l'humidité, la pression et la direction, 8 % pour les rafales et 15 % pour le vent. L'erreur du risque de pluie baisse de 14 % la première heure et de 8 % la deuxième ; au-delà, les relevés par 10 minutes n'apportent rien de sûr. Détail : page <a href="./essai-v1-2.html#v1-2-2">Essais</a>.</p>
     <p><strong>Les limites.</strong> L'arbre et le réseau, pris seuls, ne font pas mieux que la V1.1.6 en température : c'est la moyenne qui gagne. Le gain sur le vent vient sans doute en partie de l'adaptation aux changements de l'anémomètre. Le gel reste mal prévu : les jours où il gèle, le minimum est annoncé environ 3 °C trop haut, comme avec les autres versions. La règle des fortes chaleurs a été ajoutée après avoir vu toute l'année 2026 : son effet reste à confirmer. Pour la quantité de pluie, l'arbre a été essayé sans gain net : il prévoit de la pluie trop souvent.</p>
+    <p>Nombre de couches, d'arbres et autres valeurs : <a href="./reglages.html">Réglages</a>.</p>
     </details>
     <details id="v1-2-2-pluie" class="version"><summary>V1.2.2, suite : la quantité de pluie à partir des risques</summary>
     <p><strong>En bref.</strong> La V1.2.2 calcule d'abord le total de pluie sur 24 h, puis le répartit entre les heures.</p>
@@ -930,9 +937,11 @@
     <ul>
       <li>V1.3.3, à l'essai : les trois méthodes de la V1.2.2, réapprises avec les METAR et 17 stations Météo-France, avec prévision immédiate et 25 scénarios (<a href="./essai-v1-3.html?version=v133">page</a>)</li>
 
+      <li><strong>Réglages</strong> : une page avec la taille des réseaux, les arbres, les pénalités et les dosages, et pour quels paramètres (<a href="./reglages.html">page Réglages</a>). Des schémas dans les cours.</li>
       <li><strong>Cours</strong> : douze cours courts sur le code, les algorithmes, l'IA et la vérification, avec des essais à manipuler (<a href="./cours.html">page Cours</a>).</li>
       <li><strong>Méthode</strong> : l'essentiel en haut, le détail en huit parties à ouvrir, et une recherche.</li>
-      <li><strong>V1.3.2</strong> : ses 25 scénarios sont un peu plus larges.</li>      <li>Données : 17 stations Météo-France à moins de 50 km sont enregistrées toutes les 6 minutes ; la V1.3.3 les utilise</li>
+      <li><strong>V1.3.2</strong> : ses 25 scénarios sont un peu plus larges.</li>
+      <li>Données : 17 stations Météo-France à moins de 50 km sont enregistrées toutes les 6 minutes ; la V1.3.3 les utilise</li>
       <li>Scores : page <a href="./jours.html">Jour par jour</a>, le prévu et l'observé de chaque journée et de chaque mois, pour les trois versions, AROME et ARPEGE</li>
       <li>Prévisions de 3, 9, 15 et 21 h supprimées, et scores recalculés sur les départs de 0, 6, 12 et 18 h. Les essais sur 2026 rejouée gardent leurs 8 départs par jour</li>
       <li>Prévisions sur 24 h à 0, 6, 12 et 18 h, au lieu de toutes les 3 h ; entre deux départs, les prévisions immédiates prennent le relais</li>
