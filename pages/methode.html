@@ -16,6 +16,7 @@
     p, li { color: #cbd5df; }
     code { background: #252b33; padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
     pre { background: #252b33; padding: 12px 16px; border-radius: 8px; overflow-x: auto; }
+    pre:has(code) { white-space: pre; line-height: 1.5; } pre code { background: none; padding: 0; font-size: 13px; } @media (max-width: 480px) { pre:has(code) { padding: 12px 10px; } pre code { font-size: 12.5px; } }
     table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
     th, td { border: 1px solid #3b4652; padding: 6px 10px; text-align: left; }
     th { background: #252b33; }
@@ -579,6 +580,155 @@
 
     </details>
 
+    <details class="partie"><summary><strong>Les algorithmes d'apprentissage</strong><span>Comment chaque modèle apprend, pas à pas, avec le code</span></summary>
+    <h2 id="apprentissage">Comment les modèles apprennent</h2>
+    <p>Aucune règle météo n'est écrite à la main. L'ordinateur reçoit des situations passées et ce qui a suivi, puis il cherche ce qui se trompe le moins. Trois algorithmes le font : la régression, l'arbre boosté et le réseau de neurones.</p>
+    <figure class="schema"><svg viewBox="0 0 360 226" role="img" aria-label="Les étapes d'un apprentissage"><defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#9fb0c0"/></marker></defs><rect x="14" y="14" width="150" height="46" rx="6" fill="#2f3843" stroke="#56606e"/><text x="89.0" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">1. Le passé</text><text x="89.0" y="50" text-anchor="middle" font-size="10.5" fill="#cbd5df">relevés depuis juin 2023</text><rect x="196" y="14" width="150" height="46" rx="6" fill="#2f3843" stroke="#56606e"/><text x="271.0" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">2. Des exemples</text><text x="271.0" y="50" text-anchor="middle" font-size="10.5" fill="#cbd5df">situation → suite observée</text><rect x="196" y="90" width="150" height="46" rx="6" fill="#8a4b0f" stroke="#56606e"/><text x="271.0" y="110" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">3. Apprendre</text><text x="271.0" y="126" text-anchor="middle" font-size="10.5" fill="#cbd5df">réduire l'erreur</text><rect x="14" y="90" width="150" height="46" rx="6" fill="#55701a" stroke="#56606e"/><text x="89.0" y="110" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">4. Le modèle</text><text x="89.0" y="126" text-anchor="middle" font-size="10.5" fill="#cbd5df">des poids, des arbres</text><rect x="14" y="166" width="150" height="46" rx="6" fill="#0e6470" stroke="#56606e"/><text x="89.0" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">5. Prévoir</text><text x="89.0" y="202" text-anchor="middle" font-size="10.5" fill="#cbd5df">relevés d'aujourd'hui</text><rect x="196" y="166" width="150" height="46" rx="6" fill="#2f3843" stroke="#56606e"/><text x="271.0" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">6. Vérifier</text><text x="271.0" y="202" text-anchor="middle" font-size="10.5" fill="#cbd5df">sur une période jamais vue</text><path d="M164 37 L194 37" fill="none" stroke="#9fb0c0" stroke-width="1.6" marker-end="url(#fa)"/><path d="M271 60 L271 88" fill="none" stroke="#9fb0c0" stroke-width="1.6" marker-end="url(#fa)"/><path d="M196 113 L166 113" fill="none" stroke="#9fb0c0" stroke-width="1.6" marker-end="url(#fa)"/><path d="M89 136 L89 164" fill="none" stroke="#9fb0c0" stroke-width="1.6" marker-end="url(#fa)"/><path d="M164 189 L194 189" fill="none" stroke="#9fb0c0" stroke-width="1.6" marker-end="url(#fa)"/></svg><figcaption>Une régression s'apprend en quelques secondes ; les arbres et les réseaux demandent plusieurs minutes, donc on garde le modèle appris.</figcaption></figure>
+    <p>Les extraits de code sont raccourcis : chaque lien mène au script complet.</p>
+    <details id="a-exemples" class="version"><summary>Étape commune : préparer les exemples</summary>
+    <p><strong>En bref.</strong> Une ligne par heure du passé : ce que la station savait à ce moment, et ce qui a été mesuré ensuite.</p>
+    <ol>
+      <li>Résumer les relevés de 5 minutes en valeurs horaires.</li>
+      <li>Calculer les variables de chaque heure : valeurs, évolutions, cumuls, date, soleil.</li>
+      <li>Mettre en face la valeur observée 1, 2, … 25 heures plus tard : c'est la réponse à trouver.</li>
+      <li>Retirer les lignes incomplètes, et celles dont la suite n'était pas encore connue au moment d'apprendre.</li>
+    </ol>
+    <pre><code># une ligne par heure
+x = variables(releves)
+# la température observée plus tard
+y = releves["T"].shift(-echeance - 1)
+garder = x.notna().all(axis=1) &amp; y.notna()
+x, y = x[garder], y[garder]</code></pre>
+    <p>L'étape 4 compte beaucoup : un modèle qui aurait vu la réponse aurait de bons scores, mais faux.</p>
+    </details>
+    <details id="a-ridge" class="version"><summary>Régression ridge : V1.1.1, V1.1.6, V1.3.1 et un tiers de la V1.2.2 et de la V1.3.3</summary>
+    <p><strong>En bref.</strong> Un seul calcul donne les meilleurs poids : pas de hasard, pas de répétition.</p>
+    <ol>
+      <li>Centrer et réduire chaque variable : même échelle pour toutes.</li>
+      <li>Ajouter la pénalité λ, pour interdire les poids trop grands.</li>
+      <li>Résoudre le système d'équations : il donne les poids qui font la plus petite erreur au carré.</li>
+      <li>Recommencer pour chaque paramètre et chaque échéance. La V1.1.6 et la V1.3.3 le font aussi pour chaque heure de départ.</li>
+    </ol>
+    <pre><code>z = (x - x.mean()) / x.std()
+gauche = z.T @ z + penalite * identite
+poids = solve(gauche, z.T @ (y - y.mean()))
+prevision = y.mean() + z_maintenant @ poids</code></pre>
+    <p>Les METAR et les stations ont une pénalité plus forte que notre station : ils sont des centaines, et sans cela ils prendraient trop de place.</p>
+    <p>Le détail du calcul est dans <a href="#ridge">La régression ridge en détail</a>.</p>
+    <p>Code complet : <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/forecast.py"><code>forecast.py</code></a>, <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/forecast_v131.py"><code>forecast_v131.py</code></a>, <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/forecast_v133.py"><code>forecast_v133.py</code></a>. <a href="./reglages.html#ridge">Tous ses réglages</a>. <a href="./cours.html#ridge">Le comprendre de zéro</a>.</p>
+    </details>
+    <details id="a-pluie" class="version"><summary>Pluie en deux étapes : V1.1.6</summary>
+    <p><strong>En bref.</strong> D'abord « pleut-il ? », puis « combien ? ».</p>
+    <ol>
+      <li>Régression logistique sur toutes les heures : elle apprend la probabilité d'avoir 0,1 mm ou plus. Il n'y a pas de solution directe, donc on part de poids nuls et on les corrige jusqu'à ce que l'erreur ne baisse plus (méthode de Newton).</li>
+      <li>Régression ridge sur les seules heures de pluie : elle apprend la quantité.</li>
+      <li>Choisir le seuil de probabilité : celui qui annonce la pluie aussi souvent qu'elle est tombée dans le passé.</li>
+    </ol>
+    <pre><code>while l_erreur_baisse:
+    p = 1 / (1 + exp(-x @ poids))
+    gauche = x.T @ (p * (1 - p) * x)
+    droite = x.T @ (il_a_plu - p)
+    poids += solve(gauche + penalite,
+                   droite - penalite @ poids)
+
+quantite = ridge(x[il_a_plu],
+                 pluie[il_a_plu])
+if p &gt;= seuil:
+    prevision = p * quantite
+else:
+    prevision = 0</code></pre>
+    <p>Les risques de 0,1, 1 et 5 mm sur 24 h s'apprennent comme l'étape 1, avec un modèle par seuil.</p>
+    <p>Code complet : <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/essai_v12.py"><code>essai_v12.py</code></a>, <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/forecast_v16.py"><code>forecast_v16.py</code></a>. <a href="./reglages.html#logistique">Tous ses réglages</a>. <a href="./cours.html#pluie">Le comprendre de zéro</a>.</p>
+    </details>
+    <details id="a-arbre" class="version"><summary>Arbre boosté : un tiers de la V1.2.2 et de la V1.3.3</summary>
+    <p><strong>En bref.</strong> 300 petits arbres appris l'un après l'autre. Chacun corrige ce que les précédents ont raté.</p>
+    <ol>
+      <li>Partir de la dernière valeur mesurée : on apprend l'écart à cette valeur.</li>
+      <li>Calculer l'erreur de la prévision actuelle sur chaque exemple.</li>
+      <li>Construire un arbre qui devine ces erreurs. À chaque question, l'outil essaie les variables et les seuils, et garde la question qui réduit le plus l'erreur.</li>
+      <li>Ajouter 5 % de la correction de cet arbre, puis revenir à l'étape 2. On s'arrête après 300 arbres.</li>
+    </ol>
+    <pre><code>prevision = derniere_valeur
+for _ in range(300):
+    erreur = observe - prevision
+    arbre = apprendre_arbre(x, erreur)
+    prevision += 0.05 * arbre(x)
+
+# en vrai, LightGBM fait cette boucle
+donnees = Dataset(x, observe - derniere)
+modele = lightgbm.train(reglages,
+                        donnees, 300)</code></pre>
+    <p>Chaque arbre ne voit que la moitié des exemples et des variables, tirées au hasard : leurs erreurs se ressemblent moins.</p>
+    <p>Code complet : <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/essai_v121.py"><code>essai_v121.py</code></a>, <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/forecast_v133.py"><code>forecast_v133.py</code></a>. <a href="./reglages.html#arbre">Tous ses réglages</a>. <a href="./cours.html#arbres">Le comprendre de zéro</a>.</p>
+    </details>
+    <details id="a-reseau" class="version"><summary>Réseau de neurones : un tiers de la V1.2.2 et de la V1.3.3</summary>
+    <p><strong>En bref.</strong> Des poids pris au hasard, corrigés un peu à chaque paquet d'exemples, des milliers de fois.</p>
+    <ol>
+      <li>Tirer les poids au hasard.</li>
+      <li>Prendre 256 exemples au hasard et prévoir.</li>
+      <li>Mesurer l'erreur au carré, sur tous les paramètres et toutes les échéances à la fois.</li>
+      <li>Calculer dans quel sens bouger chaque poids pour la réduire (rétropropagation), et les bouger un peu.</li>
+      <li>Recommencer jusqu'à avoir vu 12 fois toutes les données.</li>
+      <li>Refaire tout cela 8 fois avec un autre hasard, et garder la moyenne des 8 réseaux.</li>
+    </ol>
+    <pre><code>for epoque in range(12):
+    for paquet in melanger(exemples, 256):
+        ecart = reseau(x[paquet]) - y[paquet]
+        erreur = (ecart ** 2).mean()
+        # dans quel sens bouger chaque poids
+        erreur.backward()
+        # les bouger un peu
+        optimiseur.step()
+        optimiseur.zero_grad()</code></pre>
+    <p>Pour ne pas apprendre par cœur, une partie des neurones est éteinte au hasard à chaque paquet (30 ou 50 %), et les grands poids sont pénalisés.</p>
+    <p>Code complet : <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/essai_v121.py"><code>essai_v121.py</code></a>, <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/forecast_v133.py"><code>forecast_v133.py</code></a>. <a href="./reglages.html#reseau">Tous ses réglages</a>. <a href="./cours.html#reseau">Le comprendre de zéro</a>.</p>
+    </details>
+    <details id="a-apres" class="version"><summary>Après l'apprentissage : moyenne, correction et dosages</summary>
+    <ul>
+      <li><strong>Moyenne</strong> (V1.2.2 et V1.3.3) : un tiers pour chaque algorithme. Rien à apprendre.</li>
+      <li><strong>Correction des erreurs récentes</strong> (humidité et rafales ; vent aussi pour la V1.2.2) : on ajoute une partie de l'erreur moyenne des dernières semaines. Recalculée à chaque départ.</li>
+      <li><strong>Dosages de la V1.3.2</strong> : la part de l'apport des METAR qui réduit le plus l'erreur sur 2026.</li>
+    </ul>
+    <pre><code># moyenne
+p = (regression + arbre + reseaux) / 3
+# correction
+p += somme(erreurs) / (nombre + prudence)
+
+# dosage de la V1.3.2
+# manque : observé - V1.2.2
+# apport : V1.3.1 - V1.1.1
+dosage = (somme(manque * apport)
+          / somme(apport ** 2))</code></pre>
+    <p>Code complet : <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/essai_v121.py"><code>essai_v121.py</code></a>, <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/forecast_v132.py"><code>forecast_v132.py</code></a>, <a href="https://github.com/31elnomad/Meteo-Seysses/blob/main/scripts/forecast_v133.py"><code>forecast_v133.py</code></a>. <a href="./reglages.html#assemblage">Tous ses réglages</a>. <a href="./cours.html#melange">Le comprendre de zéro</a>.</p>
+    </details>
+    <h3 id="a-quand">Qui apprend quand ?</h3>
+    <table class="fiche">
+      <tr><th>Version</th><th>Quand</th><th>Lancement</th></tr>
+      <tr><th style="color:#ff8c1a">V1.1.1</th><td>à chaque départ</td><td>automatique, avec la prévision</td></tr>
+      <tr><th style="color:#ff5252">V1.1.6</th><td>à chaque départ</td><td>automatique, avec la prévision</td></tr>
+      <tr><th style="color:#c6ff4a">V1.2.2</th><td>figée depuis le 1er janvier 2027</td><td>à la main : <code>forecast_v121.py --apprendre</code></td></tr>
+      <tr><th style="color:#00e5ff">V1.3.1</th><td>le 1er de chaque mois</td><td>automatique : <code>apprendre-v131.yml</code></td></tr>
+      <tr><th>V1.3.2</th><td>dosages réglés une fois, sur 2026</td><td>à la main : <code>forecast_v132.py --regler</code></td></tr>
+      <tr><th style="color:#ff4fd8">V1.3.3</th><td>tous les 3 mois, le prochain le 2 avril 2027</td><td>automatique : <code>apprendre-v133.yml</code></td></tr>
+    </table>
+    <p>Les prévisions immédiates suivent les mêmes algorithmes et le même calendrier : <code>pi_station.py</code>, <code>pi_doubles.py</code>, <code>pi_v131.py</code> et <code>pi_v133.py</code>.</p>
+    <p>Réapprendre tous les mois au lieu de tous les 3 mois ne change presque rien : moins de 1 % sur 2026.</p>
+    <h3 id="a-refaire">Refaire un test soi-même</h3>
+    <p>Pour juger une version, on rejoue 2026 : chaque trimestre est prévu par des modèles appris sur ce qui le précède. Exemple avec la V1.3.3 :</p>
+    <pre><code>pip install -r requirements.txt
+pip install lightgbm torch
+# les METAR, puis le passé des stations
+gh release download archive-metar -D archive
+python scripts/voisins.py archive
+
+cd scripts
+# trimestres 1, 2, 3 et 4
+python forecast_v133.py --rejeu ../archive 1
+python forecast_v133.py --reunir
+python forecast_v133.py --noter</code></pre>
+    <p>Compte une dizaine de minutes par trimestre. Le hasard des réseaux change un peu le résultat : refait le 2 janvier 2027, ce test a donné les mêmes erreurs à 0,02 près.</p>
+    </details>
+
     <details class="partie"><summary><strong>Les modèles de Météo-France</strong><span>AROME, ARPEGE, PE-AROME et AROME-PI, qui servent à comparer</span></summary>
     <h2 id="resume">Les modèles côte à côte</h2>
     <table>
@@ -938,6 +1088,7 @@
     <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
     <h3>02/01/2027</h3>
     <ul>
+      <li>Méthode : <a href="#apprentissage">les algorithmes d'apprentissage</a>, pas à pas, avec le code et le calendrier</li>
       <li>Méthode : schéma <a href="#qui-calcule-quoi">Qui calcule quoi ?</a>, la version d'où vient chaque variable</li>
       <li>Prévision : un onglet par version, plus AROME et ARPEGE (<a href="./version.html?v=v133">exemple</a>)</li>
       <li>V1.3.3, 4e chaîne en double : les trois méthodes de la V1.2.2, réapprises avec les METAR et 17 stations Météo-France, avec prévision immédiate et 25 scénarios (<a href="./essai-v1-3.html?version=v133">page</a>)</li>
