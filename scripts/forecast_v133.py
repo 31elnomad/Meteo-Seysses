@@ -1,4 +1,4 @@
-"""Prévision V1.3.3, à l'essai : les trois méthodes de la V1.2.2, avec les METAR et les stations proches.
+"""Prévision V1.3.3, 4e chaîne en double : les trois méthodes de la V1.2.2, avec les METAR et les stations proches.
 
   température, humidité, pression, rafales   moyenne d'une régression ridge, d'un arbre boosté et de 8 réseaux de neurones, qui reçoivent
                                              nos relevés, 17 stations Météo-France à moins de 50 km et une trentaine d'aérodromes à moins de
@@ -10,6 +10,9 @@ Une station ou un aérodrome absent est remplacé par sa valeur habituelle ; san
 
 Usage : python scripts/forecast_v133.py                      (départs des dernières 24 h qui manquent ; demande lightgbm)
         python scripts/forecast_v133.py --apprendre ARCHIVE  (ARCHIVE : metar-AAAA.csv.gz et stations-historique.csv.gz ; demande aussi torch)
+                                                    --avant DATE : seulement les relevés d'avant cette date (heure de Paris)
+        python scripts/forecast_v133.py --depuis DATE        (départs qui manquent depuis cette date)
+        python scripts/forecast_v133.py --noter              (scores de 2026 rejouée)
 """
 import gzip
 import json
@@ -28,10 +31,12 @@ import essai_v121 as v121
 import forecast as fc
 import forecast_v121
 import forecast_v131 as v131
+import forecast_v132 as v132
 import voisins
 
 FOLDER = fc.OUT / "v1-3-3"
 MODELS, LATEST, REPLAY = FOLDER / "modeles", FOLDER / "derniere.json", FOLDER / "rejeu-2026.csv.gz"
+RESULT = fc.OUT / "essai-v1-3-3.json"
 HOUR, LEADS = v121.HOUR, fc.POINTS
 KEYS = {"T": "Temperature", "H": "Humidity", "P": "Pressure", "G": "GustStrength"}
 RAW = {"H": "HumidityBrut", "G": "GustStrengthBrut"}
@@ -39,6 +44,7 @@ RAW = {"H": "HumidityBrut", "G": "GustStrengthBrut"}
 CORRECTIONS = {"H": (15, 30, 1), "G": (30, 10, 12)}
 WEIGHT = 0.25  # poids donné aux voisins dans la régression : plus petit, plus ils sont pénalisés
 DEPARTURES = (0, 6, 12, 18)
+PATIENCE = pd.Timedelta(minutes=40)  # au-delà, on part même si des stations manquent
 TAIL = forecast_v121.TAIL  # heures de relevés gardées pour un départ
 
 
@@ -175,6 +181,30 @@ def load(folder):
             "infos": json.loads((folder / "infos.json").read_text())}
 
 
+# --- scores de 2026 ---
+def note(hourly):
+    """Écrit les erreurs de juillet à décembre 2026 rejouée, face aux cinq autres versions, et les gains (%) face à la V1.2.2 et à la V1.3.2."""
+    tables, seen, _ = v132.checked(hourly)
+    index = tables["v131"].index
+    tables["v133"] = pd.read_csv(REPLAY, parse_dates=["emission"]).set_index(v132.KEYS).reindex(index)
+    issues, leads = index.get_level_values(0), index.get_level_values(1).to_numpy()
+    late, weeks = (issues >= v132.CHECK) & tables["v133"]["Temperature"].notna().to_numpy(), ((issues - v132.CHECK).days // 7).to_numpy()
+    content = {"departs": int(late.sum() // LEADS), "variables": {}, "gains": {}, "gains_v132": {}}
+    for column, key in v131.SCORED.items():
+        errors = {name: table[column].to_numpy(dtype=float) - seen[key].to_numpy() for name, table in tables.items()}
+        errors = {name: np.where(np.isnan(sum(errors.values())), np.nan, error) for name, error in errors.items()}
+        for part in ("variables", "gains", "gains_v132"):
+            content[part][column] = {}
+        for group, (low, high) in v131.GROUPS.items():
+            rows = late & (leads >= low) & (leads <= high)
+            content["variables"][column][group] = {name: round(essai.rmse(error[rows]), 3) for name, error in errors.items()}
+            for part, other in (("gains", "v122"), ("gains_v132", "v132")):
+                before, after = errors[other][rows], errors["v133"][rows]
+                content[part][column][group] = [round(100 * (1 - essai.rmse(after) / essai.rmse(before)), 1), *essai.spread(before, after, weeks[rows])]
+    RESULT.write_text(json.dumps(content, separators=(",", ":"), allow_nan=False))
+    return content
+
+
 # --- prévision ---
 def path_of(issue):
     """Fichier de la V1.3.3 pour un départ."""
@@ -245,9 +275,9 @@ def write(out, issue, now):
         LATEST.write_text(json.dumps({"emission": f"{issue:%Y-%m-%d %H:%M}", "lignes": json.loads(out.drop(columns=["emission", *RAW.values()]).to_json(orient="records"))}, separators=(",", ":")))
 
 
-def run(now):
-    """Calcule les départs des dernières 24 h qui manquent, une fois la V1.3.1 faite."""
-    issues = [issue for issue in fc.departures((now - pd.Timedelta(hours=24)).ceil("h"), now) if v131.path_of(issue).exists() and not path_of(issue).exists()]
+def run(now, since=None):
+    """Calcule les départs qui manquent, des dernières 24 h ou depuis une date (4 jours au plus), une fois la V1.3.1 faite."""
+    issues = [issue for issue in fc.departures(since or (now - pd.Timedelta(hours=24)).ceil("h"), now) if v131.path_of(issue).exists() and not path_of(issue).exists()]
     if not issues:
         return
     models, hourly, tables, messages = load(MODELS), fc.load_hourly(), voisins.live(), v131.messages(v131.read_files(days=5))
@@ -255,6 +285,10 @@ def run(now):
         # la V1.2.2 part un peu plus tard : on l'attend 2 h, puis le vent vient de la V1.3.1
         second = forecast_v121.path_of(issue)
         if not second.exists() and now - issue < pd.Timedelta(hours=2) and issue <= forecast_v121.END:
+            continue
+        # le relevé des stations de l'heure du départ arrive vers H+6
+        when = moments([issue])[0]
+        if now - issue < PATIENCE and not (when in tables["T"].index and tables["T"].loc[when].notna().sum() >= 0.5 * len(models["infos"]["stations"])):
             continue
         known = hourly[hourly.index < issue]
         if known.empty or known.index[-1] != issue - HOUR or known.iloc[-1].isna().all():
@@ -267,6 +301,12 @@ def run(now):
         metar = pd.read_csv(v131.path_of(issue))
         wind = pd.read_csv(second) if second.exists() else metar
         write(assemble(corrected(raw, history(issue), known, issue), raw, wind, metar), issue, now)
+    fc.write_chain_matrices("v133", FOLDER, REPLAY)  # page Jour par jour
+
+
+def option(name):
+    """Date qui suit une option, ou None."""
+    return pd.Timestamp(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else None
 
 
 def main():
@@ -275,9 +315,11 @@ def main():
     if "--apprendre" in sys.argv:
         hourly = fc.load_hourly()
         with ProcessPoolExecutor() as pool:
-            save(learn(hourly[hourly.index < now.floor("h")], sys.argv[2], pool), MODELS)
+            save(learn(hourly[hourly.index < (option("--avant") or now.floor("h"))], sys.argv[2], pool), MODELS)
+    elif "--noter" in sys.argv:
+        print(json.dumps(note(fc.load_hourly())))
     else:
-        run(now)
+        run(now, option("--depuis"))
 
 
 if __name__ == "__main__":

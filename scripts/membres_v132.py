@@ -2,6 +2,9 @@
 
 Même méthode que la V1.3.1 (membres_v131.py), avec les erreurs passées de la V1.3.2. Les 25 pluies sont celles de la V1.3.1 : les deux
 versions ont les mêmes risques. Seul change le membre auquel chacune est associée.
+Largeur : tirés des erreurs des 60 derniers jours, les scénarios sont trop serrés (75 % des températures dans la fourchette 8 cas sur
+10). Ils sont donc écartés de leur moyenne (STRETCH). Facteurs réglés sur janvier à juin 2026, pour que la fourchette contienne 80 % des
+observations, et vérifiés sur juillet à décembre. Humidité : pas d'élargissement, car les deux semestres se contredisent. Rafales : inutile.
   sans option       écrit les membres des prévisions des dernières 24 h qui n'en ont pas ;
   --rejeu ARCHIVE   compare les ensembles des cinq versions sur juillet à décembre 2026 (ARCHIVE : dossier des metar-AAAA.csv.gz).
 Résultat : data/previsions/v1-3-2/membres/AAAA/MM/*.json (gardés 30 jours), derniers-membres.json et scores-membres.json.
@@ -20,12 +23,26 @@ import membres_v121 as third
 import membres_v131 as m131
 
 FOLDER = v132.FOLDER / "membres"
+STRETCH = {"Temperature": (1.10, 1.10, 1.15), "Pressure": (1.05, 1.05, 1.05), "WindStrength": (1.10, 1.05, 1.05)}  # par tranche d'échéances
 LATEST, RESULT = v132.FOLDER / "derniers-membres.json", v132.FOLDER / "scores-membres.json"
 
 
 def path_of(issue):
     """Fichier des membres d'un départ."""
     return FOLDER / fc.forecast_path(issue).relative_to(fc.OUT).with_suffix(".json")
+
+
+def stretch(members, widths=None):
+    """Écarte les scénarios de leur moyenne, sans la changer. `widths` : facteurs d'une autre version."""
+    for column, factors in (widths or STRETCH).items():
+        if column in members:
+            values = np.asarray(members[column], dtype=float)
+            middle = values.mean(axis=1, keepdims=True)
+            members[column] = middle + v132.doses_of(factors, np.arange(len(values)), v132.BANDS)[:, None] * (values - middle)
+    if "WindStrength" in members:
+        members["WindStrength"] = np.maximum(members["WindStrength"], 0)
+        members["GustStrength"] = np.maximum(members["GustStrength"], members["WindStrength"])
+    return members
 
 
 def run(now):
@@ -39,7 +56,7 @@ def run(now):
     past = m131.past_data(hourly, clouds, m131.past_forecasts(v132.REPLAY, v132.FOLDER))
     for issue in issues:
         rain = third.sorted_rain(json.loads(m131.path_of(issue).read_text())["scenarios"]["Rain"])
-        members = m131.members_of(pd.read_csv(v132.path_of(issue)), issue, past, rain)
+        members = stretch(m131.members_of(pd.read_csv(v132.path_of(issue)), issue, past, rain))
         print(f"{issue:%d/%m %H} h : {'25 membres' if members else 'pas de membres'}")
         if not members:
             continue
@@ -65,7 +82,7 @@ def replay(hourly, table):
         allowed = base.near(first.hour, issue.hour) & (first <= issue.normalize().replace(day=1) - fc.POINTS * m131.HOUR)
         rain = base.rain_members(risks[issue.month][row], risks[issue.month], rains, total, allowed, first.normalize().to_numpy())
         if issue in groups and rain is not None:
-            members = m131.members_of(groups[issue], issue, past, rain)
+            members = stretch(m131.members_of(groups[issue], issue, past, rain))
         added.append({f"{key}_v132": value for key, value in base.score(members, base.observations(hourly, issue)).items()} if members else {})
     return pd.concat([rows, pd.DataFrame(added)], axis=1).dropna(subset=["crps_Temperature_v132"])
 
