@@ -62,7 +62,7 @@ class V131(unittest.TestCase):
         out = v131.forecast(self.model, self.hourly, self.table, self.issue)
         self.assertEqual((len(out), out["heure"].iloc[0], out["heure"].iloc[-1]), (25, "2026-12-20 12:00", "2026-12-21 12:00"))
         self.assertFalse(out.isna().any(axis=None))
-        self.assertTrue(out["RainChance"].between(0, 100).all() and out["CloudCover"].between(0, 8).all() and (out["GustStrength"] >= out["WindStrength"]).all())
+        self.assertTrue(out["RainChance"].between(0, 100).all() and out["CloudOctas"].between(0, 8).all() and (out["GustStrength"] >= out["WindStrength"]).all())
         self.assertTrue(out["temps"].str.fullmatch("(degage|nuageux|couvert)(-pluie|-averses)?").all())
 
     def test_no_future(self):
