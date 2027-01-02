@@ -57,7 +57,7 @@
         return 0;
     };
     // âge à partir duquel le retard n'est plus normal (h) : délai de publication + intervalle + marge
-    const SOURCES = [["Station", station, 1, "dernier relevé"], ["V1.1.1", own, 4.5, "dernière prévision"], ["AROME", model("arome"), 13, "dernier réseau"],
+    const SOURCES = [["Station", station, 1, "dernier relevé"], ["V1.1.1", own, 7.5, "dernière prévision"], ["AROME", model("arome"), 13, "dernier réseau"],
         ["ARPEGE", model("arpege"), 18, "dernier réseau"], ["PE-AROME", ensemble, 17, "dernier réseau"], ["AROME-PI", nowcast, 5, "dernier réseau"], ["PI V1.1.1", ownNowcast, 4, "dernier départ"]];
 
     // Âge d'une donnée en clair : « il y a 1 h 35 » ou « il y a 3 jours »

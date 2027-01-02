@@ -301,8 +301,7 @@ def corrected(predicted, observed, issues, days, care, width):
     `care` : plus il est grand, plus la correction est prudente."""
     errors, out = observed - predicted, predicted.copy()
     for i, issue in enumerate(issues):
-        past = np.arange(max(0, i - 8 * days), i)
-        past = past[issues[past] <= issue - LEADS * HOUR]
+        past = np.flatnonzero((issues[:i] >= issue - pd.Timedelta(days=days)) & (issues[:i] <= issue - LEADS * HOUR))
         if len(past) < 20:
             continue
         away = np.abs(issues.hour.to_numpy()[past] - issue.hour)

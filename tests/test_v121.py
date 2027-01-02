@@ -54,6 +54,16 @@ class OtherMethod(unittest.TestCase):
         observed[-8:] = 99  # ces prévisions ne sont pas terminées au dernier départ
         np.testing.assert_allclose(v121.corrected(predicted, observed, issues, 30, 5, 12)[-1], found[-1])
 
+    def test_correction_compte_en_jours(self):
+        issues = pd.DatetimeIndex([*pd.date_range("2026-03-01", periods=80, freq="3h"), *pd.date_range("2026-03-11", periods=80, freq="6h")])
+        predicted, observed = np.zeros((160, 25)), np.full((160, 25), 2.0)
+        observed[:80] = 50  # plus de 10 jours avant le dernier départ : ne compte plus, même avec des départs moins nombreux
+        self.assertLess(v121.corrected(predicted, observed, issues, 10, 5, 12)[-1].max(), 2)
+
+    def test_departs_prevus(self):
+        found = fc.departures("2027-01-02 03:00", "2027-01-02 23:00")
+        self.assertEqual([t.hour for t in found], [3, 6, 12, 18])
+
     def test_fortes_chaleurs(self):
         ridge = np.array([[20.0, 25], [20, 29.5], [20, 33]])
         np.testing.assert_allclose(v121.hot_days(ridge, ridge - 2), [[18, 23], [19, 28.5], [20, 33]])

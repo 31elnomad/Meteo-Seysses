@@ -2,14 +2,14 @@ name: Prévision horaire
 
 on:
   schedule:
-    # Toutes les 3 h à Paris (0 h, 3 h, … 21 h) : heures UTC différentes en hiver (UTC+1) et en été (UTC+2).
+    # À 0, 6, 12 et 18 h à Paris : heures UTC différentes en hiver (UTC+1) et en été (UTC+2).
     # Les déclenchements GitHub pouvant être retardés ou perdus, on lance 2 fois par créneau ;
     # l'étape suivante ne garde que ceux qui tombent à H ou H+1 h (Paris) et ignore une prévision déjà faite.
-    - cron: "5,35 22,23,1,2,4,5,7,8,10,11,13,14,16,17,19,20 * * *"
+    - cron: "5,35 22,23,4,5,10,11,16,17 * * *"
   workflow_dispatch:   # déclenchement par un cron externe (ex. cron-job.org) ou à la main
     inputs:
       issue:
-        description: "Émission (AAAA-MM-JJ HH, heure de Paris) ; vide = créneau de 3 h en cours"
+        description: "Émission (AAAA-MM-JJ HH, heure de Paris) ; vide = créneau de 6 h en cours"
         required: false
 permissions:
   contents: write
@@ -34,13 +34,13 @@ jobs:
           INPUT_ISSUE: ${{ inputs.issue }}
         run: |
           H=$(date +%-H)
-          SLOT=$(printf '%02d' $((H - H % 3)))
+          SLOT=$(printf '%02d' $((H - H % 6)))
           ISSUE="$(date +%Y-%m-%d) $SLOT"
           if [ -n "$INPUT_ISSUE" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "issue=$INPUT_ISSUE" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ $((H % 3)) -le 1 ]; then
-            # créneau de 3 h en cours, sauf si sa prévision existe déjà
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ $((H % 6)) -le 1 ]; then
+            # créneau de 6 h en cours, sauf si sa prévision existe déjà
             F="data/previsions/$(date +%Y)/$(date +%m)/$(date +%Y-%m-%d)_$SLOT.csv"
             if [ ! -f "$F" ]; then
               echo "run=true" >> "$GITHUB_OUTPUT"

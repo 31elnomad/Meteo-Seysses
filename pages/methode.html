@@ -60,7 +60,7 @@
       <tr><th></th><th style="color:#ff8c1a">V1.1.1</th><th style="color:#4da3ff">AROME</th><th style="color:#40e0b0">ARPEGE</th><th style="color:#c792ff">PE-AROME</th><th style="color:#ffc53d">PI V1.1.1</th><th style="color:#ff6fae">AROME-PI</th></tr>
       <tr><th>Type</th><td>statistique, station seule</td><td>modèle physique, France</td><td>modèle physique, Europe</td><td>25 scénarios d'AROME</td><td>statistique, station seule</td><td>prévision immédiate</td></tr>
       <tr><th>Maille</th><td>un point : la station</td><td>2,5 km</td><td>11 km environ (0,1°)</td><td>2,5 km</td><td>un point : la station</td><td>1,3 km (vent : 2,5 km)</td></tr>
-      <tr><th>Départs</th><td>toutes les 3 h</td><td>toutes les 3 h</td><td>toutes les 6 h</td><td>4 par jour</td><td>toutes les heures</td><td>toutes les heures</td></tr>
+      <tr><th>Départs</th><td>0, 6, 12 et 18 h</td><td>toutes les 3 h</td><td>toutes les 6 h</td><td>4 par jour</td><td>toutes les heures</td><td>toutes les heures</td></tr>
       <tr><th>Durée affichée</th><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h : 18 h passées et 6 h à venir</td><td>24 h : 18 h passées et 6 h à venir</td></tr>
       <tr><th>Longueur d'un réseau utilisée</th><td>24 h</td><td>24 h</td><td>24 h</td><td>24 h</td><td>6 h</td><td>6 h</td></tr>
       <tr><th>Pas de temps</th><td>1 h</td><td>1 h</td><td>1 h</td><td>3 h</td><td>15 min</td><td>15 min</td></tr>
@@ -71,13 +71,9 @@
     <table>
       <tr><th>Émission V1.1.1</th><th>AROME</th><th>ARPEGE</th><th>PE-AROME</th></tr>
       <tr><td>0 h</td><td>18Z (veille)</td><td>18Z (veille)</td><td>15Z (veille)</td></tr>
-      <tr><td>3 h</td><td>21Z (veille)</td><td>18Z (veille)</td><td>21Z (veille)</td></tr>
       <tr><td>6 h</td><td>00Z</td><td>00Z</td><td>21Z (veille)</td></tr>
-      <tr><td>9 h</td><td>03Z</td><td>00Z</td><td>03Z</td></tr>
       <tr><td>12 h</td><td>06Z</td><td>06Z</td><td>03Z</td></tr>
-      <tr><td>15 h</td><td>09Z</td><td>06Z</td><td>09Z</td></tr>
       <tr><td>18 h</td><td>12Z</td><td>12Z</td><td>09Z</td></tr>
-      <tr><td>21 h</td><td>15Z</td><td>12Z</td><td>15Z</td></tr>
     </table>
     <p>AROME-PI et la PI V1.1.1 ne sont pas dans ce tableau : le site affiche tous leurs réseaux des dernières 24 h, y compris ceux partis après l'émission de la V1.1.1.</p>
     <p><strong>L'automatisation.</strong> Tout tourne sur GitHub Actions, qui lance les scripts, puis enregistre les fichiers dans le dépôt. Les lancements ont souvent quelques minutes de retard ; un second passage rattrape ceux qui manquent.</p>
@@ -137,7 +133,7 @@
       <tr><th>Variables</th><td>22 : les 18 de la station et les 4 de date et d'heure</td></tr>
       <tr><th>Apprend sur</th><td>toutes les heures depuis juin 2023, soit environ 30 000 situations</td></tr>
       <tr><th>Calcul</th><td>200 régressions ridge : 8 grandeurs (température, humidité, pression, vent, rafale, pluie, vent vers l'est, vent vers le nord) × 25 échéances</td></tr>
-      <tr><th>Refaite</th><td>à chaque départ, toutes les 3 h</td></tr>
+      <tr><th>Refaite</th><td>à chaque départ : 0, 6, 12 et 18 h</td></tr>
       <tr><th>Script</th><td><code>scripts/forecast.py</code></td></tr>
     </table>
     <h3>Étape par étape</h3>
@@ -262,7 +258,7 @@
     <p>Toutes les heures de départ servent ensemble. Par réseau, comme dans la V1.1.5, il y avait trop peu d'heures de pluie, et le résultat était moins bon.</p>
     <h3>Résultat et limites</h3>
     <p>Le nombre d'heures de pluie devient juste (9 %, comme observé, contre 27 % pour la V1.1.1), et la probabilité est assez fiable. Mais elle rate plus d'heures de pluie, et le score global est presque le même. Les fortes pluies restent absentes, et le total sur 24 h est souvent trop faible.</p>
-    <p>Elle tourne toutes les 3 h à côté de la V1.1.1 depuis le 1er janvier 2027. Une émission manquée est rattrapée à la suivante, avec les seuls relevés connus à son heure ; c'est aussi le cas des premières du 1er janvier, calculées vers midi. Sur la page Prévision, elle est en rouge.</p>
+    <p>Elle tourne aux mêmes heures que la V1.1.1, à côté d'elle, depuis le 1er janvier 2027. Une émission manquée est rattrapée à la suivante, avec les seuls relevés connus à son heure ; c'est aussi le cas des premières du 1er janvier, calculées vers midi. Sur la page Prévision, elle est en rouge.</p>
     </details>
     <details id="v1-1-6-risque" class="version"><summary>V1.1.6, suite : le risque de pluie sur 24 h et 25 scénarios</summary>
     <p><strong>En bref.</strong> En plus de ses prévisions heure par heure, la V1.1.6 donne le risque que la pluie des 24 h atteigne 0,1, 1 ou 5 mm, et 25 scénarios de toutes les variables.</p>
@@ -462,6 +458,7 @@
     <details><summary>Ce qui a changé sur le site, du plus récent au plus ancien</summary>
     <h3>02/01/2027</h3>
     <ul>
+      <li>Prévisions sur 24 h à 0, 6, 12 et 18 h, au lieu de toutes les 3 h ; entre deux départs, les prévisions immédiates prennent le relais</li>
       <li>PI V1.1.1 : ma prévision immédiate, avec la méthode de la V1.1.1. Un départ par heure, 6 h, toutes les 15 min ; dans Détail, partout où il y a AROME-PI</li>
       <li>Version en oper et versions en double, affichées en haut des pages de prévision et de scores</li>
     </ul>
@@ -545,7 +542,7 @@
     <p>Pour le passé, la couleur d'une heure est celle de la dernière carte publiée avant cette heure, et la couleur d'un jour est la plus forte de ses 24 h. Gris : aucune carte, car le jour est à venir ou absent de l'archive. Chaque <strong>phénomène</strong> a sa propre couleur : vent, pluie-inondation, orages, neige-verglas, canicule, grand froid. Dans Observations, pour un mois ou une année, des boutons permettent d'en choisir un. La page <a href="./vigilances.html">Vigilances</a> liste tous les jours concernés ; toucher une case montre les relevés de la journée et ce que prévoyaient la V1.1.1 (depuis janvier 2026), AROME et ARPEGE (depuis fin 2023). Jusqu'au 26 novembre 2026, AROME et ARPEGE sont une suite de prévisions à très courte échéance, donc plus faciles ; ensuite, c'est la prévision disponible à 0 h. Les crues et les avalanches ne sont pas affichées : la station ne les mesure pas. Si la dernière carte a plus de 20 h, la page affiche « Vigilance indisponible » plutôt qu'une couleur périmée. Pour un danger, seul le site <a href="https://vigilance.meteofrance.fr/fr/haute-garonne">vigilance.meteofrance.fr</a> fait foi.</p>
 
     <h2 id="alerte-donnees">Le bandeau « Données en retard »</h2>
-    <p>Il apparaît sous le menu quand une source n'arrive plus. L'âge maximal accepté tient compte des délais normaux : station 1 h, V1.1.1 4 h 30, PI V1.1.1 4 h, AROME-PI 5 h, AROME 13 h, PE-AROME 17 h, ARPEGE 18 h après l'heure du dernier relevé ou du dernier départ.</p>
+    <p>Il apparaît sous le menu quand une source n'arrive plus. L'âge maximal accepté tient compte des délais normaux : station 1 h, V1.1.1 7 h 30, PI V1.1.1 4 h, AROME-PI 5 h, AROME 13 h, PE-AROME 17 h, ARPEGE 18 h après l'heure du dernier relevé ou du dernier départ.</p>
 
     <h2 id="controle-capteurs">Contrôle des capteurs : ruptures et pertes d'accord</h2>
     <p><strong>L'idée.</strong> Une station seule ne peut pas savoir si elle se dérègle : un vent qui faiblit peut venir du temps comme du capteur. On la compare donc à AROME, qui voit le même temps. Un écart avec AROME est normal (jardin abrité, relief, bâtiments) ; ce qui est suspect, c'est que <strong>cet écart change</strong>. Chaque nuit, <code>scripts/controle.py</code> vérifie les sept paramètres sur les journées terminées, avec deux tests, plus quelques contrôles ciblés.</p>
@@ -605,7 +602,7 @@
     <h2 id="v11">1. Mon modèle : V1.1.1</h2>
     <table class="fiche">
       <tr><th>Principe</th><td>régression ridge entraînée sur l'historique de la station (depuis juin 2023)</td></tr>
-      <tr><th>Émissions</th><td>0 h, 3 h, 6 h, … 21 h, heure de Paris</td></tr>
+      <tr><th>Émissions</th><td>0, 6, 12 et 18 h, heure de Paris (toutes les 3 h jusqu'au 02/01/2027 à 6 h)</td></tr>
       <tr><th>Calcul</th><td>quelques minutes après l'heure d'émission (<code>prevision.yml</code>)</td></tr>
       <tr><th>Échéances</th><td>de H à H+24 h, heure par heure</td></tr>
       <tr><th>Variables</th><td>température, humidité, pression, vent moyen, rafales, direction, pluie</td></tr>
@@ -616,7 +613,7 @@
     <h3>Les données</h3>
     <p>Les relevés de la station (environ toutes les 5 minutes, depuis juin 2023) sont enregistrés dans <code>data/AAAA/MM/AAAA-MM-JJ.csv</code>. Ils sont regroupés <strong>par heure</strong> : moyenne de la température, de l'humidité, de la pression et du vent, maximum des rafales, somme de la pluie. Une heure comptant moins de 6 relevés est ignorée. La direction du vent est transformée en deux composantes (est et nord) pour pouvoir être utilisée dans un calcul.</p>
     <h3>Le calcul</h3>
-    <p>Toutes les 3 heures (0 h, 3 h, … 21 h, heure de Paris), le script <code>scripts/forecast.py</code> calcule la prévision des <strong>24 heures suivantes</strong> pour sept variables : température, humidité, pression, vent moyen, rafales, direction du vent et pluie.</p>
+    <p>À 0, 6, 12 et 18 h (heure de Paris), le script <code>scripts/forecast.py</code> calcule la prévision des <strong>24 heures suivantes</strong> pour sept variables : température, humidité, pression, vent moyen, rafales, direction du vent et pluie.</p>
     <h3>Variables explicatives</h3>
     <ul>
       <li>les dernières valeurs observées : température, humidité, pression, vent (moyenne, composantes est/nord, rafales) ;</li>
@@ -704,7 +701,7 @@
           <text x="680" y="62" font-weight="bold">5. Archivage</text><text x="680" y="80">CSV, puis comparaison</text><text x="680" y="96">aux observations</text>
         </g>
       </svg>
-      <figcaption>Chaîne complète, répétée toutes les 3 heures.</figcaption>
+      <figcaption>Chaîne complète, répétée toutes les 6 heures.</figcaption>
     </figure>
     <ol>
       <li>À l'heure d'émission, on construit les variables <em>x</em> de la dernière heure observée.</li>
@@ -741,7 +738,7 @@
       <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
       <tr><th>Variables</th><td>les mêmes que la V1.1.1, plus la couverture nuageuse (totale, nuages bas, moyens et hauts)</td></tr>
       <tr><th>Récupération</th><td><a href="https://open-meteo.com/">Open-Meteo</a> (<code>meteofrance_arome_france0025</code>), sans clé, au point 43,50° N, 1,31° E</td></tr>
-      <tr><th>Quand</th><td>toutes les 3 h, juste après la V1.1.1 (<code>prevision.yml</code>)</td></tr>
+      <tr><th>Quand</th><td>toutes les 6 h, juste après la V1.1.1 (<code>prevision.yml</code>)</td></tr>
       <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>
       <tr><th>Fichiers</th><td><code>data/modeles/arome/</code></td></tr>
     </table>
@@ -758,7 +755,7 @@
       <tr><th>Échéances</th><td>les 24 h de notre prévision, heure par heure</td></tr>
       <tr><th>Variables</th><td>les mêmes que la V1.1.1, plus la couverture nuageuse (totale, nuages bas, moyens et hauts)</td></tr>
       <tr><th>Récupération</th><td>Open-Meteo (<code>meteofrance_arpege_europe</code>), sans clé</td></tr>
-      <tr><th>Quand</th><td>toutes les 3 h, avec AROME (<code>prevision.yml</code>)</td></tr>
+      <tr><th>Quand</th><td>toutes les 6 h, avec AROME (<code>prevision.yml</code>)</td></tr>
       <tr><th>Script</th><td><code>scripts/modeles.py</code></td></tr>
       <tr><th>Fichiers</th><td><code>data/modeles/arpege/</code> ; réseaux complets dans <code>data/modeles/passages/arpege/</code></td></tr>
     </table>
@@ -847,7 +844,7 @@
     <p><strong>AROME et ARPEGE</strong> : chacun a ses propres scores contre les observations de la station (biais, RMSE, MAE, corrélation), puis les trois modèles sont mis côte à côte. Tout est calculé sur les prévisions qu'ils ont en commun, aux mêmes heures. Leur rattrapage étant progressif, ces prévisions sont moins nombreuses que les nôtres.</p>
     <p><strong>Références</strong> : la <em>veille</em> reprend la valeur observée à la même heure la veille (l'avant-veille pour l'échéance de 24 h, qui n'est pas encore observée à l'émission). La <em>normale</em> est la valeur habituelle à cette date et à cette heure : cycle annuel et cycle journalier ajustés sur les observations des années précédentes seulement. Avec moins de trois ans de données, cette normale reste approximative.</p>
     <p><strong>Biais régulier</strong> : erreur moyenne à chaque heure de la journée, calculée mois par mois. La part corrigible est la fraction de l'erreur quadratique qu'il explique. Elle est calculée après coup, sur les mêmes prévisions : c'est donc un maximum, qu'une correction réelle n'atteindrait pas tout à fait.</p>
-    <p><strong>Réseau</strong> : heure de départ de la prévision (0 h, 3 h, … 21 h). Les scores par réseau portent sur les 24 heures de chaque prévision ; ils contiennent donc tous les mêmes heures de la journée, mais à des échéances différentes.</p>
+    <p><strong>Réseau</strong> : heure de départ de la prévision (0, 6, 12 et 18 h ; aussi 3, 9, 15 et 21 h jusqu'au 02/01/2027). Les scores par réseau portent sur les 24 heures de chaque prévision ; ils contiennent donc tous les mêmes heures de la journée, mais à des échéances différentes.</p>
     <p><strong>Périodes</strong> : la page Scores prévi V1.1.1 a quatre onglets : par mois, par saison, par année et au total, selon la date d'émission. Les saisons sont celles de la météorologie : printemps de mars à mai, été de juin à août, automne de septembre à novembre, hiver de décembre à février de l'année suivante. Pour une saison, une année ou le total, les matrices ont une colonne par mois : chaque case y résume toutes les prévisions du mois (erreur moyenne, part d'heures justes ou CSI).</p>
     <p><strong>Matrices</strong> (page Scores) : chaque case est une heure prévue, rangée par date d'émission et par échéance. Une heure est « juste » si l'écart ne dépasse pas 2 °C, 10 % d'humidité, 2 hPa, 2 km/h de vent, 5 km/h de rafale, 45° de direction ou 0,5 mm de pluie. La corrélation est calculée sur toutes les prévisions du mois choisi, échéance par échéance. Les prévisions en cours y figurent aussi, en gris pour les heures pas encore observées.</p>
     <p>Pour la pluie et les rafales, on compte des <strong>événements</strong> (pluie ≥ 0,1 mm ou ≥ 1 mm sur l'heure ; ≥ 1 mm sur 24 h ; rafale horaire ≥ 20 ou ≥ 30 km/h) à partir de la table de contingence : <em>détections</em> (H, prévu et observé), <em>manquées</em> (M, observé mais non prévu), <em>fausses alertes</em> (F, prévu mais non observé) et <em>rejets corrects</em> (N).</p>
@@ -884,7 +881,7 @@
 
     <h2 id="archives">8. Archives et prévisions terminées</h2>
     <p><strong>Journée par journée.</strong> En bas de la page Prévision, cette section montre pour une date tous les réseaux enregistrés de chaque modèle. « Comparer » trace un réseau par modèle : pour V1.1.1, AROME, ARPEGE et PE-AROME (médiane), ce qui était disponible à la première émission du jour, en général 0 h ; pour AROME-PI, le réseau le plus récent à chaque instant. Les courbes d'AROME et d'ARPEGE commencent à la première émission de la V1.1.1 qui les utilise. L'erreur moyenne porte sur les heures communes à la V1.1.1, AROME et ARPEGE.</p>
-    <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule toutes les 3 heures ; les déclenchements manqués sont rattrapés. Une prévision est <strong>terminée</strong> quand ses 24 heures sont passées et observées. Une prévision <strong>en cours</strong> entre dans les scores dès 3 heures observées, pour ces heures seulement, et une étoile * le signale ; les scores sont refaits toutes les 3 heures, à chaque nouvelle prévision. Les premières échéances sont plus faciles : au début d'un mois, un score avec étoile est donc peu représentatif. Les extrêmes et le cumul sur 24 h n'utilisent que les prévisions terminées, comme les scénarios de la V1.1.1. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
+    <p>Chaque prévision est enregistrée dans <code>data/previsions/AAAA/MM/AAAA-MM-JJ_HH.csv</code> (une ligne par heure prévue). Un workflow GitHub Actions (<code>prevision.yml</code>) la calcule à 0, 6, 12 et 18 h ; les déclenchements manqués sont rattrapés. Une prévision est <strong>terminée</strong> quand ses 24 heures sont passées et observées. Une prévision <strong>en cours</strong> entre dans les scores dès 3 heures observées, pour ces heures seulement, et une étoile * le signale ; les scores sont refaits toutes les 3 heures, à chaque nouvelle prévision. Les premières échéances sont plus faciles : au début d'un mois, un score avec étoile est donc peu représentatif. Les extrêmes et le cumul sur 24 h n'utilisent que les prévisions terminées, comme les scénarios de la V1.1.1. Les émissions marquées rétroactives ont été générées après coup, mais uniquement avec les données disponibles avant leur heure d'émission.</p>
   </main>
   <script>
     // Un lien vers une version ouvre son explication

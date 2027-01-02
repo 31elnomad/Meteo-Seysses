@@ -163,7 +163,7 @@ def write_comparison(hourly, issues, now):
     finished = set(fc.complete_forecasts(own, past)["emission"]) if len(own) else set()
     running = fc.running_forecasts(own, past, now.floor("h"))
     used = sorted(finished | set(running))
-    content = {"debut": START.strftime("%Y-%m-%d"), "fin": END.strftime("%Y-%m-%d"), "prevues": len(pd.date_range(START, END, freq="3h")), "fait": now.strftime("%Y-%m-%d %H:%M"),
+    content = {"debut": START.strftime("%Y-%m-%d"), "fin": END.strftime("%Y-%m-%d"), "prevues": len(fc.departures(START, END)), "fait": now.strftime("%Y-%m-%d %H:%M"),
                "emissions": len(issues), "terminees": len(finished), "en_cours": len(set(running) - finished)}
     other = read([path_of(issue) for issue in issues])
     delay = pd.to_datetime(other.groupby("emission")["calcul"].first()) - other.groupby("emission")["emission"].first()

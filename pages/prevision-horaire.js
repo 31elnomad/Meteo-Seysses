@@ -1,4 +1,4 @@
-// Prévisions heure par heure (data/previsions, générées par scripts/forecast.py toutes les 3 h)
+// Prévisions heure par heure (data/previsions, générées par scripts/forecast.py à 0, 6, 12 et 18 h)
 // Les scores des prévisions passées sont dans la page Scores.
 const FORECAST_ROOT = "../data/previsions";
 const MODELS_ROOT = "../data/modeles";
@@ -523,9 +523,10 @@ async function loadNowcast(rows) {
 async function loadLatestModels(start, end) {
     // Nombre sur deux chiffres : 7 -> « 07 »
     const two = value => String(value).padStart(2, "0"), issues = [];
-    for (let t = start - 3 * 3600000; t <= Math.min(end, Date.now()); t += 3600000) { // émissions toutes les 3 h, heure de Paris
+    const since6 = PARIS.time("2027-01-02 09:00"); // départs toutes les 3 h avant, toutes les 6 h ensuite (heure de Paris)
+    for (let t = start - 6 * 3600000; t <= Math.min(end, Date.now()); t += 3600000) {
         const date = PARIS.day(t), run = PARIS.hour(t);
-        if (run % 3 === 0) issues.push({ t, path: `${date.slice(0, 4)}/${date.slice(5, 7)}/${date}_${two(run)}.csv` });
+        if (run % (t < since6 ? 3 : 6) === 0) issues.push({ t, path: `${date.slice(0, 4)}/${date.slice(5, 7)}/${date}_${two(run)}.csv` });
     }
     const all = [{ key: "v11", label: "V1.1.1", color: FORECAST_COLOR, root: FORECAST_ROOT }, ...NWP.map(model => ({ ...model, root: `${MODELS_ROOT}/${model.key}` }))];
     const found = await Promise.all(all.map(async model => {
