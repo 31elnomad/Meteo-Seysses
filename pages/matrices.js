@@ -366,7 +366,7 @@
         if (!response.ok) throw new Error("Les matrices seront disponibles après la prochaine prévision.");
         months = (await response.json()).sort();
         viewEl.append(...Object.entries(VIEWS).map(([value, label]) => new Option(label, value)));
-        runEl.append(new Option("Tous", ""), ...["00", "03", "06", "09", "12", "15", "18", "21"].map(run => new Option(`${run} h`, run)));
+        runEl.append(new Option("Tous", ""), ...["00", "06", "12", "18"].map(run => new Option(`${run} h`, run)));
         fillVariables();
         byId("matrix-menus").hidden = false;
         [viewEl, groupEl].forEach(select => select.addEventListener("change", () => { fillVariables(); show(); }));
