@@ -56,17 +56,17 @@ def score(i):
 ctx=mp.get_context('fork')
 def run(f,J):
     with ctx.Pool(4) as p:return [q for q in p.imap(f,J,chunksize=16) if q is not None]
-i0,i1=T.get_loc(pd.Timestamp('2025-01-01',tz='UTC')),T.get_loc(pd.Timestamp('2026-01-01',tz='UTC'))
+i0,i1=[T.searchsorted(pd.Timestamp(q,tz='UTC')) for q in ('2025-01-01','2026-01-01')]
 pluie=np.array([0 if p<0 else ((g[p]>=10)&zone).sum() for p in pos])
 # 1. réglage du déplacement : heures pluvieuses de 2025
-J=[i for i in range(i0,i1-7,7) if pluie[i]>200];P('réglage sur',len(J),'heures')
+J=[i for i in range(i0+2,i1-7,7) if pluie[i]>200];P('réglage sur',len(J),'heures')
 csi=lambda c:c[...,0]/(c[...,1]+c[...,2]-c[...,0]);S={}
 for conf in CONF:
     for h in (1,2):
         c=csi(np.sum(run(regle,[(i,conf,h) for i in J]),0));S[conf,h]=c[:3,:2].mean();P(conf,h,'CSI 0,1 mm',c[:,0].round(3),'1 mm',c[:,1].round(3))
 BEST,HIST=max(S,key=S.get);P('retenu',BEST,HIST)
 # 2. lissage et calage des risques sur 2025
-Q=np.sum(run(sigma,range(i0+1,i1-7,5)),0);SB=np.zeros((2,K,len(TH)),int);CAL=np.zeros((2,K,len(TH),nb+1));CLI=[Q[0,0,a,0,1].sum()/Q[0,0,a,0,0].sum() for a in range(len(TH))]
+Q=np.sum(run(sigma,range(i0+2,i1-7,5)),0);SB=np.zeros((2,K,len(TH)),int);CAL=np.zeros((2,K,len(TH),nb+1));CLI=[Q[0,0,a,0,1].sum()/Q[0,0,a,0,0].sum() for a in range(len(TH))]
 def iso(N,Y):
     B=[]
     for i,(a,y) in enumerate(zip(N,Y)):
