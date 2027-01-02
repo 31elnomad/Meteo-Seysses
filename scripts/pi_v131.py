@@ -111,9 +111,9 @@ def forecast(model, table, features, messages, issue, now):
     return out
 
 
-def live(table, features):
-    """Erreurs en direct des quatre PI, sur leurs départs communs."""
-    chains = {name: doubles.read_all(folder) for name, folder in (("v111", ""), *doubles.FOLDERS.items(), ("v131", NAME))}
+def live(table, features, more=None):
+    """Erreurs en direct des PI, sur leurs départs communs. `more` : dossiers d'autres PI, {nom : dossier}."""
+    chains = {name: doubles.read_all(folder) for name, folder in (("v111", ""), *doubles.FOLDERS.items(), ("v131", NAME), *(more or {}).items())}
     names = sorted(set.intersection(*(set(chain) for chain in chains.values())))
     if not names:
         return None
